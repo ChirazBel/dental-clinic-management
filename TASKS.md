@@ -18,8 +18,15 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.10 P1 Electron E2E tests (Playwright) incl. RTL and persistence across restart
 - [x] T1.11 P1 Sync server skeleton (Fastify, mandatory TLS, health)
 - [x] T1.12 P1 CI on Linux/Windows/macOS; package smoke test; release workflow (unsigned)
-- [ ] T1.13 P1 Confirm CI green on Windows and macOS runners (first run happens on the Phase 1 PR)
-- [ ] T1.14 P2 macOS E2E job (needs keychain behaviour check on CI runners)
+- [x] T1.13 P1 CI green on Windows and macOS runners (verified on the Phase 1 PR)
+- [x] T1.14 P1 macOS E2E job with real Keychain (Apple Silicon runner)
+- [ ] T1.21 P2 Launch test of the Intel (x64) macOS build (no Intel runner in CI; manual or self-hosted)
+- [x] T1.15 P0 Review: development builds isolated from the production data directory
+- [x] T1.16 P0 Review: refuse to mint a new key when the database exists without its key file
+- [x] T1.17 P0 Review: deny window.open hand-off, block outgoing web requests, no DevTools/menu in packaged builds, Electron fuses
+- [x] T1.18 P0 Review: per-device audit chains, anchor verification, crash (SIGKILL) and WAL encryption tests
+- [x] T1.19 P1 Review: launch test of the packaged app on Windows/macOS/Linux; E2E flake fixed, retries disabled
+- [x] T1.20 P1 Review: repository hygiene test (no DB/key/backup files tracked)
 
 ## Phase 2 — Security foundation and administration basics
 
@@ -37,6 +44,9 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [ ] T2.12 P1 Toast/notification and form validation components (shadcn) with translated zod error messages
 - [ ] T2.13 P2 Dependabot / `npm audit` CI job with allow-list for dev-only advisories
 - [ ] T2.14 P2 Renderer bundle analysis and code-splitting per module
+- [ ] T2.15 P1 Migrate keystore to the async safeStorage API (sync API deprecated in Electron 45)
+- [ ] T2.16 P1 Record audit-chain anchors in every backup manifest and verify them on restore
+- [ ] T2.17 P0 Restore onto another computer issues a new device identity (SECURITY_REVIEW T30); test
 
 ## Phase 3 — Patients and appointments
 
@@ -78,6 +88,8 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [ ] T6.7 P1 End-to-end payload encryption with clinic data key
 - [ ] T6.8 P1 Document blob synchronisation
 - [ ] T6.9 P1 Server packaging (Windows service / macOS launchd / Docker for NAS) and server backups
+- [ ] T6.10 P1 Push audit-chain anchors to the server; server-side verification
+- [ ] T6.11 P1 Clock sanity check on every exchange (T31); duplicate device-id detection (T30)
 
 ## Phase 7 — Inventory and administration
 - [ ] T7.1 P0 Items, lots/expiry, append-only movements, suppliers, alerts
@@ -99,3 +111,5 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [ ] T9.6 P1 User guide in fr/ar/en
 - [ ] T9.7 P0 Go-live checklist including legal gate
 - [ ] T9.8 P0 Native Tunisian Arabic review of all strings and documents
+- [ ] T9.9 P1 Packaged-app E2E with a test-only build flavour (fuses block Playwright on production builds)
+- [ ] T9.10 P2 Serve the renderer from a custom `app://` protocol and disable the grantFileProtocolExtraPrivileges fuse

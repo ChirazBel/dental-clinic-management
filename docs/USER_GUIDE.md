@@ -32,4 +32,14 @@ Ces préférences sont enregistrées sur ce poste et conservées après redémar
 
 ## 4. En cas de problème
 
-Si la base de données ne peut pas être ouverte (clé indisponible ou fichier endommagé), l'application affiche un message en français, en arabe et en anglais puis se ferme, sans rien modifier. Contactez le support technique. La restauration à partir d'une sauvegarde sera disponible en phase 2.
+Si la base de données ne peut pas être ouverte, l'application affiche un message en français, en arabe et en anglais puis se ferme, sans rien modifier. C'est le cas notamment si :
+
+- le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_protection_unavailable`) ;
+- le fichier de clé a disparu alors que la base existe (`key_missing_for_existing_database`) — l'application ne crée jamais une nouvelle clé dans ce cas ;
+- la clé ne correspond pas ou le fichier est endommagé (`wrong_key_or_corrupt`).
+
+Contactez le support technique. La restauration à partir d'une sauvegarde sera disponible en phase 2.
+
+## 5. Ce qui n'existe pas encore
+
+Il n'y a pas encore de comptes utilisateurs ni de mot de passe, pas de sauvegarde, pas de synchronisation entre ordinateurs, et aucun module de gestion (patients, rendez-vous, dossiers dentaires, finances, documents, stock, administration). Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie.

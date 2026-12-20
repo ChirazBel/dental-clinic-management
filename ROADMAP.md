@@ -25,7 +25,7 @@ Delivered:
 - Desktop app: hardened Electron shell, encrypted SQLite with OS-protected key, migrations, device identity, transactional outbox, hash-chained audit log, typed IPC, React shell with live language/theme switching, honest placeholders for unbuilt modules.
 - Sync server skeleton with mandatory TLS.
 
-Exit criteria: PR approved and merged by the owner; CI green on all three OSes (Windows/macOS jobs run for the first time on this PR).
+Exit criteria: PR approved and merged by the owner; CI green on all three OSes (met: Windows x64, macOS arm64, Linux — unit, E2E with real OS key protection, packaged-app launch). Pre-merge architecture review completed; findings fixed or tracked in TASKS.md.
 
 ## Phase 2 — Security foundation and administration basics
 User accounts (Argon2id), login/lock screen, sessions and inactivity lock, RBAC enforced in IPC layer, default role matrix (Q-L6), first-run setup wizard (clinic profile, first administrator, recovery passphrase), per-user language/theme, encrypted backup and verified restore, database integrity check at startup, administration screens for users/roles, audit log viewer with chain verification, Dependabot.

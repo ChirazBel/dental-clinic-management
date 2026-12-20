@@ -62,6 +62,14 @@ Properties:
 | Recovery after workstation restore | restored device re-pulls from its restored cursor; its own events come back as duplicates of outbox entries and are ignored |
 | New device | registers, then pulls from 0 (or a server snapshot in a later optimisation) |
 
+### Invariants that later phases must keep
+
+- **One identity per installation.** A device id must never exist on two computers. A backup restored onto a new or reinstalled computer must receive a new device id and be registered as a new device; the server rejects a device id that appears from two installations (SECURITY_REVIEW T30).
+- **Version bump in the same transaction.** Repositories increment the row's `version` in the same transaction as `recordChange`, using the pre-change version as `baseVersion`.
+- **Audit chains are per device**, so remote audit entries are stored as received and verified per device.
+- **Clock sanity.** The server reports its time on every exchange; a device more than the HLC drift limit ahead is warned and blocked from pushing until corrected, rather than having its events silently rejected by peers (T31).
+- **Outbox retention.** Acknowledged outbox rows are kept until the next verified backup, then may be compacted; the server log remains the durable record.
+
 ## 5. Applying an incoming event
 
 ```

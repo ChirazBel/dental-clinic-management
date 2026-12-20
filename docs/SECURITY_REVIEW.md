@@ -31,10 +31,10 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 | T5 | Unattended unlocked workstation | S/I | Inactivity auto-lock, quick re-auth, session expiry | P2 |
 | T6 | Password guessing | S | Argon2id (memory-hard), lockout with backoff, password policy | P2 |
 | T7 | XSS / injected content in renderer escalates to OS | E | contextIsolation, sandbox, no nodeIntegration, strict CSP, typed IPC whitelist, sender URL check, zod validation, React escaping | **Done (P1)** |
-| T8 | Renderer navigated to remote content / new windows | E/I | Navigation, redirects, window.open, webviews blocked; permissions denied | **Done (P1)** |
+| T8 | Renderer navigated to remote content / new windows / external sites | E/I | Navigation, redirects, webviews blocked; `window.open` denied outright (no hand-off to the system browser); every http(s) request from web contents cancelled in the main process; permissions denied | **Done (P1, review)** |
 | T9 | SQL injection | T/I | Kysely parameterised queries only; no string-built SQL with user input | **Done (pattern), reviewed per PR** |
 | T10 | Silent overwrite of clinical/financial data via sync | T | Conflict policies (append-only/manual-review/field-merge), no LWW for clinical/financial data, enforced by schema and contract tests | Contract done (P1); engine P6 |
-| T11 | Tampering with history (edit/delete audit entries or payments) | T/R | Hash-chained audit log; triggers forbid UPDATE/DELETE; append-only financial tables; verification tool | **Audit done (P1)**; finance P5 |
+| T11 | Tampering with history (edit/delete audit entries or payments) | T/R | Per-device hash-chained audit log; triggers forbid UPDATE/DELETE; modification, middle deletion and splicing detected; truncation of the newest entries detected against external anchors (anchors stored in backups P2 and on the sync server P6); append-only financial tables | **Audit done (P1)**; anchors storage P2/P6; finance P5 |
 | T12 | Repudiation of clinical notes | R | Notes are append-only, attributed to the logged-in user, amendments linked; signing (Q-L7) | P4 |
 | T13 | Eavesdropping/MITM on LAN sync | I/T | TLS ≥ 1.2 mandatory (server refuses to start without TLS), certificate pinning at registration, end-to-end payload encryption | Server config P1; rest P6 |
 | T14 | Rogue device joins sync | S | Admin-approved device registration, per-device keys, revocation | P6 |
@@ -48,6 +48,11 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 | T22 | Loss of the database key (OS reinstall) → data unavailable | D | Recovery via encrypted backup + passphrase; re-sync from server | P2/P6 |
 | T23 | Power cut corrupts the database | D/T | WAL + `synchronous=FULL`; integrity check at startup; backups | **Done (P1)**; checks P2 |
 | T24 | Two app instances write the same DB | T | Single-instance lock | **Done (P1)** |
+| T27 | Local attacker abuses debugging entry points of the installed app (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, DevTools, modified app.asar) | E/T | Electron fuses disable RunAsNode, NODE_OPTIONS and inspect flags, enforce asar-only loading with integrity validation; DevTools and View menu removed from packaged builds | **Done (P1, review)**; verified at package time, launch tested in CI |
+| T28 | Development build on a clinic computer opens the production database | I/T | Unpackaged builds use a separate `(Development)` data directory; `DCM_DATA_DIR` and the development key store are ignored by packaged builds (packaged launch test proves it) | **Done (P1, review)** |
+| T29 | Lost key file next to an existing database leads to a silently regenerated key | D | Startup stops with `key_missing_for_existing_database`; recovery via backup | **Done (P1, review)** |
+| T30 | A database restored or copied onto a second computer keeps the first computer's device id, so two devices sync under one identity | T | Restore procedure must issue a new device identity and register it; sync server rejects a device id seen from two installations | P2 (restore), P6 (server) |
+| T31 | A workstation whose clock is far ahead produces timestamps other devices reject (HLC drift limit), blocking its sync | D | Server compares device time at each sync and alerts; local warning; documented recovery | P6 |
 | T25 | Sensitive data remains after deletion | I | `secure_delete=ON`; retention module with documented destruction (Q-L2) | Pragma done; module P7 |
 | T26 | Dev/test environments contain real patient data | I | Synthetic data only; tests create temp DBs; `.gitignore` excludes DBs/keys; development key mode impossible in packaged builds | **Done (P1)** |
 
@@ -64,6 +69,13 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 ## 5. Known gaps (tracked in TASKS.md)
 
 No authentication yet (Phase 2) — the Phase 1 build must not be used with real data. No backup yet. Installers unsigned. Sync not implemented. Dev-only advisories in electron-builder's dependency tree (`tar`, `glob`, `minimatch`) — build machines only, not shipped.
+
+Additional findings of the Phase 1 pre-merge review that remain open:
+
+- `safeStorage.isEncryptionAvailable()` and the synchronous encrypt/decrypt calls are deprecated in Electron 45 in favour of async equivalents. They work today; migrate before the next Electron upgrade (TASKS T2.15).
+- The renderer is loaded from `file://`, which keeps Chromium's extra file-protocol privileges (the `grantFileProtocolExtraPrivileges` fuse stays on). Serving the renderer from a custom `app://` protocol would allow turning it off (T9.10).
+- IPC handlers have no authorisation yet: any code in the renderer may call any channel. Acceptable while the only channels are read-only status and display preferences; Phase 2 adds per-channel permissions before any patient data channel exists (T2.5).
+- Audit anchors exist as a verification mechanism but are not yet stored anywhere outside the database (T2.16, T6.10).
 
 ## 6. Tunisian legal framework — questions for counsel
 

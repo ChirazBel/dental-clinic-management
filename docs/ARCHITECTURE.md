@@ -56,8 +56,10 @@ Rules:
 1. The renderer never imports Node, Electron, the database or `src/main` (enforced by ESLint `no-restricted-imports`).
 2. Every IPC call goes through `src/shared/ipc.ts`; the main process validates arguments with zod and checks the sender frame URL (`security/navigation.ts`).
 3. Errors cross the bridge as stable codes (`IpcResult`), never as stack traces or data.
-4. Navigation, new windows, webviews and permission requests are denied (`security/hardening.ts`).
-5. No runtime network access except the sync client (Phase 6). Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
+4. Navigation, new windows (including hand-off to the system browser), webviews and permission requests are denied (`security/hardening.ts`).
+5. Web contents cannot make network requests: the main process cancels every request that is not a local application file (`isAllowedRequestUrl`), behind the CSP. Only the main-process sync client (Phase 6) may use the network. Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
+6. Installed builds: no DevTools, no View menu, Electron fuses set at package time (no RunAsNode, no `NODE_OPTIONS`, no `--inspect`, asar-only with integrity validation).
+7. Data directory: installed builds use the OS user-data directory; development and test builds can never use it (`data-dir.ts`).
 
 ## 4. Layering inside the main process
 

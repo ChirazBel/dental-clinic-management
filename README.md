@@ -10,6 +10,30 @@ Offline-first desktop application for managing a dental practice in Tunisia — 
 
 <sub>Screenshots from the Linux CI build, which uses a development key store (hence the warning badge); Windows and macOS builds protect the key with the operating system.</sub>
 
+## What works today
+
+| Area | Status |
+|---|---|
+| Encrypted local database (SQLCipher, OS-protected key), migrations, crash recovery | ✅ Working, tested |
+| Tamper-evident audit log, change outbox for future synchronisation | ✅ Working (no module writes clinical data yet) |
+| Interface in French / Arabic (RTL) / English, light/dark theme, preferences saved | ✅ Working |
+| Dashboard: workstation status (database, encryption, device ID, pending changes, version) | ✅ Working |
+| Patients, appointments, dental records, finance, documents, inventory, administration | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
+| User accounts, login, permissions, backups | ⬜ Phase 2 |
+| Synchronisation between computers | ⬜ Phase 6 (sync server is a skeleton with a health endpoint) |
+| Signed installers | ⬜ Phase 9 (current installers are unsigned, internal testing only) |
+
+## Verified platforms
+
+Verified by GitHub Actions on every pull request (no retries):
+
+| Platform | Unit & integration tests (real encrypted DB) | App E2E, real OS key protection | Packaged app launch |
+|---|---|---|---|
+| Windows (x64) | ✅ | ✅ DPAPI | ✅ |
+| macOS (Apple Silicon) | ✅ | ✅ Keychain | ✅ |
+| macOS (Intel) | — | — | built, not launched (no Intel CI runner) |
+| Linux (CI only, not supported for clinics) | ✅ | ✅ development key store | ✅ refuses to start without an OS keyring, as designed |
+
 ## Key properties
 
 - **Works offline**: each computer has its own complete, encrypted database (SQLite + SQLCipher, key protected by Windows DPAPI / macOS Keychain).

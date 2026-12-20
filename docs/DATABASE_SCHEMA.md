@@ -34,6 +34,8 @@ Sync columns on every synchronised table:
 
 ## 2. Implemented tables (migration `0001_foundation`)
 
+`0001_foundation` is unreleased until the Phase 1 pull request is merged; it was amended once during the pre-merge review (audit index). From the first release on, it is frozen.
+
 ### `local_device`
 Single row (`singleton = 1`) identifying this installation.
 
@@ -88,7 +90,7 @@ Events received from the server, keyed by `event_id` so re-delivery is a no-op.
 | error_code | TEXT NULL | |
 
 ### `audit_log`
-Append-only, hash-chained. `UPDATE`/`DELETE` are blocked by triggers; `hash = SHA-256(canonical(fields) incl. prev_hash)`; first entry links to 64 zeros. `details` holds identifiers and field names only — never patient data values.
+Append-only, hash-chained **per device** (`prev_hash` is the previous entry of the same `device_id`), so entries received from other computers can interleave without breaking any chain. `UPDATE`/`DELETE` are blocked by triggers; `hash = SHA-256(canonical(fields) incl. prev_hash)`; each device's first entry links to 64 zeros. Truncation of the newest entries is detected only against an anchor (latest hash) kept outside the database. Indexes: `(device_id, seq)`, `(entity_type, entity_id)`. `details` holds identifiers and field names only — never patient data values.
 
 | Column | Type |
 |---|---|

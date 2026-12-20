@@ -61,10 +61,10 @@ jobs:
       - run: npm ci
       - name: Run end-to-end tests (Linux, virtual display)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:e2e -- --trace off
+        run: xvfb-run -a npm run test:e2e
       - name: Run end-to-end tests
         if: runner.os != 'Linux'
-        run: npm run test:e2e -- --trace off
+        run: npm run test:e2e
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

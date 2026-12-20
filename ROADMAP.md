@@ -1,0 +1,60 @@
+# Roadmap
+
+Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends with its exit criteria met, tests green on Windows/macOS/Linux CI, documentation updated, and a pull request reviewed by a human.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Architecture, foundation, development environment | 🟡 PR open, awaiting review |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | ⬜ |
+| 3 | Patients, documents, appointments | ⬜ |
+| 4 | Dental records and odontogram | ⬜ |
+| 5 | Invoices, payments, finance | ⬜ |
+| 6 | Synchronisation and conflict management | ⬜ |
+| 7 | Inventory, administration, retention | ⬜ |
+| 8 | Reporting, notifications, document generation | ⬜ |
+| 9 | Security review, hardening, packaging, release | ⬜ |
+
+Clinic validation checkpoints (with synthetic data) after Phases 3, 4 and 5.
+
+## Phase 1 — Foundation 🟡
+Delivered:
+- Specification set: requirements, architecture, database schema, synchronisation, security/threat model, i18n, open questions, roadmap, backlog.
+- Monorepo, strict TypeScript, ESLint, Prettier, Vitest, Playwright, GitHub Actions (Linux/Windows/macOS) and release workflow.
+- `@dcm/shared`: TND money in millimes, FDI/Universal/Palmer tooth numbering, UUIDv7, hybrid logical clock, sync event contract with per-entity conflict policies.
+- `@dcm/i18n`: fr/ar/en catalogues, RTL metadata, Africa/Tunis formatting, parity tests.
+- Desktop app: hardened Electron shell, encrypted SQLite with OS-protected key, migrations, device identity, transactional outbox, hash-chained audit log, typed IPC, React shell with live language/theme switching, honest placeholders for unbuilt modules.
+- Sync server skeleton with mandatory TLS.
+
+Exit criteria: PR approved and merged by the owner; CI green on all three OSes (Windows/macOS jobs run for the first time on this PR).
+
+## Phase 2 — Security foundation and administration basics
+User accounts (Argon2id), login/lock screen, sessions and inactivity lock, RBAC enforced in IPC layer, default role matrix (Q-L6), first-run setup wizard (clinic profile, first administrator, recovery passphrase), per-user language/theme, encrypted backup and verified restore, database integrity check at startup, administration screens for users/roles, audit log viewer with chain verification, Dependabot.
+Exit: no screen reachable without login; backup→restore round trip tested on CI on all OSes.
+
+## Phase 3 — Patients and appointments
+Patient registration/edit with validation, Arabic/Latin names, file numbers (Q-B1), medical history versioning, allergies banner, encrypted document storage, FTS search with Arabic/Latin normalisation, visit history; calendar day/week/month, appointment CRUD and statuses, drag-and-drop, waiting list, opening hours and holidays, reminder lists.
+Exit: clinic validation of reception workflow; search < 200 ms at 50 000 synthetic patients.
+
+## Phase 4 — Dental records
+Odontogram (permanent/primary/mixed, surfaces), notation preference, condition and procedure catalogues, examinations, append-only clinical notes with amendments, treatment plans with phases/alternatives/estimates, procedure records, historical odontogram view.
+Exit: dentist validation of charting workflow.
+
+## Phase 5 — Finance
+Invoices from procedures, numbering per Q-T3, credit notes, payments and reversals, allocations, receipts, balances and ageing, expenses, cash closing, tax/stamp settings (Q-T1/Q-T2), PDF invoices and receipts in fr/ar/en.
+Exit: accountant review of invoice format; property tests proving balances equal the sum of immutable records.
+
+## Phase 6 — Synchronisation
+Server: PostgreSQL schema, device registration/approval/revocation, push/pull/cursor endpoints, signed requests, payload encryption. Client: sync worker with backoff, inbox application, conflict detection per policy, conflict review UI, sync status UI, document blob sync. Multi-device fault-injection test suite (SYNCHRONIZATION.md §9).
+Exit: all sync test scenarios automated and green; 3-device LAN pilot with synthetic data.
+
+## Phase 7 — Inventory and administration
+Items, lots, expiry, movements, suppliers, stock alerts; clinic settings completion; retention policies and secure deletion (Q-L2); data-subject export (Q-L5).
+
+## Phase 8 — Reporting and notifications
+Dashboard KPIs, financial and clinical activity reports, exports for the accountant (Q-T5), notification centre (conflicts, stock, backups, reminders), document templates (certificates, prescriptions, estimates).
+
+## Phase 9 — Release
+Full security review and penetration test of IPC/sync, dependency audit, code signing and notarisation, installers for Windows and macOS, auto-update strategy (offline-friendly), performance tests, accessibility audit, native Arabic review, user guide in fr/ar/en, pilot and go-live checklist (legal gate in SECURITY_REVIEW.md §6).
+
+## Final delivery criteria
+Windows and macOS installers; fr/ar/en complete with RTL tested; all essential modules working; reliable offline operation; multi-computer sync tested; safe conflict handling; backup and restore working; security review complete; clinic workflows validated; documentation complete.

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+release/
+coverage/
+*.tsbuildinfo
+.vite/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+# Local databases and key material must never be committed
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.key
+keystore*.json
+test-results/
+playwright-report/

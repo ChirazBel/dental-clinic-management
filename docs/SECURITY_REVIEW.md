@@ -1,0 +1,82 @@
+# Security review and threat model
+
+**Status:** Phase 1 baseline. Re-reviewed at the end of every phase and fully in Phase 9.
+**Important:** this document is an engineering analysis, not legal advice. Nothing here establishes compliance with Tunisian law; the questions in §6 must be answered by a qualified Tunisian legal professional and/or the INPDP before real patient data is used.
+
+## 1. Assets
+
+| Asset | Sensitivity |
+|---|---|
+| Clinical data: medical history, allergies, odontogram, notes, treatment plans, images | Health data — highest |
+| Patient identity and contact data, CIN, insurance numbers | Personal data — high |
+| Financial records: invoices, payments, balances | High (integrity critical, tax) |
+| Credentials, database keys, device keys, backup passphrase | Critical |
+| Audit log | High (integrity) |
+| Availability of the system during clinic hours | High |
+
+## 2. Actors and trust boundaries
+
+Actors: authorised staff (dentist, assistant, receptionist, administrator); curious or malicious insider; thief of a laptop/PC/backup disk; malware on a workstation; attacker on the clinic LAN/Wi-Fi; compromised software dependency; remote attacker (only if remote sync is enabled).
+
+Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); workstation ↔ sync server (TLS + device auth); clinic ↔ internet (none by default); build pipeline ↔ shipped binaries.
+
+## 3. Threat model (STRIDE)
+
+| # | Threat | STRIDE | Mitigation | Status |
+|---|---|---|---|---|
+| T1 | Stolen PC or disk: attacker reads the database file | I | SQLCipher encryption, random 256-bit key, key wrapped by OS (DPAPI/Keychain); app refuses to run without OS protection | **Done (P1)** |
+| T2 | Attacker copies DB + key file to another machine | I | Key file only decryptable by the same OS user on the same machine | **Done (P1)** |
+| T3 | Stolen backup disk | I | Backups encrypted with key from recovery passphrase | P2 |
+| T4 | Unauthorised staff member views clinical data | I/E | Individual accounts, RBAC enforced in main process (not UI only), least privilege default matrix (Q-L6) | P2 |
+| T5 | Unattended unlocked workstation | S/I | Inactivity auto-lock, quick re-auth, session expiry | P2 |
+| T6 | Password guessing | S | Argon2id (memory-hard), lockout with backoff, password policy | P2 |
+| T7 | XSS / injected content in renderer escalates to OS | E | contextIsolation, sandbox, no nodeIntegration, strict CSP, typed IPC whitelist, sender URL check, zod validation, React escaping | **Done (P1)** |
+| T8 | Renderer navigated to remote content / new windows | E/I | Navigation, redirects, window.open, webviews blocked; permissions denied | **Done (P1)** |
+| T9 | SQL injection | T/I | Kysely parameterised queries only; no string-built SQL with user input | **Done (pattern), reviewed per PR** |
+| T10 | Silent overwrite of clinical/financial data via sync | T | Conflict policies (append-only/manual-review/field-merge), no LWW for clinical/financial data, enforced by schema and contract tests | Contract done (P1); engine P6 |
+| T11 | Tampering with history (edit/delete audit entries or payments) | T/R | Hash-chained audit log; triggers forbid UPDATE/DELETE; append-only financial tables; verification tool | **Audit done (P1)**; finance P5 |
+| T12 | Repudiation of clinical notes | R | Notes are append-only, attributed to the logged-in user, amendments linked; signing (Q-L7) | P4 |
+| T13 | Eavesdropping/MITM on LAN sync | I/T | TLS ≥ 1.2 mandatory (server refuses to start without TLS), certificate pinning at registration, end-to-end payload encryption | Server config P1; rest P6 |
+| T14 | Rogue device joins sync | S | Admin-approved device registration, per-device keys, revocation | P6 |
+| T15 | Compromised sync server exposes data | I | End-to-end encrypted payloads; server stores ciphertext | P6 |
+| T16 | Replay of sync events | T | event_id idempotency; signed requests with nonce/timestamp | Idempotency design P1; P6 |
+| T17 | DoS on sync server (large/many requests) | D | Body limit (1 MiB, done), batch limits, rate limits | Partial (P1) |
+| T18 | Patient data leaks through logs, crash reports, analytics | I | No telemetry/analytics; logs contain codes not data; server logger redacts bodies and auth headers; audit details hold field names only (tested) | **Done (P1)**, enforced in review |
+| T19 | Data sent to third parties (fonts CDN, spellcheck dictionaries, AI services) | I | Fonts bundled; Chromium spellcheck dictionary download disabled (OS checker only on Win/macOS); no external services; no patient data to AI services | **Done (P1)** |
+| T20 | Malicious/compromised npm dependency | T/E | Lockfile, `npm ci`, minimal dependencies, Dependabot/audit in CI, review of new deps (ADR rationale required) | Partial; Dependabot P2 |
+| T21 | Tampered installer | T | Code signing (Authenticode), macOS notarisation, hardened runtime | P9 |
+| T22 | Loss of the database key (OS reinstall) → data unavailable | D | Recovery via encrypted backup + passphrase; re-sync from server | P2/P6 |
+| T23 | Power cut corrupts the database | D/T | WAL + `synchronous=FULL`; integrity check at startup; backups | **Done (P1)**; checks P2 |
+| T24 | Two app instances write the same DB | T | Single-instance lock | **Done (P1)** |
+| T25 | Sensitive data remains after deletion | I | `secure_delete=ON`; retention module with documented destruction (Q-L2) | Pragma done; module P7 |
+| T26 | Dev/test environments contain real patient data | I | Synthetic data only; tests create temp DBs; `.gitignore` excludes DBs/keys; development key mode impossible in packaged builds | **Done (P1)** |
+
+## 4. Controls implemented in Phase 1 (verifiable)
+
+- Encryption at rest and wrong-key rejection: `apps/desktop/src/main/db/connection.test.ts`.
+- OS-protected key, refusal without OS protection, no downgrade to dev key: `security/keystore.test.ts`; packaged build refusal verified manually on Linux without keyring.
+- Tamper-evident audit log: `services/audit.test.ts`.
+- Transactional outbox atomicity, append-only enforcement, no values in audit: `services/change-recorder.test.ts`.
+- IPC input validation: `services/preferences.test.ts`; trusted-origin checks: `security/navigation.test.ts`.
+- Renderer isolation (no `require`/`process`, only the bridge): `e2e/app.spec.ts`.
+- Sync server TLS requirement and body limit: `apps/sync-server/src/app.test.ts`.
+
+## 5. Known gaps (tracked in TASKS.md)
+
+No authentication yet (Phase 2) — the Phase 1 build must not be used with real data. No backup yet. Installers unsigned. Sync not implemented. Dev-only advisories in electron-builder's dependency tree (`tar`, `glob`, `minimatch`) — build machines only, not shipped.
+
+## 6. Tunisian legal framework — questions for counsel
+
+Engineering understanding (to be confirmed, not relied upon):
+
+- **Organic Law No. 2004-63 of 27 July 2004** on the protection of personal data governs this processing. The supervisory authority is the **INPDP** (Instance Nationale de Protection des Données Personnelles). Implementing decrees (2007) set the declaration/authorisation procedures.
+- Health data is treated as a sensitive category with stricter conditions; processing by health professionals bound by professional secrecy has specific provisions, and an INPDP authorisation may be required.
+- Transfers of personal data abroad are restricted and require INPDP authorisation — so foreign cloud hosting must not be assumed lawful.
+- The law imposes security obligations on the controller, data-subject rights (access, rectification, opposition), and limits on retention.
+- Tunisia has acceded to Council of Europe Convention 108 and its additional protocol. GDPR is **not** the applicable standard and GDPR alignment does not establish Tunisian compliance.
+- Professional secrecy and medical-record rules from the dentists' code of ethics and the penal code also apply.
+- A new data protection law has been drafted to replace Law 2004-63; its status must be checked.
+
+Questions requiring answers (also in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)): Q-L1 (declaration/authorisation), Q-L2 (retention), Q-L3 (remote sync/hosting/transfer), Q-L4 (consent and information notice), Q-L5 (data-subject rights procedures), Q-L6 (staff access vs. medical secrecy), Q-L7 (legal validity of electronic records/signatures), Q-L8 (new law), Q-L9 (breach notification).
+
+**Go-live gate:** real patient data may be entered only after (1) Q-L1, Q-L2, Q-L4, Q-L6 are answered and formalities completed; (2) Phase 2 authentication and backups are complete; (3) the Phase 9 security review is signed off.

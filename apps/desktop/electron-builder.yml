@@ -1,0 +1,34 @@
+# Packaging configuration. Installers are produced by CI on native runners
+# (Windows: NSIS, macOS: DMG). Code signing is configured in Phase 9.
+appId: tn.dentalclinic.manager
+productName: Dental Clinic Manager
+directories:
+  output: release/${version}
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.{map,ts,tsx}'
+# better-sqlite3-multiple-ciphers ships N-API prebuilt binaries for win32/darwin (x64 and
+# arm64) that load in both Node.js and Electron, so no per-Electron rebuild is needed.
+# Rebuilding from source would require a full C++ toolchain on every build machine.
+npmRebuild: false
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.medical
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  hardenedRuntime: true
+linux:
+  # Linux builds are used only for CI smoke tests; Linux is not a supported clinic platform.
+  target: [dir]

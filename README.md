@@ -1,1 +1,63 @@
-# dental-clinic-management
+# Dental Clinic Management
+
+Offline-first desktop application for managing a dental practice in Tunisia — patients, appointments, dental charts, treatment plans, invoices and payments, inventory and administration — in **French, Arabic (RTL) and English**, on **Windows and macOS**, with secure synchronisation between the clinic's computers.
+
+> **Status: Phase 1 (foundation).** The architecture, security foundations, encrypted local database, multilingual shell and specifications are in place. Clinical and administrative modules are built in later phases (see [ROADMAP.md](ROADMAP.md)). **Do not use with real patient data** — authentication, backups and the legal review are not complete yet.
+
+| Français | العربية (RTL) |
+|---|---|
+| ![Dashboard in French](docs/images/dashboard-fr.png) | ![Settings in Arabic](docs/images/settings-ar.png) |
+
+<sub>Screenshots from the Linux CI build, which uses a development key store (hence the warning badge); Windows and macOS builds protect the key with the operating system.</sub>
+
+## Key properties
+
+- **Works offline**: each computer has its own complete, encrypted database (SQLite + SQLCipher, key protected by Windows DPAPI / macOS Keychain).
+- **Clinic synchronisation** through a LAN server, with idempotent events, hybrid logical clocks and conflict policies that never silently overwrite clinical or financial data (Phase 6).
+- **Trilingual**: French (default), Arabic with full right-to-left layout, English; switch live without restart.
+- **Tunisian context**: TND with millimes, Africa/Tunis time, FDI tooth numbering.
+- **Security by design**: sandboxed renderer, typed and validated IPC, tamper-evident audit log, no telemetry, no external services.
+
+## Repository layout
+
+```
+apps/desktop        Electron app (main / preload / React renderer)
+apps/sync-server    Clinic synchronisation server (Fastify)
+packages/shared     Domain primitives: money, teeth, ids, clock, sync contract
+packages/i18n       fr / ar / en catalogues and formatting
+docs/               Specifications and design documents
+```
+
+## Getting started
+
+Requirements: Node.js ≥ 22.12 (`.nvmrc`), npm 10.
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm test
+```
+
+On Linux development machines without a keyring, start the app with `DCM_INSECURE_DEV_KEYSTORE=1` (development builds only; packaged builds refuse to run without OS key protection). End-to-end tests: `npm run test:e2e` (prefix with `xvfb-run -a` on headless Linux).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Software requirements specification |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture and decision records |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Local and server schemas |
+| [docs/SYNCHRONIZATION.md](docs/SYNCHRONIZATION.md) | Offline-first sync protocol and conflict policies |
+| [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) | Threat model, controls, Tunisian legal questions |
+| [docs/INTERNATIONALIZATION.md](docs/INTERNATIONALIZATION.md) | Languages, RTL rules, formatting |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Decisions needed from the clinic, accountant and lawyer; risks |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | User guide (French) |
+| [ROADMAP.md](ROADMAP.md) · [TASKS.md](TASKS.md) · [CHANGELOG.md](CHANGELOG.md) | Planning and history |
+| [SECURITY.md](SECURITY.md) | Security policy |
+| [CLAUDE.md](CLAUDE.md) | Contributor working agreement |

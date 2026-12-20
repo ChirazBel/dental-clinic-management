@@ -1,0 +1,53 @@
+{
+  "name": "@dcm/desktop",
+  "productName": "Dental Clinic Manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dental clinic management desktop application (Electron).",
+  "author": "Dental Clinic Management contributors",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
+    "test:e2e": "electron-vite build && playwright test",
+    "package:win": "electron-vite build && electron-builder --win --publish never",
+    "package:mac": "electron-vite build && electron-builder --mac --publish never",
+    "package:dir": "electron-vite build && electron-builder --dir --publish never"
+  },
+  "dependencies": {
+    "@dcm/i18n": "0.1.0",
+    "@dcm/shared": "0.1.0",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
+    "kysely": "^0.29.10"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "jsdom": "^31.3.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.4",
+    "react-router": "^8.5.5",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,63 @@
+# Open questions, risks and unresolved requirements
+
+Decisions the engineering team cannot make alone. Each item names who should answer it.
+When answered, record the decision and date here and update the affected documents.
+
+Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-comptable), **B** business (the dentist / clinic), **X** technical decision needing clinic input.
+
+## Legal (must be answered before any real patient data is entered)
+
+| ID | Question | Who | Blocks |
+|---|---|---|---|
+| Q-L1 | What prior formalities apply to this processing under Organic Law 2004-63: declaration to the INPDP, prior authorisation for health data, or both? Who files them (the dentist as data controller)? | Tunisian lawyer / INPDP | Go-live |
+| Q-L2 | Required retention periods for dental records, X-rays, invoices and audit logs, and what must happen at the end of the period (destruction, anonymisation, archiving) | Lawyer; Ordre des médecins dentistes; accountant for invoices | Phase 7 retention module |
+| Q-L3 | Is remote synchronisation (between sites, or to a server not on clinic premises) permitted, under what conditions, and with which hosting (Tunisian hosting provider? certified?) Cross-border transfer requires INPDP authorisation — confirm. | Lawyer / INPDP | Remote sync (C) |
+| Q-L4 | Patient consent and information notice: wording, languages, whether written consent is needed for health data processing and for attaching images | Lawyer | Phase 3 |
+| Q-L5 | Data-subject rights procedures (access, rectification, opposition): response times and formats | Lawyer | Phase 3 |
+| Q-L6 | Who may access what: does a receptionist accessing appointment data conflict with medical secrecy rules (Code de déontologie)? Confirm the default role matrix. | Lawyer / Ordre | Phase 2 RBAC |
+| Q-L7 | Requirements for electronic medical records and electronic signatures of clinical notes/prescriptions (is an electronic record legally sufficient, or must paper be kept?) | Lawyer | Phase 4 |
+| Q-L8 | Status of the draft law intended to replace Law 2004-63 and any new obligations (breach notification, DPO) | Lawyer | Ongoing |
+| Q-L9 | Breach notification obligations and procedure | Lawyer | Phase 9 incident plan |
+
+## Tax and invoicing
+
+| ID | Question | Who | Blocks |
+|---|---|---|---|
+| Q-T1 | VAT treatment of dental care and prosthetics for this practice (rate or exemption; regime of the dentist) | Accountant | Phase 5 |
+| Q-T2 | Mandatory invoice mentions, fiscal stamp (timbre fiscal) amount and applicability to receipts/invoices; rounding rules | Accountant | Phase 5 |
+| Q-T3 | Invoice numbering: one continuous sequence per clinic per year is typical; with offline computers this requires either per-device series (e.g. `R-2026-0001`, `D-2026-0001`) or numbering only on one designated computer. Which is acceptable? | Accountant | Phase 5 |
+| Q-T4 | Is electronic invoicing (TTN / El Fatoora) applicable to this practice now or soon? | Accountant | Phase 5/8 |
+| Q-T5 | Fiscal year and required financial reports/exports for the accountant (format) | Accountant | Phase 8 |
+
+## Business
+
+| ID | Question | Who |
+|---|---|---|
+| Q-B1 | Patient file number format (keep an existing paper numbering? per-year? prefix?) | Dentist |
+| Q-B2 | Product name and branding; clinic logo for documents | Dentist |
+| Q-B3 | Number of computers, which one hosts the sync server, and whether a dedicated always-on machine/NAS is possible | Dentist |
+| Q-B4 | Existing data to migrate (paper files, Excel, another software)? Format? | Dentist |
+| Q-B5 | Procedure catalogue and fee schedule (honoraires); how fees differ for CNAM-conventioned acts | Dentist |
+| Q-B6 | CNAM workflows to support: bulletins de soins, prior agreement (accord préalable) for prosthetics/orthodontics, tiers payant? Any electronic exchange? | Dentist / CNAM |
+| Q-B7 | Which documents must be bilingual (FR/AR) and their templates (certificates, prescriptions) | Dentist |
+| Q-B8 | Appointment reminders: phone calls only, or SMS via a Tunisian provider (requires legal review, sends phone numbers to a third party) | Dentist + lawyer |
+| Q-B9 | Shared workstation login policy (each user logs in vs. quick user switch with PIN) | Dentist |
+| Q-B10 | Who is allowed to resolve clinical sync conflicts (dentist only?) | Dentist |
+| Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) | Dentist |
+| Q-B12 | Multiple practitioners sharing patients? Separate financial reports per practitioner? | Dentist |
+| Q-B13 | Hardware for X-ray/imaging — is integration needed in version 1? (currently out of scope) | Dentist |
+
+## Technical risks
+
+| ID | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | Losing the database key (OS profile reset, Windows reinstall) makes the local database unreadable | Data loss on that computer | Encrypted backups with a separate recovery key (Phase 2); re-sync from the clinic server (Phase 6); documented recovery |
+| R2 | Sync bugs could corrupt or duplicate clinical/financial data | Severe | Append-only financial model, manual review for clinical conflicts, idempotent event log, property-based and fault-injection tests, staged pilot |
+| R3 | Offline invoice numbering may violate gap-free numbering rules | Tax non-compliance | Q-T3 decided before Phase 5; design supports per-device series |
+| R4 | Clock changes on workstations | Wrong ordering | Hybrid logical clocks (implemented), server time checks, drift rejection |
+| R5 | Native module (encrypted SQLite) unavailable or broken for a future Electron/OS version | Cannot ship | Pinned Electron version, N-API prebuilds verified in CI on Windows/macOS/Linux, upgrade only with full test pass |
+| R6 | Unsigned installers trigger Windows SmartScreen / macOS Gatekeeper warnings | Installation friction | Code signing certificates in Phase 9 (cost and owner to decide) |
+| R7 | Arabic translations not reviewed by a native Tunisian professional | Poor UX, clinical ambiguity | Native review before release (TASKS T9.8); glossary in INTERNATIONALIZATION.md |
+| R8 | Sync server hardware failure | Sync stops (local work continues) | Workstations keep full copies; server restore from backup or rebuild from workstation outboxes |
+| R9 | Single developer/AI-driven development without clinical validation | Workflow mismatch | Clinic validation checkpoints at the end of Phases 3, 4, 5 |
+| R10 | Dev-only dependency advisories (electron-builder's `tar`) | Build-machine risk only | Tracked; not shipped in the app; update when fixed upstream |

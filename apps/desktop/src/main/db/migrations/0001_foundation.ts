@@ -98,6 +98,11 @@ export const migration0001Foundation: Migration = {
       .addColumn('hash', 'text', (c) => c.notNull().unique())
       .execute();
     await db.schema
+      .createIndex('audit_log_device_idx')
+      .on('audit_log')
+      .columns(['device_id', 'seq'])
+      .execute();
+    await db.schema
       .createIndex('audit_log_entity_idx')
       .on('audit_log')
       .columns(['entity_type', 'entity_id'])

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow, nativeTheme } from 'electron';
+import { app, BrowserWindow, nativeTheme } from 'electron';
 
 export function createMainWindow(options: {
   preloadPath: string;
@@ -20,6 +20,8 @@ export function createMainWindow(options: {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      // Developer tools are available only in development builds.
+      devTools: !app.isPackaged,
       // Windows and macOS use the operating system's local spell checker. Elsewhere Chromium
       // would download dictionaries from Google servers, which an offline medical app must not do.
       spellcheck: process.platform === 'win32' || process.platform === 'darwin',

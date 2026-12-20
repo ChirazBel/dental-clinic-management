@@ -119,11 +119,16 @@ export function DashboardPage() {
                 </code>
               </StatusRow>
               <StatusRow icon={<KeyRound />} label={t('dashboard.encryption')}>
-                {state.status.database.keyProtection === 'os' ? (
-                  <Badge tone="success">{t('dashboard.encryptionOn')}</Badge>
-                ) : (
-                  <Badge tone="warning">{t('dashboard.encryptionDevKey')}</Badge>
-                )}
+                <span
+                  data-testid="key-protection"
+                  data-protection={state.status.database.keyProtection}
+                >
+                  {state.status.database.keyProtection === 'os' ? (
+                    <Badge tone="success">{t('dashboard.encryptionOn')}</Badge>
+                  ) : (
+                    <Badge tone="warning">{t('dashboard.encryptionDevKey')}</Badge>
+                  )}
+                </span>
               </StatusRow>
               <StatusRow icon={<Fingerprint />} label={t('dashboard.device')}>
                 <code className="ltr-isolate text-xs" data-testid="device-id">

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempDir } from '../test-utils';
@@ -60,5 +60,30 @@ describe('database keystore', () => {
     expect(() =>
       loadOrCreateDatabaseKey({ file, os: fakeOs(), allowInsecureDevKey: false }),
     ).toThrowError(expect.objectContaining({ code: 'protection_mismatch' }));
+  });
+
+  it('refuses to mint a new key when the database exists but the key file is lost', () => {
+    const dir = tempDir();
+    const db = join(dir, 'clinic.db');
+    writeFileSync(db, 'existing encrypted database');
+    expect(() =>
+      loadOrCreateDatabaseKey({
+        file: join(dir, 'keystore.json'),
+        os: fakeOs(),
+        allowInsecureDevKey: false,
+        existingDatabaseFile: db,
+      }),
+    ).toThrowError(expect.objectContaining({ code: 'key_missing_for_existing_database' }));
+  });
+
+  it('creates a key normally on first start, when no database exists yet', () => {
+    const dir = tempDir();
+    const key = loadOrCreateDatabaseKey({
+      file: join(dir, 'keystore.json'),
+      os: fakeOs(),
+      allowInsecureDevKey: false,
+      existingDatabaseFile: join(dir, 'clinic.db'),
+    });
+    expect(key.hex).toMatch(/^[0-9a-f]{64}$/);
   });
 });

@@ -13,6 +13,15 @@ files:
 # arm64) that load in both Node.js and Electron, so no per-Electron rebuild is needed.
 # Rebuilding from source would require a full C++ toolchain on every build machine.
 npmRebuild: false
+# Electron fuses (flipped in the binary at package time). They remove debugging and
+# scripting entry points that a local attacker could use against the installed app.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 asarUnpack:
   - '**/*.node'
 win:
@@ -30,5 +39,6 @@ mac:
       arch: [x64, arm64]
   hardenedRuntime: true
 linux:
+  executableName: dental-clinic-manager
   # Linux builds are used only for CI smoke tests; Linux is not a supported clinic platform.
   target: [dir]

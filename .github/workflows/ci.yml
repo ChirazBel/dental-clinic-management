@@ -47,10 +47,11 @@ jobs:
 
   e2e:
     name: Electron end-to-end (${{ matrix.os }})
+    # Windows and macOS runs use the real OS key protection (DPAPI / Keychain).
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -75,12 +76,12 @@ jobs:
           retention-days: 14
 
   package:
-    name: Package smoke test (${{ matrix.os }})
+    name: Package and launch (${{ matrix.os }})
     needs: [quality, unit]
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -93,3 +94,11 @@ jobs:
         run: npm run package:dir -w @dcm/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Launches the packaged executable. Windows/macOS: must start with an OS-protected key
+      # and an encrypted database. Linux: must refuse to start (no OS key protection).
+      - name: Launch packaged application (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node apps/desktop/scripts/smoke-packaged.mjs
+      - name: Launch packaged application
+        if: runner.os != 'Linux'
+        run: node apps/desktop/scripts/smoke-packaged.mjs

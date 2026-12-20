@@ -34,7 +34,11 @@ export interface DatabaseKey {
 export class KeystoreError extends Error {
   constructor(
     message: string,
-    readonly code: 'os_protection_unavailable' | 'corrupt_key_file' | 'protection_mismatch',
+    readonly code:
+      | 'os_protection_unavailable'
+      | 'corrupt_key_file'
+      | 'protection_mismatch'
+      | 'key_missing_for_existing_database',
   ) {
     super(message);
     this.name = 'KeystoreError';
@@ -58,6 +62,12 @@ export interface KeystoreOptions {
    * automated tests on machines without a credential store; never enabled in packaged builds.
    */
   allowInsecureDevKey: boolean;
+  /**
+   * The database the key is for. If it already exists while the key file does not, the key
+   * was lost: generating a new key would only produce a key that cannot open it, and would
+   * hide the real problem. Startup must stop and point to recovery from backup instead.
+   */
+  existingDatabaseFile?: string;
 }
 
 function osProtectionUsable(os: OsCredentialProtection): boolean {
@@ -107,6 +117,13 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
     }
     if (!KEY_RE.test(hex)) throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
     return { hex, protection: parsed.protection };
+  }
+
+  if (options.existingDatabaseFile && existsSync(options.existingDatabaseFile)) {
+    throw new KeystoreError(
+      'The database exists but its key file is missing',
+      'key_missing_for_existing_database',
+    );
   }
 
   const hex = randomBytes(32).toString('hex');

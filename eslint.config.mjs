@@ -34,6 +34,11 @@ export default tseslint.config(
     },
   },
   {
+    // Command-line scripts report to the terminal.
+    files: ['**/scripts/**/*.mjs'],
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: { ...globals.browser } },

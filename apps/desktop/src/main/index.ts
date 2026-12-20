@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, safeStorage } from 'electron';
+import { resolveDataDir } from './data-dir';
 import { openDatabase, type LocalDatabase } from './db/connection';
 import { registerIpcHandlers } from './ipc';
 import { applyAppHardening } from './security/hardening';
@@ -13,9 +14,16 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-// Test and development runs may isolate their data; packaged builds always use userData.
-const dataDirOverride = !app.isPackaged ? process.env['DCM_DATA_DIR'] : undefined;
-if (dataDirOverride) app.setPath('userData', dataDirOverride);
+// Development and test builds never share the production data directory.
+app.setPath(
+  'userData',
+  resolveDataDir({
+    isPackaged: app.isPackaged,
+    appDataDir: app.getPath('appData'),
+    appName: app.getName(),
+    override: process.env['DCM_DATA_DIR'],
+  }),
+);
 
 applyAppHardening();
 
@@ -23,12 +31,14 @@ let database: LocalDatabase | null = null;
 
 async function bootstrap(): Promise<void> {
   const dataDir = app.getPath('userData');
+  const databaseFile = join(dataDir, 'clinic.db');
   const key = loadOrCreateDatabaseKey({
     file: join(dataDir, 'keystore.json'),
+    existingDatabaseFile: databaseFile,
     os: safeStorage,
     allowInsecureDevKey: !app.isPackaged && process.env['DCM_INSECURE_DEV_KEYSTORE'] === '1',
   });
-  database = await openDatabase({ file: join(dataDir, 'clinic.db'), keyHex: key.hex });
+  database = await openDatabase({ file: databaseFile, keyHex: key.hex });
   const device = await DeviceContext.load(database.db);
 
   const devServerUrl = !app.isPackaged ? (process.env['ELECTRON_RENDERER_URL'] ?? null) : null;

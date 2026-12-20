@@ -15,6 +15,8 @@ export interface IpcContext {
   keyProtection: KeyProtection;
 }
 
+let rendererConnected = false;
+
 /**
  * Wraps a handler: rejects calls from untrusted frames and converts failures into stable
  * error codes. Error details are written to the main-process log without patient data.
@@ -28,7 +30,13 @@ function handle<T>(channel: string, fn: (...args: unknown[]) => Promise<T>): voi
         return { ok: false, error: { code: 'forbidden' } };
       }
       try {
-        return { ok: true, value: await fn(...args) };
+        const value = await fn(...args);
+        if (!rendererConnected) {
+          rendererConnected = true;
+          // Startup marker read by scripts/smoke-packaged.mjs. Contains no data.
+          process.stdout.write('[dcm] renderer connected\n');
+        }
+        return { ok: true, value };
       } catch (error) {
         if (error instanceof ZodError) return { ok: false, error: { code: 'invalid_input' } };
         console.error(`[ipc] ${channel} failed:`, error instanceof Error ? error.name : 'unknown');

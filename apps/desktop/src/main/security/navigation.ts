@@ -30,3 +30,21 @@ export function isTrustedRendererUrl(url: string): boolean {
   }
   return false;
 }
+
+/**
+ * Requests that web contents may make: the application's own files, inline data, and the
+ * development server in development. Everything else (any http/https host) is cancelled.
+ */
+export function isAllowedRequestUrl(url: string): boolean {
+  if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('devtools:'))
+    return true;
+  if (url.startsWith('file:')) return isTrustedRendererUrl(url);
+  try {
+    const parsed = new URL(url);
+    // Vite's dev server also uses websockets on the same origin for hot reload.
+    const httpOrigin = parsed.protocol === 'ws:' ? `http://${parsed.host}` : parsed.origin;
+    return devServerOrigin !== null && httpOrigin === devServerOrigin;
+  } catch {
+    return false;
+  }
+}

@@ -1,10 +1,18 @@
 /**
  * Tamper-evident audit log.
  *
- * Each entry stores the SHA-256 hash of its own content chained to the previous entry's
- * hash. Editing or deleting a past entry (for example with an external SQLite tool, after
- * obtaining the key) breaks the chain, which verifyAuditChain detects. Database triggers
- * additionally forbid UPDATE and DELETE on the table.
+ * Each entry stores the SHA-256 hash of its own content chained to the previous entry *of
+ * the same device*. One chain per device is required because, once synchronisation exists,
+ * entries from several computers are interleaved in every local database; each device's own
+ * entries still arrive in order, so each chain stays verifiable everywhere.
+ *
+ * Editing, deleting or inserting an entry in the middle of a chain (for example with an
+ * external SQLite tool, after obtaining the key) breaks it, which verifyAuditChain detects.
+ * Database triggers additionally forbid UPDATE and DELETE on the table.
+ *
+ * Limitation: removing the *newest* entries of a chain leaves a valid, shorter chain. That
+ * is detected only against an anchor kept outside the database (the latest hash recorded in
+ * a backup manifest or on the sync server): pass anchors to verifyAuditChain.
  *
  * Audit details must never contain patient data values: only identifiers, action names
  * and the names of changed fields.
@@ -62,6 +70,7 @@ export async function appendAudit(
   const previous = await trx
     .selectFrom('audit_log')
     .select('hash')
+    .where('device_id', '=', context.deviceId)
     .orderBy('seq', 'desc')
     .limit(1)
     .executeTakeFirst();
@@ -85,18 +94,65 @@ export async function appendAudit(
   return fields.id;
 }
 
-export type AuditVerification =
-  { valid: true; entries: number } | { valid: false; brokenAtSeq: number };
+export interface AuditChainHead {
+  deviceId: string;
+  entries: number;
+  hash: string;
+}
 
-export async function verifyAuditChain(db: Kysely<Database>): Promise<AuditVerification> {
+/** The latest known hash of a device's chain, stored outside this database. */
+export interface AuditAnchor {
+  deviceId: string;
+  hash: string;
+}
+
+export type AuditVerification =
+  | { valid: true; entries: number; heads: AuditChainHead[] }
+  | {
+      valid: false;
+      deviceId: string;
+      reason: 'broken_link' | 'hash_mismatch' | 'anchor_missing';
+      /** Local sequence number of the first bad entry (absent for anchor_missing). */
+      brokenAtSeq?: number;
+    };
+
+export async function verifyAuditChain(
+  db: Kysely<Database>,
+  anchors: AuditAnchor[] = [],
+): Promise<AuditVerification> {
   const rows = await db.selectFrom('audit_log').selectAll().orderBy('seq', 'asc').execute();
-  let expectedPrev = GENESIS_HASH;
+  const chains = new Map<string, { last: string; entries: number; hashes: Set<string> }>();
   for (const row of rows) {
     const { seq, hash, ...fields } = row;
-    if (fields.prev_hash !== expectedPrev || hashAuditEntry(fields) !== hash) {
-      return { valid: false, brokenAtSeq: seq };
+    const chain = chains.get(fields.device_id) ?? {
+      last: GENESIS_HASH,
+      entries: 0,
+      hashes: new Set(),
+    };
+    if (fields.prev_hash !== chain.last) {
+      return { valid: false, deviceId: fields.device_id, reason: 'broken_link', brokenAtSeq: seq };
     }
-    expectedPrev = hash;
+    if (hashAuditEntry(fields) !== hash) {
+      return {
+        valid: false,
+        deviceId: fields.device_id,
+        reason: 'hash_mismatch',
+        brokenAtSeq: seq,
+      };
+    }
+    chain.last = hash;
+    chain.entries += 1;
+    chain.hashes.add(hash);
+    chains.set(fields.device_id, chain);
   }
-  return { valid: true, entries: rows.length };
+  for (const anchor of anchors) {
+    if (!chains.get(anchor.deviceId)?.hashes.has(anchor.hash)) {
+      return { valid: false, deviceId: anchor.deviceId, reason: 'anchor_missing' };
+    }
+  }
+  return {
+    valid: true,
+    entries: rows.length,
+    heads: [...chains].map(([deviceId, c]) => ({ deviceId, entries: c.entries, hash: c.last })),
+  };
 }

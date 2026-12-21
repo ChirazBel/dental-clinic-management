@@ -37,12 +37,18 @@ async function launch(dataDir: string): Promise<ElectronApplication> {
   });
 }
 
-/** The window is created hidden and shown on 'ready-to-show'; wait for that before screenshots. */
+/**
+ * The window is created hidden and shown on 'ready-to-show'; wait for that before screenshots.
+ * The first launch on a cold CI runner (font cache, new database and key) has taken close to the
+ * default 5 s on Linux, so the wait is explicit.
+ */
 async function visibleWindow(app: ElectronApplication): Promise<Page> {
   const window = await app.firstWindow();
   await expect
-    .poll(() =>
-      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? false),
+    .poll(
+      () =>
+        app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? false),
+      { timeout: 20_000 },
     )
     .toBe(true);
   return window;

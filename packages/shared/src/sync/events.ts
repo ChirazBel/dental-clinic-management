@@ -31,6 +31,7 @@ export const DataClass = z.enum([
   'administrative',
   'reference',
   'security',
+  'preference',
 ]);
 export type DataClass = z.infer<typeof DataClass>;
 
@@ -56,6 +57,11 @@ export const ENTITY_REGISTRY = {
   stock_movement: { dataClass: 'administrative', policy: 'append-only' },
   supplier: { dataClass: 'administrative', policy: 'field-merge' },
   user_account: { dataClass: 'security', policy: 'manual-review' },
+  user_credential: { dataClass: 'security', policy: 'manual-review' },
+  user_role: { dataClass: 'security', policy: 'manual-review' },
+  role_option: { dataClass: 'security', policy: 'manual-review' },
+  user_preference: { dataClass: 'preference', policy: 'field-merge' },
+  clinic_profile: { dataClass: 'administrative', policy: 'field-merge' },
   audit_entry: { dataClass: 'security', policy: 'append-only' },
 } as const satisfies Record<string, { dataClass: DataClass; policy: ConflictPolicy }>;
 

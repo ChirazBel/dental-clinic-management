@@ -80,12 +80,126 @@ export interface AuditLogTable {
   hash: string;
 }
 
+/** Standard columns of every synchronised table (docs/DATABASE_SCHEMA.md §1). */
+export interface SyncColumns {
+  version: Generated<number>;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  updated_by: string | null;
+  origin_device_id: string;
+  last_hlc: string;
+  deleted_at: string | null;
+  has_conflict: Generated<number>;
+}
+
+export interface ClinicTable {
+  singleton: number;
+  clinic_id: string;
+  created_at: string;
+  setup_completed_at: string | null;
+}
+
+export interface ClinicProfileTable extends SyncColumns {
+  id: string;
+  name_fr: string | null;
+  name_ar: string | null;
+  address_fr: string | null;
+  address_ar: string | null;
+  city: string | null;
+  phone: string | null;
+  email: string | null;
+  tax_id: string | null;
+  cnam_convention_number: string | null;
+}
+
+export type UserStatus = 'active' | 'disabled';
+
+export interface UserAccountTable extends SyncColumns {
+  id: string;
+  username: string;
+  display_name: string;
+  status: UserStatus;
+  must_change_password: Generated<number>;
+  password_changed_at: string;
+}
+
+export interface UserCredentialTable extends SyncColumns {
+  user_id: string;
+  /** Argon2id PHC string. Never selected outside the credential service, never sent to the renderer. */
+  password_hash: string;
+}
+
+export interface UserRoleTable extends SyncColumns {
+  id: string;
+  user_id: string;
+  role_code: 'dentist' | 'assistant' | 'receptionist' | 'administrator';
+  granted_by: string | null;
+  granted_at: string;
+}
+
+export interface UserPreferenceTable extends SyncColumns {
+  user_id: string;
+  language: 'fr' | 'ar' | 'en';
+  theme: 'light' | 'dark' | 'system';
+}
+
+export interface RoleOptionTable extends SyncColumns {
+  id: string;
+  role_code: 'dentist' | 'assistant' | 'receptionist' | 'administrator';
+  permission: string;
+  enabled: number;
+}
+
+export interface LoginThrottleTable {
+  username_key: string;
+  failed_count: number;
+  last_failed_at: string | null;
+  locked_until: string | null;
+}
+
+export type SessionEndReason =
+  'logout' | 'expired' | 'user_disabled' | 'app_quit' | 'switch_user' | 'password_changed';
+
+export interface AuthSessionTable {
+  id: string;
+  user_id: string;
+  started_at: string;
+  last_activity_at: string;
+  locked_at: string | null;
+  ended_at: string | null;
+  end_reason: SessionEndReason | null;
+}
+
+export interface RecoveryKeyTable {
+  key_id: string;
+  /** JSON: { alg: 'argon2id', memoryCost, timeCost, parallelism, salt (base64) }. */
+  kdf: string;
+  /** JSON: { nonce, ciphertext, tag } (base64), AES-256-GCM of the backup master key. */
+  wrapped_bmk: string;
+  /** Raw backup master key, hex. Protected by the database encryption only. */
+  bmk: string;
+  created_at: string;
+  acknowledged_at: string | null;
+  retired_at: string | null;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
   sync_outbox: SyncOutboxTable;
   sync_inbox: SyncInboxTable;
   audit_log: AuditLogTable;
+  clinic: ClinicTable;
+  clinic_profile: ClinicProfileTable;
+  user_account: UserAccountTable;
+  user_credential: UserCredentialTable;
+  user_role: UserRoleTable;
+  user_preference: UserPreferenceTable;
+  role_option: RoleOptionTable;
+  login_throttle: LoginThrottleTable;
+  auth_session: AuthSessionTable;
+  recovery_key: RecoveryKeyTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

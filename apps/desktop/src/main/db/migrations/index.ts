@@ -1,5 +1,6 @@
 import type { Migration, MigrationProvider } from 'kysely/migration';
 import { migration0001Foundation } from './0001_foundation';
+import { migration0002Security } from './0002_security';
 
 /**
  * Ordered list of migrations. Names sort lexicographically in application order.
@@ -8,6 +9,7 @@ import { migration0001Foundation } from './0001_foundation';
  */
 export const MIGRATIONS: Record<string, Migration> = {
   '0001_foundation': migration0001Foundation,
+  '0002_security': migration0002Security,
 };
 
 export const LATEST_SCHEMA_VERSION = Object.keys(MIGRATIONS).sort().at(-1)!;

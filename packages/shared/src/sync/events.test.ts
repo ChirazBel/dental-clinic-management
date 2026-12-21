@@ -26,6 +26,22 @@ describe('sync event contract', () => {
     }
   });
 
+  it('never merges security data (accounts, credentials, roles) automatically', () => {
+    for (const [entity, meta] of Object.entries(ENTITY_REGISTRY)) {
+      if (meta.dataClass === 'security') {
+        expect(['append-only', 'manual-review'], entity).toContain(meta.policy);
+      }
+    }
+    for (const entity of [
+      'user_account',
+      'user_credential',
+      'user_role',
+      'role_option',
+    ] as EntityType[]) {
+      expect(conflictPolicyFor(entity)).toBe('manual-review');
+    }
+  });
+
   it('accepts a valid create event', () => {
     expect(
       SyncEventSchema.safeParse({ ...base, entityType: 'patient', operation: 'create' }).success,

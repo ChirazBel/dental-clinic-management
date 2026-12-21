@@ -1,7 +1,9 @@
+import type { Permission } from '@dcm/shared';
 import {
   Boxes,
   CalendarDays,
   FileText,
+  HardDriveDownload,
   LayoutDashboard,
   type LucideIcon,
   Settings,
@@ -18,6 +20,10 @@ export interface NavItem {
   icon: LucideIcon;
   /** Roadmap phase in which the module becomes available; null when available now. */
   plannedPhase: number | null;
+  /** Shown only to users holding at least one of these (display only; enforced in main). */
+  anyOf?: Permission[];
+  /** Reachable by path but not listed in the sidebar. */
+  hidden?: boolean;
 }
 
 /** Modules in the order clinic staff use them most. Paths are stable identifiers. */
@@ -29,6 +35,20 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/finance', labelKey: 'finance', icon: Wallet, plannedPhase: 5 },
   { path: '/documents', labelKey: 'documents', icon: FileText, plannedPhase: 3 },
   { path: '/inventory', labelKey: 'inventory', icon: Boxes, plannedPhase: 7 },
-  { path: '/administration', labelKey: 'administration', icon: ShieldCheck, plannedPhase: 2 },
+  {
+    path: '/administration',
+    labelKey: 'administration',
+    icon: ShieldCheck,
+    plannedPhase: null,
+    anyOf: ['admin.users', 'admin.settings', 'admin.recovery'],
+  },
+  {
+    path: '/backups',
+    labelKey: 'backups',
+    icon: HardDriveDownload,
+    plannedPhase: 2,
+    anyOf: ['admin.backup.run'],
+    hidden: true,
+  },
   { path: '/settings', labelKey: 'settings', icon: Settings, plannedPhase: null },
 ];

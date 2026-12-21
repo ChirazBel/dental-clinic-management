@@ -14,6 +14,7 @@ import type { SystemStatus } from '../../../shared/ipc';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { DataProtectionCard } from '../components/DataProtectionCard';
 import { call } from '../lib/bridge';
 import { useNow } from '../lib/use-now';
 import { usePreferences } from '../lib/preferences';
@@ -74,6 +75,8 @@ export function DashboardPage() {
           </p>
         </div>
       </div>
+
+      <DataProtectionCard />
 
       <Card>
         <CardHeader>

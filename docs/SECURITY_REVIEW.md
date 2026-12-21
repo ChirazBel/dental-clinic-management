@@ -71,6 +71,16 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 - Renderer isolation (no `require`/`process`, only the bridge): `e2e/app.spec.ts`.
 - Sync server TLS requirement and body limit: `apps/sync-server/src/app.test.ts`.
 
+## 4a. Approved role and permission matrix (Phase 2)
+
+Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with
+the dental assistant's configurable clinical options, is [PHASE2_PLAN.md §3.4](PHASE2_PLAN.md);
+the code (`@dcm/shared` permissions) and the generated matrix test must match it. Summary:
+receptionists have no access to medical history, allergies, odontograms, clinical notes, plans or
+clinical documents; administrators have no access to patient or clinical data; finance reports,
+user administration and backups are never granted to the dental assistant. Approved by the clinic
+owner on 2026-12-21; legal confirmation (Q-L6) is still required before real data.
+
 ## 5. Known gaps (tracked in TASKS.md)
 
 No authentication yet (Phase 2) — the Phase 1 build must not be used with real data. No backup yet. Installers unsigned. Sync not implemented. Dev-only advisories in electron-builder's dependency tree (`tar`, `glob`, `minimatch`) — build machines only, not shipped.

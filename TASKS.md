@@ -38,23 +38,44 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 
 ## Phase 2 — Security foundation and administration basics
 
-- [ ] T2.1 P0 Migration `0002_users`: user_account, role, role_permission, user_role, session
-- [ ] T2.2 P0 Password hashing with Argon2id (`@node-rs/argon2`, N-API) + policy + lockout; tests
-- [ ] T2.3 P0 First-run wizard: clinic profile, first administrator, recovery passphrase
-- [ ] T2.4 P0 Login screen, session management, inactivity auto-lock, logout
-- [ ] T2.5 P0 Authorisation middleware in IPC (`handle(channel, permission, fn)`), deny by default; tests per channel
-- [ ] T2.6 P0 Default role/permission matrix (pending Q-L6 confirmation) documented in SECURITY_REVIEW.md
-- [ ] T2.7 P0 Encrypted backup (snapshot + documents + manifest) and verified restore; CI round-trip on all OSes
-- [ ] T2.8 P1 Per-user language/theme preferences (workstation default for login screen)
-- [ ] T2.9 P1 Users & roles administration screens (fr/ar/en)
+Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Synthetic data only; real patient data stays disabled until the security and legal review.
+
+### PR 2a — Authentication, permissions and clinic setup (branch `claude/phase2a-auth-setup`)
+- [ ] T2.1 P0 Migration `0002_security`: clinic, clinic_profile, user_account, user_credential, user_role, user_preference, role_option, login_throttle, auth_session, recovery_key
+- [ ] T2.2 P0 Argon2id hashing (`@node-rs/argon2`), NFC normalisation, password policy (12+ chars, Arabic/accented allowed, common-password list), throttling with persistent backoff; tests S1–S3
+- [ ] T2.5 P0 Permission catalogue and four roles (dentist, dental assistant, receptionist, administrator) in `@dcm/shared`; dispatcher enforcement (session state, permission, re-auth), deny by default; generated matrix tests S4–S5b
+- [ ] T2.6 P0 Approved permission matrix documented (PHASE2_PLAN §3.4, SECURITY_REVIEW); Q-L6 legal confirmation still open
+- [ ] T2.19 P0 Dental assistant clinical options (history/chart/notes write) configurable by an administrator; allow-list enforced; audited
+- [ ] T2.4 P0 Login, logout, sessions, 5-min idle lock (OS idle time, OS lock/suspend), 12-h maximum session, re-authentication for sensitive actions, lock screen without page content; tests S7–S8
+- [ ] T2.3 P0 First-run wizard: language, clinic profile, first administrator (+ dentist role option), recovery code with custody warning and acknowledgement, backup master key; setup cannot be re-run; tests S6, S20
+- [ ] T2.20 P0 Administrator recovery with the recovery code (all administrators locked out); audited
+- [ ] T2.8 P1 Per-user language/theme; workstation default on setup/login screens; test S19
+- [ ] T2.9 P1 Users administration screen: create, roles, disable/enable, reset password, unlock; last-administrator and self-demotion invariants
+- [ ] T2.21 P0 Dashboard data-protection card (recovery indicator; backup indicator red until PR 2b); visible to all users, actions for administrators; test S21
+- [ ] T2.22 P0 Complete fr / ar (RTL) / en translations for all Phase 2 screens, errors and audit labels
+- [ ] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
+
+### PR 2b — Encrypted backup, restore and recovery
+- [ ] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18
+- [ ] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17
+- [ ] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore
+- [ ] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30)
+- [ ] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (resolved by the key hierarchy; verified by S13/S14)
+- [ ] T2.25 P0 Cross-OS CI round trip: Windows → macOS, macOS → Windows, and Linux (S14)
+- [ ] T2.11 P1 Startup integrity check (`quick_check`; weekly `integrity_check`) and recovery screen offering restore
+- [ ] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator
+
+### PR 2c — Administration and documentation
 - [ ] T2.10 P1 Audit log viewer with filters and chain verification
-- [ ] T2.11 P1 Startup integrity check (`PRAGMA integrity_check` on schedule, quick_check at start) and user-facing recovery dialog
-- [ ] T2.12 P1 Toast/notification and form validation components (shadcn) with translated zod error messages
+- [ ] T2.27 P1 Clinic profile and security settings screens
+- [ ] T2.12 P1 Toast/notification and form validation components with translated zod messages
 - [ ] T2.13 P2 Dependabot / `npm audit` CI job with allow-list for dev-only advisories
+- [ ] T2.28 P1 User guide (fr) and administrator recovery guide (fr/ar/en) incl. recovery-code custody and the unrecoverable case
 - [ ] T2.14 P2 Renderer bundle analysis and code-splitting per module
-- [ ] T2.16 P1 Record audit-chain anchors in every backup manifest and verify them on restore
-- [ ] T2.17 P0 Restore onto another computer issues a new device identity (SECURITY_REVIEW T30); test
-- [ ] T2.18 P1 Backup/restore design accounts for Chromium's `Local State` file in the data directory, which on Windows holds the DPAPI-wrapped OS encryption key used by safeStorage (to verify on Windows)
+
+### Deferred
+- [ ] T2.29 P2 Quick PIN unlock (deferred by the clinic owner; Q-B9)
+- [ ] T2.30 P2 Custom roles and per-user permission overrides (FR-ADM-2), proposed for Phase 7
 
 ## Phase 3 — Patients and appointments
 

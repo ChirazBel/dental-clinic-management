@@ -1,7 +1,11 @@
 # Phase 2 technical plan — Authentication, user management, clinic setup, backup and restore
 
-Status: **proposed, awaiting review.** No Phase 2 code has been written. Decisions marked
-**[confirm]** have a proposed default that implementation would follow unless the reviewer changes it.
+Status: **approved by the clinic owner on 2026-12-21, with the modifications recorded in §16.**
+Implementation proceeds in three pull requests (§14), starting with PR 2a.
+
+**Real patient data stays disabled** until the security review and the Tunisian legal requirements
+(SECURITY_REVIEW.md §6, OPEN_QUESTIONS.md Q-L1, Q-L2, Q-L4, Q-L6) have been reviewed. Phase 2 is built
+and tested with synthetic data only.
 
 Inputs: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md` §3–5, `SECURITY_REVIEW.md` (T3–T6, T11, T22, T30, T32–T33),
 `REQUIREMENTS.md` FR-ADM, FR-DOC-4/5, `OPEN_QUESTIONS.md` (Q-L6, Q-B9, Q-B11), `TASKS.md` Phase 2,
@@ -54,60 +58,98 @@ Spikes run for this plan (scratch directory, nothing committed):
 - **Deny by default.** A permission is either granted by one of the user's roles or refused.
 - **Enforced in the main process only.** The renderer hides what the user cannot use, but hiding is
   cosmetic; tests call IPC directly.
-- **Medical secrecy first.** The administrator role manages the system, not patients: it has no
-  access to clinical data by default. A clinic owner who is also the dentist holds both roles.
-- One user may hold several roles; effective permissions are the union.
-- Roles and their permissions are defined **in code** (`@dcm/shared/src/auth/permissions.ts`),
-  versioned and reviewed like any other code, identical on every computer. Only the user→role
-  assignment is data. Custom roles and per-user overrides are deferred (§1).
+- **Administration is separate from clinical care.** The administrator role manages the system,
+  not patients: it has no access to patient or clinical data. A clinic owner who is also a dentist
+  holds both roles; effective permissions are the union of a user's roles.
+- **Medical secrecy.** Only clinical roles (dentist, dental assistant) can reach medical history,
+  allergies, odontograms, clinical notes, treatment plans and clinical documents.
+- Roles and their base permissions are defined **in code** (`@dcm/shared/src/auth/permissions.ts`),
+  versioned and reviewed, identical on every computer. Data holds only (a) which roles a user has and
+  (b) the clinic's choice of optional clinical permissions for the dental assistant (§3.4).
+- Fully offline: authentication and authorisation need no server, network or cloud service.
 
-### 3.2 Permission catalogue
+### 3.2 Roles
+| Code | Role (fr / ar / en) | Purpose |
+|---|---|---|
+| `dentist` | Médecin dentiste / طبيب أسنان / Dentist | Clinical care, treatment, finance oversight |
+| `assistant` | Assistant(e) dentaire / مساعد(ة) طبيب الأسنان / Dental assistant | Assists with treatment; clinical access configurable by the clinic |
+| `receptionist` | Réceptionniste / موظف(ة) الاستقبال / Receptionist | Patient registration, contact details, appointments, invoices, payments |
+| `administrator` | Administrateur / مسؤول النظام / Administrator | Users, settings, audit, backups, recovery — no patient data |
 
+### 3.3 Permission catalogue
 Defined now for every module so the matrix is reviewed once and tested exhaustively; channels of
-later phases must reference these codes.
+later phases must use these codes. Clinical access is split so that each exclusion can be tested.
 
-| Code | Meaning |
+| Code | Covers |
 |---|---|
-| `patient.admin.read` / `patient.admin.write` | Identity, contact, insurance, file number |
-| `clinical.read` / `clinical.write` | Medical history, allergies, odontogram, notes, plans, procedures, clinical documents |
-| `appointment.read` / `appointment.write` | Calendar, waiting list |
-| `finance.invoice.read` / `finance.invoice.issue` | Invoices and credit notes |
-| `finance.payment.record` / `finance.payment.reverse` | Payments and reversals |
+| `patient.admin.read` / `.write` | Identity, contact details, insurance, file number (registration) |
+| `clinical.history.read` / `.write` | Medical history questionnaire **and allergies** |
+| `clinical.chart.read` / `.write` | Odontogram, tooth conditions, procedures performed |
+| `clinical.notes.read` / `.write` | Clinical examinations and notes (append-only) |
+| `clinical.plan.read` / `.write` | Treatment plans and estimates |
+| `clinical.documents.read` / `.write` | Clinical documents and images (X-rays, photos) |
+| `appointment.read` / `.write` | Calendar, waiting list |
+| `finance.invoice.read` / `.issue` | Invoices and credit notes |
+| `finance.payment.record` | Recording payments |
+| `finance.payment.reverse` | Reversing a payment |
 | `finance.cash.close` | Daily cash closing |
-| `finance.reports` | Revenue and outstanding reports |
-| `inventory.read` / `inventory.write` | Stock |
-| `admin.users` | Create/disable users, assign roles, reset passwords |
-| `admin.settings` | Clinic profile, security settings, backup destinations |
+| `finance.reports` | Revenue and outstanding-balance reports |
+| `inventory.read` / `.write` | Stock |
+| `admin.users` | Create/disable users, assign roles, reset passwords, unlock accounts |
+| `admin.settings` | Clinic profile, security settings, assistant clinical access, backup destinations |
 | `admin.audit` | Audit log viewer and chain verification |
-| `admin.backup.run` | Run and verify backups |
+| `admin.backup.run` | Run, verify and configure backups |
 | `admin.backup.restore` | Restore (destructive) |
-| `admin.recovery` | View recovery status, rotate the recovery code |
-| *(implicit for every logged-in user)* | Own profile, own password, own preferences, lock, logout |
+| `admin.recovery` | Recovery-code status and rotation |
+| *(implicit for every logged-in user)* | Own profile, own password, own preferences, lock, logout, dashboard status cards |
 
-### 3.3 Default matrix **[confirm — Q-L6 legal confirmation still required before real data]**
+### 3.4 Permission matrix (approved; Q-L6 legal confirmation still required before real data)
 
-| Permission | Dentist | Receptionist | Administrator |
-|---|:-:|:-:|:-:|
-| patient.admin.read / write | ✓ / ✓ | ✓ / ✓ | — |
-| clinical.read / write | ✓ / ✓ | — | — |
-| appointment.read / write | ✓ / ✓ | ✓ / ✓ | — |
-| finance.invoice.read / issue | ✓ / ✓ | ✓ / ✓ | — |
-| finance.payment.record | ✓ | ✓ | — |
-| finance.payment.reverse | ✓ | — | — |
-| finance.cash.close | ✓ | ✓ | — |
-| finance.reports | ✓ | — | — |
-| inventory.read / write | ✓ / ✓ | ✓ / ✓ | — |
-| admin.users / settings / audit | — | — | ✓ |
-| admin.backup.run | — | — | ✓ |
-| admin.backup.restore | — | — | ✓ |
-| admin.recovery | — | — | ✓ |
+✓ = granted by default · ○ = off by default, can be enabled by an administrator for the dental
+assistant role (`admin.settings`) · — = never granted to this role.
 
-Points for the reviewer: (a) receptionists issue invoices, whose lines name procedures (minimal
-clinical information) — acceptable? (b) the administrator sees no patient data at all; reports
-for a non-dentist office manager would need `finance.reports` — grant it? (c) an "assistant" role
-(chairside, clinical read) is listed in REQUIREMENTS §2 but not requested now — add later?
+| Permission | Dentist | Dental assistant | Receptionist | Administrator |
+|---|:-:|:-:|:-:|:-:|
+| patient.admin.read | ✓ | ✓ | ✓ | — |
+| patient.admin.write | ✓ | — | ✓ | — |
+| clinical.history.read (incl. allergies) | ✓ | ✓ | — | — |
+| clinical.history.write | ✓ | ○ | — | — |
+| clinical.chart.read | ✓ | ✓ | — | — |
+| clinical.chart.write | ✓ | ○ | — | — |
+| clinical.notes.read | ✓ | ✓ | — | — |
+| clinical.notes.write | ✓ | ○ | — | — |
+| clinical.plan.read | ✓ | ✓ | — | — |
+| clinical.plan.write | ✓ | — | — | — |
+| clinical.documents.read | ✓ | ✓ | — | — |
+| clinical.documents.write | ✓ | ✓ | — | — |
+| appointment.read | ✓ | ✓ | ✓ | — |
+| appointment.write | ✓ | — | ✓ | — |
+| finance.invoice.read / issue | ✓ / ✓ | — | ✓ / ✓ | — |
+| finance.payment.record | ✓ | — | ✓ | — |
+| finance.payment.reverse | ✓ | — | — | — |
+| finance.cash.close | ✓ | — | — | — |
+| finance.reports | ✓ | — | — | — |
+| inventory.read / write | ✓ / ✓ | ✓ / ✓ | — | — |
+| admin.users / settings / audit | — | — | — | ✓ |
+| admin.backup.run / restore | — | — | — | ✓ |
+| admin.recovery | — | — | — | ✓ |
 
-### 3.4 Enforcement
+Notes:
+- **Dental assistant:** by default reads what is needed at the chair (medical history and allergies,
+  odontogram, notes, treatment plan) and can add clinical images. Writing history, charting or
+  notes can be enabled per clinic (○). The setting can only toggle these three `clinical.*.write`
+  permissions: finance, administration and backup permissions can never be given to the assistant
+  role (enforced in code and tested). Changes are audited and take effect on the next call.
+- **Receptionist:** registration, contact details, appointments, invoices and payment recording only.
+  No medical history, allergies, odontograms, clinical notes, plans or clinical documents. Invoice
+  lines name the billed procedure (needed for the invoice) but give no access to the clinical record.
+  Reversing payments, cash closing and stock are not granted by default (not part of the approved
+  receptionist scope).
+- **Administrator:** no patient or clinical data at all. The dashboard's backup and recovery status
+  cards are visible to every logged-in user (they contain no patient data); actions on them require
+  the administrator permissions.
+
+### 3.5 Enforcement
 ```ts
 route({ channel: 'users:create', permission: 'admin.users', reauth: true,
         args: z.tuple([CreateUserInput]), run: (ctx, input) => ... })
@@ -120,11 +162,11 @@ route({ channel: 'users:create', permission: 'admin.users', reauth: true,
 - The handler receives `ctx.user` (id, roles, permissions) from the main process. The renderer
   never sends a user id, role or token: **there is no session token in the renderer to steal**.
   The session is bound to the window's `webContents` in the main process.
-- Permissions are re-read from the database on every call (a few rows; cached per call), so
-  disabling a user or removing a role takes effect on the next call, not the next login.
+- Effective permissions are recomputed on every call (base matrix + assistant settings + current
+  roles), so disabling a user, removing a role or changing assistant access applies to the next call.
 - Public routes (no session needed) are an explicit, short, reviewed list: app info, workstation
-  language, setup routes (only while setup is incomplete), login, restore-from-backup (only from the
-  first-run and recovery screens).
+  language, setup routes (only while setup is incomplete), login, administrator recovery with the
+  recovery code, restore-from-backup (only from the first-run and recovery screens).
 
 ## 4. Database design — migration `0002_security`
 
@@ -137,8 +179,9 @@ are never synchronised. All timestamps UTC ISO.
 | `clinic_profile` | ⇄ field-merge | `id, name_fr, name_ar, address_fr, address_ar, city, phone, email, tax_id, cnam_convention_number` | Validated with zod; Arabic/Latin fields both optional except one name |
 | `user_account` | ⇄ manual-review | `id, username UNIQUE, display_name, status (active/disabled), must_change_password, password_changed_at` | `username`: NFKC, lower-case, `[a-z0-9._-]{3,32}` (Latin only, avoids look-alike characters); `display_name` any script |
 | `user_credential` | ⇄ manual-review | `user_id PK, password_hash (PHC string), updated_at` | Separate table: user listing queries never select hashes. Hash never leaves the main process (output schemas are strict) |
-| `user_role` | ⇄ manual-review | `user_id, role_code CHECK IN ('dentist','receptionist','administrator'), granted_by, granted_at, deleted_at` | Composite key `(user_id, role_code)` |
+| `user_role` | ⇄ manual-review | `user_id, role_code CHECK IN ('dentist','assistant','receptionist','administrator'), granted_by, granted_at, deleted_at` | Composite key `(user_id, role_code)` |
 | `user_preference` | ⇄ field-merge | `user_id PK, language, theme, updated_at` | New entity in `ENTITY_REGISTRY` (`dataClass: 'preference'`) |
+| `role_option` | ⇄ field-merge | `role_code, permission, enabled, updated_by, updated_at` | Optional permissions per role; only the allow-listed pairs of §3.4 (assistant × three `clinical.*.write`) are accepted |
 | `login_throttle` | local | `username_key PK, failed_count, last_failed_at, locked_until` | Keyed by normalised username, also for unknown usernames |
 | `auth_session` | local | `id, user_id, started_at, last_activity_at, locked_at, ended_at, end_reason` | History only; the live session lives in main-process memory |
 | `recovery_key` | local | `key_id PK, kdf JSON (argon2id params, salt), wrapped_bmk (nonce, ciphertext, tag), bmk (raw 32 bytes), created_at, retired_at` | See §6.2. `bmk` is protected by the database encryption. One active row |
@@ -146,7 +189,7 @@ are never synchronised. All timestamps UTC ISO.
 | `backup_record` | local | `id, destination_id, file_name, created_at, size, sha256, schema_version, status (created/verified/failed), verified_at, error_code` | Feeds the dashboard status (FR-DOC-5) |
 
 `app_setting` gains `security.idle_lock_minutes` (default 5, range 1–30) and
-`security.max_session_hours` (default 12) **[confirm]**.
+`security.max_session_hours` (default 12) .
 
 Sync note: until Phase 6 these tables live on one computer only. The sync contract changes now
 (new `user_preference` entity, `security` data class policies) so Phase 6 needs no schema rewrite.
@@ -166,7 +209,7 @@ Sync note: until Phase 6 these tables live on one computer only. The sync contra
 - Hashing runs on the libuv thread pool (non-blocking). Unknown usernames still trigger a full
   verification against a fixed dummy hash, so response time does not reveal whether a user exists.
 
-### 5.2 Password policy (NIST SP 800-63B style) **[confirm]**
+### 5.2 Password policy (NIST SP 800-63B style) 
 Minimum 12 characters, maximum 128, any characters (spaces, Arabic allowed); rejected if it equals
 or contains the username or clinic name, or appears in a bundled list of common passwords (local
 file, no network). No forced composition rules or periodic expiry. Temporary passwords set by an
@@ -222,6 +265,14 @@ Backup master key BMK (random 256-bit)  ── stored (a) wrapped by KEK in reco
 Per-backup data key DEK (random 256-bit) → encrypts the backup stream
 Snapshot key SK (random 256-bit)         → the SQLCipher key of the database snapshot inside the backup
 ```
+- **Custody of the recovery code (approved requirement):** the clinic owner must keep the recovery
+  code **securely outside the computer** — printed and stored in a safe, or in another protected place
+  away from the workstation and away from the backup disks. It must never be saved in a file on the
+  computer, in an e-mail or in a photo on a phone that is not protected. Setup, the recovery screen,
+  the user guide and the dashboard repeat this. **If the recovery code is lost and nobody can log in
+  as an administrator any more, the data cannot be recovered by anyone — not by the clinic, not by
+  the developers.** This is the deliberate consequence of encryption without a back door, and it is
+  stated in all three languages before setup can finish.
 - **Recovery code:** 125 random bits as 25 Crockford base32 characters in 5 groups
   (`K7Q2M-9XH4T-…`), plus a check character per group to catch typos. Latin letters and digits only,
   so it can be typed on any keyboard. It is the only thing needed, with the backup file, to restore
@@ -260,13 +311,15 @@ body: sequence of chunks, each AES-256-GCM(DEK, nonce = prefix ‖ counter,
 3. Stream header + encrypted chunks to `<destination>/<name>.dcmbackup.partial`, `fsync`.
 4. **Verify by reading back** from the destination: authenticate every chunk, check manifest hashes.
 5. Rename to `.dcmbackup`; record in `backup_record`; delete the temporary snapshot; prune old
-   generations (default keep 7 daily, 4 weekly, 12 monthly **[confirm, Q-B11]**).
+   generations (default keep 7 daily, 4 weekly, 12 monthly (approved)).
 - File name: `clinic-<clinicShortId>-<UTC timestamp>-<deviceShortId>.dcmbackup` (no patient data).
 - Destinations: any folder the administrator chooses (external USB disk, network share). A backup
   file on a network share is fine; the *live* database is never placed there.
+- **Manual backups at any time:** "Back up now" (administrator) runs the same pipeline immediately,
+  to any configured destination; manual backups are kept outside the automatic rotation.
 - Schedule: daily at a configured time while the app runs, and on quit if the last successful
   backup is older than 24 h (with a "skip" button). Missing/failed backups appear on the dashboard
-  and in the notification area (FR-DOC-5). **Limitation:** no backup runs while the app is closed.
+  (§9a) and in the notification area (FR-DOC-5). **Limitation:** no backup runs while the app is closed.
 
 ### 6.5 Restoring
 Entry points: first-run screen ("Restore from a backup"), the recovery screen shown when the local
@@ -300,8 +353,8 @@ saved after each step; closing the app resumes where it stopped.
 | 0. Language | Français / العربية / English (sets the workstation default and RTL immediately) | — |
 | 1. Start | **Set up a new clinic** · **Restore from a backup** (→ §6.5). Joining an existing clinic over the network is Phase 6 and is not shown | — |
 | 2. Clinic profile | Name (fr and/or ar), address, city, phone, e-mail, matricule fiscal, CNAM convention number (optional) | zod; all in all three languages |
-| 3. First administrator | Display name, username, password + confirmation; checkbox "I am also the dentist" (adds the dentist role) | Policy §5.2; Argon2id |
-| 4. Recovery code | Generated and displayed once; print (local print dialog) or copy by hand; confirm by typing 2 random groups; explicit acknowledgement that losing it and the computer means losing the data | Code never stored in plaintext; never logged |
+| 3. First administrator | Display name, username, password + confirmation; checkbox "I am also the dentist" (adds the dentist role; the two roles stay separate) | Policy §5.2; Argon2id |
+| 4. Recovery code | Generated and displayed once; print (local print dialog) or copy by hand; confirm by typing 2 random groups. The screen states that the code must be kept **securely outside the computer** (safe, sealed envelope), never in a file, e-mail or unprotected phone photo, and that **if the code is lost and no administrator can log in, nobody can recover the data**; the owner must tick an acknowledgement before continuing | Code never stored in plaintext; never logged; acknowledgement audited |
 | 5. Backup destination | Choose a folder (recommended: external disk), run the first backup and verify it; may be skipped (dashboard then warns) | Write-test of the folder |
 | 6. Done | → login screen | `setup.completed` audited |
 
@@ -322,6 +375,20 @@ and nothing but restore is offered.
 - Users without a preference row inherit the workstation default.
 - E2E: two users, one French light, one Arabic dark; log in/out in turn; `dir`, `lang` and theme
   follow the user; the sidebar sits on the right in Arabic.
+
+## 9a. Dashboard: data protection status (approved requirement)
+A prominent **"Data protection"** card at the top of the dashboard, visible to every logged-in user
+(no patient data in it), in fr/ar/en, with colour *and* icon *and* text (not colour alone):
+
+| Indicator | Green | Amber | Red |
+|---|---|---|---|
+| Backup | Last verified backup < 26 h ago | 26–72 h, or last attempt failed but an older verified backup exists | No verified backup, or none for > 72 h, or no destination configured |
+| Recovery code | Configured and acknowledged at setup | Rotated without a backup made since (older backups need the old code) | Not configured (only possible for a setup interrupted before step 4) |
+
+Shows the date of the last verified backup and its destination label. Administrators get "Back up now"
+and "Open backup settings"; other users get "Tell your administrator". PR 2a ships the card with the
+recovery-code indicator and a red "no backup yet" backup indicator whose action opens the backup
+settings page as a `PlannedModulePage` until PR 2b (no non-functional buttons).
 
 ## 10. Offline and multi-computer behaviour
 Everything in this phase works without any network. Until Phase 6, each workstation has its own
@@ -346,8 +413,10 @@ scanning every response schema for those field names, and every response in E2E)
 | S1 | The raw decrypted database contains no plaintext password (search for the typed password bytes); hash is PHC Argon2id with configured parameters | unit |
 | S2 | Wrong user / wrong password / disabled user give the same error; unknown user still runs a full hash (timing within tolerance) | unit |
 | S3 | Lockout after 5 failures, doubling backoff, persists across restart, admin unlock, reset on success | unit |
-| S4 | **Authorization matrix:** for every registered channel × {no session, locked, each role, multi-role} the result is exactly the matrix outcome; a channel without permission cannot be registered | unit (generated) + E2E sample |
+| S4 | **Authorization matrix:** for every registered channel × {no session, locked, each of the 4 roles, multi-role, assistant with and without options} the result is exactly the matrix outcome; a channel without permission cannot be registered | unit (generated) + E2E sample |
 | S5 | Role removal / user disable takes effect on the next call; last-administrator and self-demotion invariants | unit |
+| S5b | Assistant options can enable only the three allow-listed `clinical.*.write` permissions; attempts to enable finance/admin/backup permissions are refused; receptionist never reaches any `clinical.*` channel | unit |
+| S21 | Dashboard data-protection card: correct state for each threshold; visible to all roles; actions only for administrators | component + E2E |
 | S6 | Setup channels refuse after setup; concurrent "create first admin" calls create exactly one | unit |
 | S7 | Idle lock with a fake idle clock, OS lock-screen event, max session age; locked session refuses every data channel; lock screen leaves no page content in the DOM | unit + E2E |
 | S8 | Re-authentication required for sensitive routes; expires after 5 min | unit |
@@ -382,27 +451,30 @@ scanning every response schema for those field names, and every response in E2E)
 | Backup disk damaged | Verification failure is reported; older generations and other destinations remain | S10, S18 |
 | Ransomware on the workstation | Keep one backup disk disconnected and rotated (Q-B11) | process |
 
-## 14. Work breakdown (proposed pull requests)
+## 14. Work breakdown (approved: three pull requests)
 
-**PR 2a — Accounts, authorization, setup (P0)**
-T2.1 migration `0002_security` · T2.2 Argon2id + policy + throttling · T2.5 permission catalogue,
-matrix, dispatcher enforcement, matrix tests · T2.6 matrix documented · T2.4 login, sessions, idle
-lock, re-auth, lock screen · T2.3 setup wizard (steps 0–4, 6) incl. recovery code and BMK · T2.8
-per-user preferences · T2.9 users administration screen · i18n fr/ar/en for all of it.
+**PR 2a — Authentication, permissions and clinic setup** (branch `claude/phase2a-auth-setup`)
+Migration `0002_security` · Argon2id + password policy + throttling · permission catalogue, 4 roles,
+matrix, assistant options, dispatcher enforcement, generated matrix tests · login, sessions, idle
+lock, maximum session, re-authentication, lock screen · first-run setup wizard (steps 0–4, 6) with
+recovery code and backup master key · administrator recovery with the recovery code · per-user
+language/theme · users administration screen (create, roles, disable, reset password, unlock) and
+assistant clinical-access setting · dashboard data-protection card (recovery indicator; backup
+indicator red until 2b) · all strings fr/ar/en · E2E of the wizard, login, lock, roles.
 
-**PR 2b — Backup, restore, recovery (P0)**
-T2.7 backup format, writer, verifier, scheduler, destinations, retention, dashboard status ·
-restore pipeline with journal and new device id (T2.17) · anchors in manifests (T2.16) · T2.11
-integrity check and recovery screen · administrator recovery via code · setup step 5 · cross-OS CI
-round-trip job.
+**PR 2b — Encrypted backup, restore and recovery**
+Backup format, writer, verifier, manual "Back up now", schedule, destinations, retention (7/4/12) ·
+restore pipeline with journal and new device id (T2.17) · audit anchors in manifests (T2.16) ·
+startup integrity check and recovery screen (T2.11) · setup step 5 · full dashboard backup indicator
+· cross-OS CI round trip (Windows ↔ macOS, plus Linux).
 
-**PR 2c — Administration completeness (P1/P2)**
-T2.10 audit log viewer with chain verification · clinic profile editing · security settings ·
-T2.12 shared form/toast components · T2.13 Dependabot and `npm audit` job · documentation
-(user guide fr, admin recovery guide).
+**PR 2c — Administration and documentation**
+Audit log viewer with chain verification · clinic profile editing · security settings · shared
+form/toast components · Dependabot and `npm audit` job · user guide (fr) and administrator recovery
+guide (fr/ar/en), including recovery-code custody.
 
-Each PR: tests on all three OSes, docs updated (ARCHITECTURE ADR for `@node-rs/argon2`, SECURITY_REVIEW
-threats T3–T6 updated, DATABASE_SCHEMA, USER_GUIDE), TASKS/ROADMAP/CHANGELOG.
+Each PR: tests on all three OSes, docs updated (ARCHITECTURE ADR for `@node-rs/argon2`, SECURITY_REVIEW,
+DATABASE_SCHEMA, USER_GUIDE), TASKS/ROADMAP/CHANGELOG. No PR is merged by the engineering team.
 
 ## 15. Dependencies
 | Package | Why | Alternatives considered |
@@ -412,11 +484,22 @@ threats T3–T6 updated, DATABASE_SCHEMA, USER_GUIDE), TASKS/ROADMAP/CHANGELOG.
 No other new runtime dependency is planned (crypto from Node; container format self-written and
 fully tested; common-password list bundled as a data file).
 
-## 16. Decisions requested from the reviewer
-1. Default permission matrix §3.3 and points (a)–(c); Q-L6 remains open for legal confirmation.
-2. Password policy §5.2 (12 characters minimum, no composition rules).
-3. Idle lock 5 min, maximum session 12 h.
-4. Recovery code held by the clinic owner; no recovery without it if every administrator is locked out.
-5. Backup retention 7 daily / 4 weekly / 12 monthly; backups only while the app runs.
-6. PIN quick unlock deferred until Q-B9 is answered.
-7. Splitting Phase 2 into the three pull requests of §14.
+## 16. Decisions (approved by the clinic owner, 2026-12-21)
+1. Password policy: 12-character minimum, Arabic and accented characters supported (NFC). §5.2
+2. Sessions: 5-minute inactivity lock, 12-hour maximum session. §5.4
+3. Recovery code architecture approved; the owner keeps the code securely **outside the computer**;
+   loss of the code *and* of every administrator account is documented as unrecoverable. §6.2, §13
+4. Backups: retention 7 daily / 4 weekly / 12 monthly; manual backups at any time. §6.4
+5. Quick PIN unlock: deferred. §5.5
+6. Three pull requests 2a / 2b / 2c. §14
+7. **Dental assistant role added now**, with configurable clinical access and no default access to
+   financial reports, user administration or backups. §3.2, §3.4
+8. **Receptionist** limited to patient registration, contact details, appointments, invoices and
+   payment recording; no clinical notes, medical history, allergies or odontograms. §3.4
+9. Administrator permissions kept separate from clinical permissions; an owner-dentist holds both
+   roles. §3.1
+10. Authentication and basic clinic operations fully offline. §3.1, §10
+11. Complete fr / ar (RTL) / en translations throughout Phase 2 (catalogue parity test enforced in CI).
+12. Prominent dashboard backup and recovery status indicator. §9a
+13. Restore across Windows and macOS with automated cross-platform tests. §6, S14
+14. Real patient data stays disabled until security and Tunisian legal review. Status line above.

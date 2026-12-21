@@ -5,7 +5,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
-| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 plan under review ([docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md)) |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 plan approved; PR 2a in progress |
 | 3 | Patients, documents, appointments | ⬜ |
 | 4 | Dental records and odontogram | ⬜ |
 | 5 | Invoices, payments, finance | ⬜ |
@@ -28,9 +28,12 @@ Delivered:
 Exit criteria: PR approved and merged by the owner; CI green on all three OSes (met: Windows x64, macOS arm64, Linux — unit, E2E with real OS key protection, packaged-app launch). Pre-merge architecture review completed; findings fixed or tracked in TASKS.md.
 
 ## Phase 2 — Security foundation and administration basics 🟡
-Technical plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (awaiting review; implementation not started).
-User accounts (Argon2id), login/lock screen, sessions and inactivity lock, RBAC enforced in IPC layer, default role matrix (Q-L6), first-run setup wizard (clinic profile, first administrator, recovery passphrase), per-user language/theme, encrypted backup and verified restore, database integrity check at startup, administration screens for users/roles, audit log viewer with chain verification, Dependabot.
-Exit: no screen reachable without login; backup→restore round trip tested on CI on all OSes.
+Plan approved 2026-12-21: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md). Delivered in three pull requests:
+- **PR 2a** 🟡 — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
+- **PR 2b** ⬜ — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip.
+- **PR 2c** ⬜ — Audit log viewer, clinic profile and security settings, Dependabot, user and recovery guides.
+
+Exit: no screen or data channel reachable without login; permission matrix tested exhaustively; backup → restore round trip tested on CI across Windows, macOS and Linux. Real patient data stays disabled (legal gate, SECURITY_REVIEW.md §6).
 
 ## Phase 3 — Patients and appointments
 Patient registration/edit with validation, Arabic/Latin names, file numbers (Q-B1), medical history versioning, allergies banner, encrypted document storage, FTS search with Arabic/Latin normalisation, visit history; calendar day/week/month, appointment CRUD and statuses, drag-and-drop, waiting list, opening hours and holidays, reminder lists.

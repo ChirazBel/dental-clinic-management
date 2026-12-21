@@ -8,53 +8,10 @@
  */
 import { uuidv7 } from '@dcm/shared';
 import type { Kysely, Transaction } from 'kysely';
-import { z } from 'zod';
+import { ClinicProfileSchema, type ClinicProfile, type SetupStep } from '../../shared/ipc';
 import type { Database } from '../db/schema';
 import { countUsers } from './accounts';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional();
-
-export const ClinicProfileSchema = z
-  .object({
-    nameFr: optionalText(120),
-    nameAr: optionalText(120),
-    addressFr: optionalText(250),
-    addressAr: optionalText(250),
-    city: optionalText(80),
-    phone: z
-      .string()
-      .trim()
-      .max(30)
-      .regex(/^[0-9+()\s.-]*$/)
-      .transform((v) => (v === '' ? null : v))
-      .nullable()
-      .optional(),
-    email: z
-      .string()
-      .trim()
-      .max(120)
-      .transform((v) => (v === '' ? null : v))
-      .pipe(z.email().nullable())
-      .nullable()
-      .optional(),
-    taxId: optionalText(40),
-    cnamConventionNumber: optionalText(40),
-  })
-  .strict()
-  .refine((p) => Boolean(p.nameFr) || Boolean(p.nameAr), {
-    message: 'name_required',
-    path: ['nameFr'],
-  });
-export type ClinicProfileInput = z.input<typeof ClinicProfileSchema>;
-export type ClinicProfile = z.output<typeof ClinicProfileSchema>;
 
 export async function ensureClinic(
   db: Kysely<Database> | Transaction<Database>,
@@ -134,8 +91,6 @@ export async function saveClinicProfile(ctx: WriteContext, input: unknown): Prom
   }
   return (await getClinicProfile(ctx.trx))!;
 }
-
-export type SetupStep = 'profile' | 'administrator' | 'recovery' | 'complete';
 
 export interface SetupStatus {
   step: SetupStep;

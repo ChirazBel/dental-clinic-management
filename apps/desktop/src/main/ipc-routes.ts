@@ -1,0 +1,396 @@
+/**
+ * The IPC route table: what each channel may do, who may call it, and with which arguments.
+ * Electron-free so the whole table can be exercised by integration tests
+ * (./ipc-routes.test.ts) with real services and a real encrypted database.
+ */
+import { Permission, ROLE_OPTIONS, Role } from '@dcm/shared';
+import type { Kysely, Transaction } from 'kysely';
+import { z } from 'zod';
+import {
+  ClinicProfileSchema,
+  ConfirmationGroupsSchema,
+  DisplayNameInput,
+  IdInput,
+  IPC_CHANNELS,
+  NewAdministratorSchema,
+  NewUserSchema,
+  PasswordInput,
+  RecoveryResetSchema,
+  UiPreferencesPatchSchema,
+  UserStatusInput,
+  UsernameInput,
+  type DataProtectionStatus,
+  type LoginOutcome,
+  type RoleOptionView,
+  type SessionView,
+  type UserView,
+} from '../shared/ipc';
+import type { Database } from './db/schema';
+import {
+  DomainError,
+  route,
+  type AccessGuard,
+  type CallContext,
+  type IpcRoutes,
+} from './ipc-dispatch';
+import type { KeyProtection } from './security/keystore';
+import {
+  changeOwnPassword,
+  countUsers,
+  createUser,
+  enabledRoleOptions,
+  listUsers,
+  resetPassword,
+  setRoleOption,
+  setRoles,
+  setStatus,
+  updateDisplayName,
+} from './services/accounts';
+import { appendAudit } from './services/audit';
+import {
+  getClinicProfile,
+  getSetupStatus,
+  markSetupComplete,
+  saveClinicProfile,
+} from './services/clinic';
+import type { DeviceContext } from './services/device';
+import { getPreferences, updatePreferences } from './services/preferences';
+import {
+  acknowledgeRecoveryCode,
+  issueRecoveryCode,
+  recoverAdministrator,
+  recoveryStatus,
+} from './services/recovery';
+import type { SessionManager } from './services/session-manager';
+import type { WriteContext } from './services/synced-write';
+import { getSystemStatus } from './services/system-status';
+import { getUserPreferences, setUserPreferences } from './services/user-preferences';
+
+/**
+ * What IPC handlers may use. Deliberately excludes the database key: only its protection
+ * mode is ever reported to the renderer.
+ */
+export interface IpcContext {
+  db: Kysely<Database>;
+  device: DeviceContext;
+  appVersion: string;
+  keyProtection: KeyProtection;
+  sessions: SessionManager;
+  guard: AccessGuard;
+  clock?: () => Date;
+}
+
+/** The access guard backed by the session manager, the setup state and the audit log. */
+export function createAccessGuard(
+  db: Kysely<Database>,
+  device: DeviceContext,
+  sessions: SessionManager,
+  clock: () => Date = () => new Date(),
+): AccessGuard {
+  return {
+    async setupState() {
+      const s = await getSetupStatus(db);
+      return { hasUsers: s.hasUsers, complete: s.step === 'complete' };
+    },
+    current: (ownerId) => sessions.current(ownerId),
+    hasSession: (ownerId) => sessions.hasSession(ownerId),
+    async denied({ channel, code, userId, permission }) {
+      const now = clock();
+      await db.transaction().execute(async (trx) => {
+        await appendAudit(
+          trx,
+          { deviceId: device.deviceId, hlc: await device.nextHlc(trx), now },
+          {
+            action: 'auth.denied',
+            userId,
+            details: { channel, code, permission },
+          },
+        );
+      });
+    },
+  };
+}
+
+export function ipcRoutes(ctx: IpcContext): IpcRoutes {
+  const clock = ctx.clock ?? (() => new Date());
+  const { db, device, sessions } = ctx;
+
+  /** Runs a write in one transaction, attributed to the calling user. */
+  const write = <T>(call: CallContext, fn: (w: WriteContext) => Promise<T>): Promise<T> =>
+    db
+      .transaction()
+      .execute((trx: Transaction<Database>) =>
+        fn({ trx, device, userId: call.user?.userId ?? null, now: clock() }),
+      );
+
+  async function sessionView(ownerId: number): Promise<SessionView> {
+    const setup = await getSetupStatus(db);
+    const workstation = await getPreferences(db);
+    const user = await sessions.current(ownerId);
+    if (!user) {
+      return {
+        status: setup.hasUsers ? 'anonymous' : 'setup',
+        setupStep: setup.step,
+        user: null,
+        workstation,
+      };
+    }
+    const account = await db
+      .selectFrom('user_account')
+      .select(['username', 'display_name'])
+      .where('id', '=', user.userId)
+      .executeTakeFirstOrThrow();
+    return {
+      status: user.locked ? 'locked' : 'active',
+      setupStep: setup.step,
+      workstation,
+      user: {
+        id: user.userId,
+        username: account.username,
+        displayName: account.display_name,
+        roles: user.roles,
+        // A locked session reveals who is logged in, but not what they may do.
+        permissions: user.locked ? [] : [...user.permissions].sort(),
+        mustChangePassword: user.mustChangePassword,
+        preferences: await getUserPreferences(db, user.userId),
+      },
+    };
+  }
+
+  const none = z.tuple([]);
+
+  return {
+    [IPC_CHANNELS.systemStatus]: route({ kind: 'public' }, none, () =>
+      getSystemStatus(db, { ...ctx, deviceId: device.deviceId }),
+    ),
+    [IPC_CHANNELS.preferencesGet]: route({ kind: 'public' }, none, () => getPreferences(db)),
+    // Workstation language/theme can be changed from the setup and login screens; it holds no
+    // patient data and grants nothing.
+    [IPC_CHANNELS.preferencesSet]: route(
+      { kind: 'public' },
+      z.tuple([UiPreferencesPatchSchema]),
+      (_call, patch) => updatePreferences(db, patch, clock()),
+    ),
+
+    // --- Session -------------------------------------------------------------------------------
+    [IPC_CHANNELS.sessionState]: route({ kind: 'public' }, none, (call) =>
+      sessionView(call.ownerId),
+    ),
+    [IPC_CHANNELS.sessionLogin]: route(
+      { kind: 'anonymous' },
+      z.tuple([UsernameInput, PasswordInput]),
+      async (call, username, password): Promise<LoginOutcome> => {
+        if (!(await getSetupStatus(db)).hasUsers) throw new DomainError('setup_required');
+        const r = await sessions.login(call.ownerId, username, password);
+        return r.ok ? { ok: true, mustChangePassword: r.mustChangePassword } : r;
+      },
+    ),
+    [IPC_CHANNELS.sessionLogout]: route(
+      { kind: 'session', whenLocked: true, whenPasswordChangeRequired: true },
+      none,
+      async (call) => {
+        await sessions.end(call.ownerId, call.user?.locked ? 'switch_user' : 'logout');
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.sessionLock]: route(
+      { kind: 'session', whenPasswordChangeRequired: true },
+      none,
+      async (call) => {
+        await sessions.lock(call.ownerId, 'manual');
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.sessionUnlock]: route(
+      { kind: 'session', whenLocked: true },
+      z.tuple([PasswordInput]),
+      (call, password) => sessions.unlock(call.ownerId, password),
+    ),
+    [IPC_CHANNELS.sessionReauth]: route(
+      { kind: 'session' },
+      z.tuple([PasswordInput]),
+      (call, password) => sessions.reauthenticate(call.ownerId, password),
+    ),
+    [IPC_CHANNELS.sessionChangePassword]: route(
+      { kind: 'session', whenPasswordChangeRequired: true },
+      z.tuple([PasswordInput, PasswordInput]),
+      async (call, current, next) => {
+        const userId = call.user!.userId;
+        await write(call, (w) => changeOwnPassword(w, userId, current, next));
+        sessions.markPasswordChanged(call.ownerId);
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.sessionSetPreferences]: route(
+      { kind: 'session', whenPasswordChangeRequired: true },
+      z.tuple([UiPreferencesPatchSchema]),
+      async (call, patch) => {
+        const next = await write(call, (w) => setUserPreferences(w, call.user!.userId, patch));
+        return next;
+      },
+    ),
+
+    // --- First-run setup -----------------------------------------------------------------------
+    [IPC_CHANNELS.setupSaveProfile]: route(
+      { kind: 'setup' },
+      z.tuple([ClinicProfileSchema]),
+      async (call, profile) => {
+        await write(call, (w) => saveClinicProfile(w, profile));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.setupCreateAdministrator]: route(
+      { kind: 'setup' },
+      z.tuple([NewAdministratorSchema]),
+      async (call, input) => {
+        const userId = await write(call, async (w) => {
+          // Re-checked inside the transaction: two concurrent calls cannot both succeed.
+          if ((await countUsers(w.trx)) > 0) throw new DomainError('setup_complete');
+          if (!(await getClinicProfile(w.trx))) throw new DomainError('setup_required');
+          return createUser(w, {
+            username: input.username,
+            displayName: input.displayName,
+            password: input.password,
+            roles: input.alsoDentist ? ['administrator', 'dentist'] : ['administrator'],
+            mustChangePassword: false,
+          });
+        });
+        // The new administrator continues the wizard (recovery code) logged in.
+        await sessions.start(call.ownerId, userId, false);
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.setupComplete]: route(
+      { kind: 'permission', permission: 'admin.recovery', duringSetup: true },
+      none,
+      async () => {
+        const status = await recoveryStatus(db);
+        if (!status.acknowledged) throw new DomainError('recovery_not_acknowledged');
+        await markSetupComplete(db, clock());
+        return null;
+      },
+    ),
+
+    // --- Recovery code -------------------------------------------------------------------------
+    [IPC_CHANNELS.recoveryResetAdministrator]: route(
+      { kind: 'anonymous' },
+      z.tuple([RecoveryResetSchema]),
+      async (_call, input) => {
+        await recoverAdministrator(db, device, input, clock());
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.recoveryIssue]: route(
+      { kind: 'permission', permission: 'admin.recovery', duringSetup: true },
+      none,
+      async (call) => {
+        const setup = await getSetupStatus(db);
+        const status = await recoveryStatus(db);
+        // Replacing an acknowledged code (rotation) needs a recent password confirmation.
+        if (status.acknowledged && !call.user!.recentlyAuthenticated) {
+          throw new DomainError('reauth_required');
+        }
+        if (setup.step === 'complete' && !call.user!.recentlyAuthenticated) {
+          throw new DomainError('reauth_required');
+        }
+        return write(call, (w) => issueRecoveryCode(w));
+      },
+    ),
+    [IPC_CHANNELS.recoveryAcknowledge]: route(
+      { kind: 'permission', permission: 'admin.recovery', duringSetup: true },
+      z.tuple([IdInput, ConfirmationGroupsSchema]),
+      async (call, keyId, groups) => {
+        await write(call, (w) => acknowledgeRecoveryCode(w, keyId, groups));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.dataProtectionStatus]: route(
+      { kind: 'session' },
+      none,
+      async (): Promise<DataProtectionStatus> => ({
+        recovery: await recoveryStatus(db),
+        backup: { available: false, configured: false, lastSuccessAt: null },
+      }),
+    ),
+
+    // --- Clinic profile ------------------------------------------------------------------------
+    [IPC_CHANNELS.clinicProfileGet]: route({ kind: 'session' }, none, () => getClinicProfile(db)),
+    [IPC_CHANNELS.clinicProfileSave]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([ClinicProfileSchema]),
+      (call, profile) => write(call, (w) => saveClinicProfile(w, profile)),
+    ),
+
+    // --- Users ---------------------------------------------------------------------------------
+    [IPC_CHANNELS.usersList]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      none,
+      async (): Promise<UserView[]> => listUsers(db),
+    ),
+    [IPC_CHANNELS.usersCreate]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      z.tuple([NewUserSchema]),
+      async (call, input) => {
+        const id = await write(call, (w) => createUser(w, { ...input, mustChangePassword: true }));
+        return { id };
+      },
+    ),
+    [IPC_CHANNELS.usersSetRoles]: route(
+      { kind: 'permission', permission: 'admin.users', reauth: true },
+      z.tuple([IdInput, z.array(Role).min(1).max(4)]),
+      async (call, userId, roles) => {
+        await write(call, (w) => setRoles(w, userId, roles, call.user!.userId));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.usersSetStatus]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      z.tuple([IdInput, UserStatusInput]),
+      async (call, userId, status) => {
+        await write(call, (w) => setStatus(w, userId, status, call.user!.userId));
+        if (status === 'disabled') await sessions.endUserSessions(userId, 'user_disabled');
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.usersResetPassword]: route(
+      { kind: 'permission', permission: 'admin.users', reauth: true },
+      z.tuple([IdInput, PasswordInput]),
+      async (call, userId, temporary) => {
+        if (userId === call.user!.userId) throw new DomainError('use_change_password');
+        await write(call, (w) => resetPassword(w, userId, temporary));
+        await sessions.endUserSessions(userId, 'password_changed');
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.usersRename]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      z.tuple([IdInput, DisplayNameInput]),
+      async (call, userId, name) => {
+        await write(call, (w) => updateDisplayName(w, userId, name));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.roleOptionsList]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      none,
+      async (): Promise<RoleOptionView[]> => {
+        const enabled = await enabledRoleOptions(db);
+        return Object.entries(ROLE_OPTIONS).flatMap(([role, perms]) =>
+          perms.map((permission) => ({
+            role: role as Role,
+            permission,
+            enabled: enabled.some((e) => e.role === role && e.permission === permission),
+          })),
+        );
+      },
+    ),
+    [IPC_CHANNELS.roleOptionsSet]: route(
+      { kind: 'permission', permission: 'admin.users', reauth: true },
+      z.tuple([Role, Permission, z.boolean()]),
+      async (call, role, permission, enabled) => {
+        await write(call, (w) => setRoleOption(w, role, permission, enabled));
+        return null;
+      },
+    ),
+  };
+}

@@ -1,35 +1,11 @@
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
-import type { Kysely } from 'kysely';
-import { z } from 'zod';
-import { IPC_CHANNELS, UiPreferencesPatchSchema } from '../shared/ipc';
-import type { Database } from './db/schema';
+import { BrowserWindow, ipcMain, webContents, type IpcMainInvokeEvent } from 'electron';
+import { SESSION_CHANGED_EVENT } from '../shared/ipc';
 import type { DiagnosticLog } from './diagnostics';
-import { createIpcDispatcher, route, type IpcRoutes } from './ipc-dispatch';
+import { createIpcDispatcher } from './ipc-dispatch';
+import { ipcRoutes, type IpcContext } from './ipc-routes';
 import type { IpcSender } from './security/navigation';
-import { getPreferences, updatePreferences } from './services/preferences';
-import { getSystemStatus } from './services/system-status';
-import type { KeyProtection } from './security/keystore';
 
-/**
- * What IPC handlers may use. Deliberately excludes the database key: only its protection
- * mode is ever reported to the renderer.
- */
-export interface IpcContext {
-  db: Kysely<Database>;
-  appVersion: string;
-  deviceId: string;
-  keyProtection: KeyProtection;
-}
-
-export function ipcRoutes(ctx: IpcContext): IpcRoutes {
-  return {
-    [IPC_CHANNELS.systemStatus]: route(z.tuple([]), () => getSystemStatus(ctx.db, ctx)),
-    [IPC_CHANNELS.preferencesGet]: route(z.tuple([]), () => getPreferences(ctx.db)),
-    [IPC_CHANNELS.preferencesSet]: route(z.tuple([UiPreferencesPatchSchema]), (patch) =>
-      updatePreferences(ctx.db, patch),
-    ),
-  };
-}
+export type { IpcContext } from './ipc-routes';
 
 function describeSender(event: IpcMainInvokeEvent): IpcSender {
   const frame = event.senderFrame;
@@ -38,15 +14,22 @@ function describeSender(event: IpcMainInvokeEvent): IpcSender {
     isMainFrame: frame !== null && frame.parent === null,
     isAppWindow:
       event.sender.getType() === 'window' && BrowserWindow.fromWebContents(event.sender) !== null,
+    webContentsId: event.sender.id,
   };
 }
 
 export function registerIpcHandlers(ctx: IpcContext, log: DiagnosticLog): void {
   const routes = ipcRoutes(ctx);
-  const dispatch = createIpcDispatcher(routes, log);
+  const dispatch = createIpcDispatcher(routes, log, ctx.guard);
   for (const channel of Object.keys(routes)) {
     ipcMain.handle(channel, (event, ...args: unknown[]) =>
       dispatch(channel, describeSender(event), args),
     );
   }
+  // Tell a window when its session changed (login, lock, expiry, disabled account…). The
+  // message carries no data: the renderer asks for the new state through the checked route.
+  ctx.sessions.onChange((ownerId) => {
+    const contents = webContents.fromId(ownerId);
+    if (contents && !contents.isDestroyed()) contents.send(SESSION_CHANGED_EVENT);
+  });
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { DiagnosticEvent, DiagnosticFields, DiagnosticLog } from './diagnostics';
-import { createIpcDispatcher, route } from './ipc-dispatch';
+import { createIpcDispatcher, route, type AccessGuard } from './ipc-dispatch';
 import { configureTrustedOrigins, type IpcSender } from './security/navigation';
 
 function recordingLog(): DiagnosticLog & {
@@ -15,6 +15,17 @@ const app: IpcSender = {
   frameUrl: 'app://renderer/index.html',
   isMainFrame: true,
   isAppWindow: true,
+  webContentsId: 1,
+};
+
+const PUBLIC = { kind: 'public' } as const;
+
+/** No accounts, nobody logged in. */
+const openGuard: AccessGuard = {
+  setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
+  current: () => Promise.resolve(null),
+  hasSession: () => false,
+  denied: () => Promise.resolve(),
 };
 
 function setup() {
@@ -24,13 +35,16 @@ function setup() {
   const log = recordingLog();
   const dispatch = createIpcDispatcher(
     {
-      'data:read': route(z.tuple([]), read),
-      'data:write': route(z.tuple([z.object({ language: z.string() }).strict()]), write),
-      'data:boom': route(z.tuple([]), () =>
+      'data:read': route(PUBLIC, z.tuple([]), () => read()),
+      'data:write': route(PUBLIC, z.tuple([z.object({ language: z.string() }).strict()]), (_c, p) =>
+        write(p),
+      ),
+      'data:boom': route(PUBLIC, z.tuple([]), () =>
         Promise.reject(new Error('SELECT * FROM patient WHERE name = "Ben Salah"')),
       ),
     },
     log,
+    openGuard,
   );
   return { dispatch, read, write, log };
 }

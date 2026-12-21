@@ -1,5 +1,5 @@
 import { DEFAULT_LANGUAGE } from '@dcm/i18n';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { Database } from '../db/schema';
 import {
   UiPreferencesPatchSchema,
@@ -18,7 +18,9 @@ const KEY = 'ui.preferences';
 
 export const DEFAULT_PREFERENCES: UiPreferences = { language: DEFAULT_LANGUAGE, theme: 'system' };
 
-export async function getPreferences(db: Kysely<Database>): Promise<UiPreferences> {
+export async function getPreferences(
+  db: Kysely<Database> | Transaction<Database>,
+): Promise<UiPreferences> {
   const row = await db
     .selectFrom('app_setting')
     .select('value')

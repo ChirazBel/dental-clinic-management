@@ -174,7 +174,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'attention');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0002_security');
+  await expect(status).toContainText('0003_backup');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };

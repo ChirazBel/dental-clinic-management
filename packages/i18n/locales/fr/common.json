@@ -1,0 +1,72 @@
+{
+  "app": {
+    "name": "Cabinet dentaire",
+    "tagline": "Gestion du cabinet",
+    "skipToContent": "Aller au contenu principal"
+  },
+  "nav": {
+    "mainLabel": "Navigation principale",
+    "dashboard": "Tableau de bord",
+    "patients": "Patients",
+    "appointments": "Rendez-vous",
+    "dentalRecords": "Dossiers dentaires",
+    "finance": "Finances",
+    "inventory": "Stock",
+    "documents": "Documents",
+    "administration": "Administration",
+    "settings": "Paramètres"
+  },
+  "module": {
+    "plannedBadge": "En préparation",
+    "plannedTitle": "Ce module n'est pas encore disponible",
+    "plannedBody": "Le module « {{module}} » est prévu pour la phase {{phase}} du plan de développement. Aucune donnée ne peut encore y être saisie.",
+    "roadmapHint": "Consultez la feuille de route pour connaître l'avancement."
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "subtitle": "État de ce poste de travail",
+    "systemStatus": "État du système",
+    "database": "Base de données locale",
+    "databaseReady": "Opérationnelle",
+    "databaseError": "Indisponible",
+    "schemaVersion": "Version du schéma",
+    "encryption": "Chiffrement au repos",
+    "encryptionOn": "Activé (clé protégée par le système)",
+    "encryptionDevKey": "Activé — clé de développement non protégée",
+    "device": "Identifiant du poste",
+    "sync": "Synchronisation",
+    "syncNotConfigured": "Non configurée — ce poste fonctionne de manière autonome",
+    "pendingChanges": "Modifications en attente d'envoi",
+    "appVersion": "Version de l'application",
+    "today": "Aujourd'hui"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "subtitle": "Préférences d'affichage de cet utilisateur",
+    "language": "Langue de l'interface",
+    "languageHint": "Le changement est immédiat et ne nécessite pas de redémarrage.",
+    "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "themeSystem": "Système",
+    "saved": "Préférences enregistrées"
+  },
+  "status": {
+    "offlineReady": "Mode hors ligne : toutes les fonctions locales restent disponibles",
+    "loading": "Chargement…"
+  },
+  "actions": {
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "toggleTheme": "Changer de thème",
+    "changeLanguage": "Changer de langue"
+  },
+  "errors": {
+    "generic": "Une erreur inattendue s'est produite.",
+    "loadStatus": "Impossible de lire l'état du système.",
+    "savePreferences": "Impossible d'enregistrer les préférences.",
+    "notFound": "Page introuvable"
+  }
+}

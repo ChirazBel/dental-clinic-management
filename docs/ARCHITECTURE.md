@@ -1,0 +1,131 @@
+# System architecture
+
+## 1. Overview
+
+```
+ Clinic LAN
+ ┌───────────────────────────┐   ┌───────────────────────────┐   ┌───────────────────────────┐
+ │ Reception (Windows)       │   │ Dentist's office (macOS)  │   │ Administration (Windows)  │
+ │ ┌───────────────────────┐ │   │ ┌───────────────────────┐ │   │ ┌───────────────────────┐ │
+ │ │ Renderer (React)      │ │   │ │ Renderer (React)      │ │   │ │ Renderer (React)      │ │
+ │ │  sandboxed, no Node   │ │   │ │                       │ │   │ │                       │ │
+ │ └──────────┬────────────┘ │   │ └──────────┬────────────┘ │   │ └──────────┬────────────┘ │
+ │   preload bridge (typed)  │   │            │              │   │            │              │
+ │ ┌──────────┴────────────┐ │   │ ┌──────────┴────────────┐ │   │ ┌──────────┴────────────┐ │
+ │ │ Main process (Node)   │ │   │ │ Main process          │ │   │ │ Main process          │ │
+ │ │ services, RBAC, audit │ │   │ │                       │ │   │ │                       │ │
+ │ │ outbox / inbox        │ │   │ │                       │ │   │ │                       │ │
+ │ │ SQLite (encrypted)    │ │   │ │ SQLite (encrypted)    │ │   │ │ SQLite (encrypted)    │ │
+ │ └──────────┬────────────┘ │   │ └──────────┬────────────┘ │   │ └──────────┬────────────┘ │
+ └────────────┼──────────────┘   └────────────┼──────────────┘   └────────────┼──────────────┘
+              │ HTTPS (TLS 1.2+, device certificates / tokens)                │
+              └──────────────────────────┬─────────────────────────────────────┘
+                              ┌──────────┴──────────┐
+                              │ Clinic sync server  │  Fastify + PostgreSQL
+                              │ event log, devices  │  on a clinic machine/NAS
+                              └─────────────────────┘
+```
+
+- Each workstation is a complete, independent system with its own encrypted database.
+- The sync server stores and relays an append-only log of change events. It is never needed for day-to-day work; if it is down, workstations continue and catch up later.
+- There is no shared database file and no direct workstation-to-workstation connection.
+
+## 2. Repository layout
+
+npm workspaces monorepo:
+
+| Path | Package | Role |
+|---|---|---|
+| `packages/shared` | `@dcm/shared` | Domain primitives used everywhere: money (TND millimes), tooth numbering (FDI/Universal/Palmer), UUIDv7, hybrid logical clock, sync event contract and conflict policies. No Node/DOM dependencies. |
+| `packages/i18n` | `@dcm/i18n` | Translation catalogues (`locales/{fr,ar,en}/*.json`), language metadata (direction, Intl locale), date/number formatting in Africa/Tunis. |
+| `apps/desktop` | `@dcm/desktop` | Electron application: `src/main` (Node: database, services, IPC), `src/preload` (bridge), `src/renderer` (React UI), `src/shared` (IPC contract). |
+| `apps/sync-server` | `@dcm/sync-server` | Fastify clinic synchronisation server (skeleton in Phase 1; protocol in Phase 6). |
+
+Workspace packages are consumed as TypeScript source and bundled by Vite/electron-vite (desktop) or run with `tsx` (server), so there is no separate build step for libraries.
+
+## 3. Desktop process model and security boundaries
+
+| Process | Trust | Can access |
+|---|---|---|
+| Main | Trusted | Filesystem, database, OS key protection, network (sync only) |
+| Preload | Bridge | Only `ipcRenderer.invoke` on whitelisted channels; exposes `window.dcm` |
+| Renderer | Untrusted by design | DOM only. `contextIsolation`, `sandbox`, no `nodeIntegration`, strict CSP in production |
+
+Rules:
+
+1. The renderer never imports Node, Electron, the database or `src/main` (enforced by ESLint `no-restricted-imports`).
+2. Every IPC call goes through `src/shared/ipc.ts`. The main process (`ipc-dispatch.ts`) accepts only registered channels, only from the top-level frame of an application window on a trusted URL (`security/navigation.ts`), and only with arguments that match the channel's zod tuple exactly.
+3. Errors cross the bridge as stable codes (`IpcResult`), never as stack traces or data.
+4. Navigation, new windows (including hand-off to the system browser), webviews and permission requests are denied (`security/hardening.ts`).
+5. The renderer is served from its own origin `app://renderer/` (`security/app-protocol.ts`), never from `file://`. Web contents cannot make network requests or read local files: the main process cancels every request that is not on that origin (`isAllowedRequestUrl`), behind the CSP. Only the main-process sync client (Phase 6) may use the network. Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
+6. Installed builds: no DevTools, no View menu, Electron fuses set at package time (no RunAsNode, no `NODE_OPTIONS`, no `--inspect`, asar-only with integrity validation, no extra `file://` privileges).
+7. Data directory: installed builds use the OS user-data directory; development and test builds can never use it (`data-dir.ts`). Chromium's session data follows it.
+8. Diagnostics: a local log of lifecycle events with codes only (`diagnostics.ts`, `logs/diagnostics.log`); no telemetry.
+
+## 4. Layering inside the main process
+
+```
+ IPC handlers (ipc.ts)          validate input, authorise (Phase 2), map errors
+        │
+ Application services           use cases: registerPatient, issueInvoice, recordPayment…
+ (services/*)                   one DB transaction per use case
+        │
+ Repositories + recordChange    typed Kysely queries; every write to a synchronised table
+        │                       calls recordChange() in the same transaction
+ Database (db/*)                encrypted SQLite, forward-only migrations
+```
+
+`recordChange` (services/change-recorder.ts) is the single write path for synchronised data. In one transaction it: issues an HLC timestamp, validates and stores the sync event in `sync_outbox`, and appends a hash-chained audit entry. This is the transactional outbox pattern: a change exists if and only if its event and audit record exist.
+
+## 5. Data storage
+
+- **SQLite** via `better-sqlite3-multiple-ciphers` (SQLite 3.54 with SQLCipher-compatible encryption). N-API prebuilt binaries for Windows/macOS x64+arm64 work in both Node.js (tests) and Electron (app), so no native rebuild per Electron version.
+- **Kysely** for type-safe SQL, with migrations bundled into the app (no filesystem discovery).
+- Pragmas: WAL journal, `synchronous=FULL` (power-cut durability), `foreign_keys=ON`, `secure_delete=ON`, busy timeout 5 s.
+- **Key management:** a random 256-bit key per installation, stored in `keystore.json` encrypted with Electron's asynchronous `safeStorage` API (DPAPI on Windows, Keychain on macOS). Key files from the deprecated synchronous API remain readable; OS-requested re-encryption is verified before an atomic replace. If the OS cannot protect the key, the packaged app refuses to start. A plaintext development key is possible only in unpackaged builds with `DCM_INSECURE_DEV_KEYSTORE=1` (Linux CI).
+- Details: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
+
+## 6. Synchronisation
+
+Event-based, through the clinic server: outbox → push → server log → pull → inbox → apply or flag conflict. Policies per data class (append-only, manual-review, field-merge) are part of the shared contract. Details: [SYNCHRONIZATION.md](SYNCHRONIZATION.md).
+
+## 7. Internationalisation
+
+i18next with JSON catalogues per language; French is the source of truth for keys; CI checks parity and placeholders; `<html lang dir>` switches live; Tailwind logical properties make layouts mirror automatically. Details: [INTERNATIONALIZATION.md](INTERNATIONALIZATION.md).
+
+## 8. UI
+
+React 19, React Router (hash routing; the built renderer is served from `app://renderer/`), Tailwind CSS v4 with shadcn/ui conventions (components copied into `src/renderer/src/components/ui`, design tokens as CSS variables, light/dark), lucide icons, Inter + IBM Plex Sans Arabic bundled locally (no font CDN).
+
+## 9. Testing strategy
+
+| Level | Tool | Where |
+|---|---|---|
+| Unit | Vitest | `packages/*`, `apps/*/src/**/*.test.ts` |
+| Integration (real encrypted SQLite) | Vitest (Node) | `apps/desktop/src/main/**/*.test.ts` |
+| Component (jsdom) | Vitest + Testing Library | `apps/desktop/src/renderer/**/*.test.tsx` |
+| End-to-end (real Electron app) | Playwright `_electron` | `apps/desktop/e2e` |
+| Sync (Phase 6) | Vitest multi-device harness + PostgreSQL service in CI; fault injection | `apps/sync-server`, `packages/sync-*` |
+| Cross-platform | GitHub Actions matrix: Ubuntu, Windows, macOS | `.github/workflows/ci.yml` |
+
+Tests use synthetic data only.
+
+## 10. Build and release
+
+`electron-vite` builds main/preload/renderer; `electron-builder` produces NSIS (Windows) and DMG (macOS) installers on native CI runners (`release.yml`). Electron is pinned to an exact version. Code signing and notarisation: Phase 9.
+
+## 11. Architecture decision records
+
+| # | Decision | Rationale | Alternatives rejected |
+|---|---|---|---|
+| ADR-1 | npm workspaces monorepo | Ships with Node; best compatibility with electron-builder's dependency collection (pnpm needs hoisting workarounds) | pnpm, Nx/Turborepo (unneeded complexity at this size) |
+| ADR-2 | electron-vite for builds | One Vite-based config for main, preload and renderer; fast HMR | Hand-written Vite/esbuild configs, Electron Forge |
+| ADR-3 | Kysely + hand-written migrations instead of Prisma | Prisma's query engine is a separate native binary that complicates Electron packaging, and Prisma does not support SQLCipher encryption. Kysely is a thin typed query builder that works on the same encrypted connection, supports transactions explicitly and bundles cleanly | Prisma, Drizzle (viable; Kysely chosen for explicit SQL and mature SQLite dialect) |
+| ADR-4 | `better-sqlite3-multiple-ciphers` | Encryption at rest is mandatory; synchronous API suits the main process; N-API prebuilds remove per-Electron rebuilds | `node:sqlite` (no encryption), SQLCipher builds needing compilation |
+| ADR-5 | UUIDv7 primary keys | Offline-unique without coordination; time-ordered for index locality | Auto-increment (collides across devices), UUIDv4 (poor locality) |
+| ADR-6 | Hybrid logical clocks | Wall clocks on clinic PCs drift or are changed; HLC is monotonic and causal | Wall-clock timestamps, vector clocks (heavier, unnecessary with a central server) |
+| ADR-7 | Conflict policy by data class, never LWW for clinical/financial data | Legal and clinical safety: no silent overwrite | Global last-write-wins, CRDTs for everything (unsuitable for financial semantics) |
+| ADR-8 | Money as integer millimes | TND has 3 decimals; floats cause rounding errors | Decimal libraries (unneeded with integers) |
+| ADR-9 | FDI tooth codes as canonical identifiers | Standard used in Tunisia; display notation is a preference | Storing display labels |
+| ADR-10 | Hash-chained, trigger-protected audit log | Tamper evidence even for someone with the database key | Plain log table |
+| ADR-11 | Central LAN sync server (Fastify + PostgreSQL) rather than peer-to-peer | Simpler security model (one TLS endpoint, device registry), easier backup, deterministic ordering | P2P mDNS sync (complex trust, NAT/firewall issues) |

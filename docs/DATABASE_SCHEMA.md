@@ -1,0 +1,208 @@
+# Database schema
+
+Two databases exist:
+
+1. **Workstation database** — SQLite, encrypted, one per computer (`<userData>/clinic.db`). Holds the full clinic dataset that the workstation is allowed to have, plus local sync bookkeeping.
+2. **Sync server database** — PostgreSQL on the clinic server. Holds the device registry and the append-only event log (Phase 6).
+
+## 1. Conventions (workstation)
+
+| Convention | Rule |
+|---|---|
+| Primary keys | `id TEXT` UUIDv7 generated on the creating device |
+| Timestamps | `TEXT` ISO-8601 UTC (`2026-12-20T09:30:00.000Z`); displayed in Africa/Tunis |
+| Calendar dates | `TEXT` `YYYY-MM-DD` (birth dates, clinic days) — no time zone |
+| Money | `INTEGER` millimes, column suffix `_millimes` |
+| Booleans | `INTEGER` 0/1 with `CHECK` |
+| Enumerations | `TEXT` with `CHECK (col IN (...))`; stable English codes, translated in the UI |
+| JSON | `TEXT` with `CHECK (json_valid(col))`, validated with zod in repositories |
+| Synchronised rows | carry the sync columns below |
+| Deletion | soft delete (`deleted_at`) for synchronised data; physical deletion only by the retention module |
+| Migrations | forward-only, bundled, named `NNNN_description`; a released migration is never edited |
+
+Sync columns on every synchronised table:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `version` | INTEGER NOT NULL | Increments on every applied change; `baseVersion` of events refers to it |
+| `created_at`, `created_by` | TEXT | Creation time / user id |
+| `updated_at`, `updated_by` | TEXT | Last change time / user id |
+| `origin_device_id` | TEXT | Device that created the row |
+| `last_hlc` | TEXT | HLC of the last applied event |
+| `deleted_at` | TEXT NULL | Tombstone |
+| `has_conflict` | INTEGER 0/1 | Unresolved conflict flag (for manual-review entities) |
+
+## 2. Implemented tables (migration `0001_foundation`)
+
+`0001_foundation` is unreleased until the Phase 1 pull request is merged; it was amended once during the pre-merge review (audit index). From the first release on, it is frozen.
+
+### `local_device`
+Single row (`singleton = 1`) identifying this installation.
+
+| Column | Type | Notes |
+|---|---|---|
+| singleton | INTEGER PK | `CHECK (singleton = 1)` |
+| device_id | TEXT UNIQUE NOT NULL | UUIDv7, generated on first start, never changes |
+| created_at | TEXT NOT NULL | |
+| last_hlc | TEXT NULL | Last HLC issued; restores the clock after restart |
+
+### `app_setting`
+Device-local settings (not synchronised). Key `ui.preferences` holds the workstation language/theme until per-user preferences exist (Phase 2).
+
+| Column | Type |
+|---|---|
+| key | TEXT PK |
+| value | TEXT NOT NULL, JSON |
+| updated_at | TEXT NOT NULL |
+
+### `sync_outbox`
+Events produced locally, in commit order (`seq`). Written only by `recordChange`.
+
+| Column | Type | Notes |
+|---|---|---|
+| seq | INTEGER PK AUTOINCREMENT | Local order |
+| event_id | TEXT UNIQUE | UUIDv7, idempotency key |
+| entity_type, entity_id | TEXT | |
+| operation | TEXT | `create` / `update` / `delete` |
+| base_version | INTEGER ≥ 0 | |
+| hlc | TEXT | |
+| schema_version | INTEGER | Payload schema version for this entity type |
+| user_id | TEXT NULL | |
+| payload | TEXT JSON | |
+| created_at | TEXT | |
+| status | TEXT | `pending` / `sent` / `failed` |
+| attempts, next_attempt_at, last_error | | Retry bookkeeping (Phase 6) |
+| acknowledged_at | TEXT NULL | Server acknowledgement time |
+
+Indexes: `(status, seq)`, `(entity_type, entity_id)`.
+
+### `sync_inbox`
+Events received from the server, keyed by `event_id` so re-delivery is a no-op.
+
+| Column | Type | Notes |
+|---|---|---|
+| event_id | TEXT PK | |
+| source_device_id | TEXT | |
+| entity_type, entity_id, hlc | TEXT | |
+| received_at | TEXT | |
+| status | TEXT | `applied` / `conflict` / `rejected` |
+| event | TEXT JSON | Full original event, kept for audit and conflict review |
+| error_code | TEXT NULL | |
+
+### `audit_log`
+Append-only, hash-chained **per device** (`prev_hash` is the previous entry of the same `device_id`), so entries received from other computers can interleave without breaking any chain. `UPDATE`/`DELETE` are blocked by triggers; `hash = SHA-256(canonical(fields) incl. prev_hash)`; each device's first entry links to 64 zeros. Truncation of the newest entries is detected only against an anchor (latest hash) kept outside the database. Indexes: `(device_id, seq)`, `(entity_type, entity_id)`. `details` holds identifiers and field names only — never patient data values.
+
+| Column | Type |
+|---|---|
+| seq | INTEGER PK AUTOINCREMENT |
+| id | TEXT UNIQUE (UUIDv7) |
+| occurred_at, hlc, device_id | TEXT |
+| user_id | TEXT NULL |
+| action | TEXT (e.g. `patient.create`, `auth.login_failed`) |
+| entity_type, entity_id | TEXT NULL |
+| details | TEXT JSON |
+| prev_hash, hash | TEXT (hash UNIQUE) |
+
+## 3. Planned schema (by phase)
+
+Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
+
+### Phase 2 — security and administration
+- `user_account` ⇄ (manual-review): `id, username UNIQUE, display_name, password_hash (Argon2id), status (active/disabled/locked), failed_attempts, locked_until, must_change_password, preferred_language, preferred_theme, last_login_at`.
+- `role`: `id, code UNIQUE, name_key` (seeded: `dentist`, `assistant`, `receptionist`, `administrator`).
+- `role_permission`: `role_id, permission` (permission codes like `patient.read`, `clinical.write`, `finance.payment.create`, `admin.users`).
+- `user_role`: `user_id, role_id`.
+- `session`: `id, user_id, created_at, last_activity_at, expires_at, ended_reason` (local, not synchronised).
+- `clinic_profile` ⇄: name (fr/ar), address, phone, tax id (matricule fiscal), CNAM convention number, logo document id.
+- `backup_record` (local): `id, created_at, file_name, size, sha256, kind (scheduled/manual), status, verified_at`.
+
+### Phase 3 — patients and appointments
+- `patient` ⇄ (field-merge): `id, file_number UNIQUE, first_name, last_name, first_name_ar, last_name_ar, sex, birth_date, phone_primary, phone_secondary, email, address, city, national_id_type (cin/passport/none), national_id, cnam_regime, cnam_number, mutual_name, guardian_patient_id NULL, guardian_name, notes_admin, search_text` (normalised, for search).
+- `patient_search` — FTS5 virtual table over normalised names (Latin + Arabic, diacritics folded), phone, file number. Local only, rebuilt from `patient`.
+- `patient_medical_profile` ⇄ (manual-review): `id, patient_id, conditions JSON, medications JSON, pregnancy, smoker, other_notes, recorded_by`; each save creates a new version row (history preserved), the current one referenced by `patient.current_medical_profile_id`.
+- `allergy` ⇄: `id, patient_id, substance, reaction, severity (mild/moderate/severe/anaphylaxis), recorded_at`.
+- `document` ⇄ (append-only): `id, patient_id, category, title, mime_type, size, sha256, storage_key, captured_at`. Files stored encrypted in `<userData>/documents/<sha256>` (AES-256-GCM with a key derived from the database key); content synced as blobs (Phase 6).
+- `practitioner` ⇄, `chair` ⇄, `appointment_type` ⇄ (duration, colour).
+- `appointment` ⇄ (field-merge, with time/chair overlap flagged as conflict): `id, patient_id, practitioner_id, chair_id, type_id, starts_at, ends_at, status, cancel_reason, notes, reminder_status`.
+- `waiting_list_entry` ⇄: `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
+- `clinic_hours`, `clinic_closure` ⇄.
+- File number allocation: `number_series (series_code PK, device_id, year, next_value)` — local per device series to stay unique offline (format per Q-B1).
+
+### Phase 4 — dental records
+- `tooth_condition` ⇄ (manual-review): `id, patient_id, tooth_fdi (INTEGER CHECK valid FDI), surfaces (subset of M,O,D,B,L/P,I), condition_code, recorded_at, recorded_by, superseded_by NULL`. The odontogram at time *t* = conditions recorded ≤ t not superseded by t.
+- `condition_catalogue`, `procedure_catalogue` ⇄: `code, category, default_fee_millimes, cnam_code NULL, name keys (fr/ar/en), active`.
+- `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
+- `clinical_note` ⇄ (append-only): `id, patient_id, appointment_id, body, author_id, signed_at, amends_note_id NULL`. Amendments are new notes referencing the original.
+- `treatment_plan` ⇄ (manual-review): `id, patient_id, title, status (draft/proposed/accepted/in_progress/completed/abandoned), accepted_at, accepted_by_patient (signature document id)`.
+- `treatment_plan_item` ⇄: `id, plan_id, phase, tooth_fdi NULL, surfaces, procedure_code, fee_millimes, status, alternative_group`.
+- `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_code, performed_by, performed_at, fee_millimes, notes`.
+
+### Phase 5 — finance
+- `invoice` ⇄ (append-only once issued): `id, number UNIQUE (series + sequence), patient_id, issued_at, status (draft/issued/cancelled_by_credit_note), subtotal_millimes, vat_millimes, stamp_millimes, total_millimes, currency='TND', credit_note_for NULL, issued_by`. Drafts are device-local until issued.
+- `invoice_line` ⇄ (append-only): `id, invoice_id, procedure_record_id NULL, description, quantity, unit_price_millimes, vat_rate_bp, line_total_millimes`.
+- `payment` ⇄ (append-only): `id, patient_id, received_at, amount_millimes (≠0), method (cash/cheque/card/transfer/insurance), reference, received_by, reverses_payment_id NULL, reason`. A correction is a negative payment referencing the original.
+- `payment_allocation` ⇄ (append-only): `payment_id, invoice_id, amount_millimes`.
+- `expense` ⇄ (append-only, reversals as above), `expense_category` ⇄.
+- `cash_closing` ⇄ (append-only): `id, day, device_id, closed_by, expected_millimes, counted_millimes, difference_millimes`.
+- Balances are computed (views), never stored as mutable totals.
+
+### Phase 7 — inventory and administration
+- `inventory_item` ⇄ (field-merge): `id, name, category, unit, min_quantity, active`.
+- `stock_lot` ⇄: `id, item_id, lot_number, expires_on`.
+- `stock_movement` ⇄ (append-only): `id, item_id, lot_id, quantity (signed), kind (receipt/consumption/adjustment/loss/return), supplier_id, unit_cost_millimes, occurred_at, by_user`. Quantity on hand = Σ movements.
+- `supplier` ⇄ (field-merge).
+- `retention_policy`, `deletion_request` (pending Q-L2).
+
+### Phase 6 — synchronisation additions (workstation)
+- `sync_conflict`: `id, entity_type, entity_id, local_event_id, remote_event_id, fields JSON, detected_at, status (open/resolved), resolution (kept_local/kept_remote/merged), resolved_by, resolved_at, resolution_event_id`.
+- `sync_state`: `key PK, value` — server URL, last pulled server sequence, device credential reference.
+
+## 4. Sync server schema (PostgreSQL, Phase 6)
+
+```sql
+create table device (
+  id uuid primary key,
+  name text not null,
+  public_key text not null,             -- device authentication key
+  status text not null check (status in ('pending','active','revoked')),
+  registered_at timestamptz not null,
+  approved_by uuid,
+  revoked_at timestamptz
+);
+
+create table sync_event (
+  server_seq bigserial primary key,     -- total order assigned by the server
+  event_id uuid not null unique,        -- idempotency
+  device_id uuid not null references device(id),
+  user_id uuid,
+  entity_type text not null,
+  entity_id uuid not null,
+  operation text not null,
+  base_version integer not null,
+  hlc text not null,
+  schema_version integer not null,
+  payload jsonb not null,               -- encrypted envelope, see SYNCHRONIZATION.md §7
+  received_at timestamptz not null default now()
+);
+create index on sync_event (entity_type, entity_id);
+
+create table device_cursor (
+  device_id uuid primary key references device(id),
+  last_acked_seq bigint not null default 0,
+  last_seen_at timestamptz
+);
+
+create table server_audit (
+  id bigserial primary key,
+  occurred_at timestamptz not null default now(),
+  device_id uuid,
+  action text not null,
+  details jsonb not null
+);
+```
+
+The server never updates or deletes `sync_event` rows; compaction (snapshots) is a later optimisation.
+
+## 5. Backup format (Phase 2)
+
+An encrypted archive containing a consistent SQLite snapshot (`VACUUM INTO` / backup API), the documents directory and a manifest (`app version, schema version, device id, created_at, sha256 of each part`). Encrypted with a backup key derived from a recovery passphrase held by the clinic owner (so a backup can be restored on a new computer even when the original OS-protected key is lost). Restore verifies hashes and schema version before replacing data.

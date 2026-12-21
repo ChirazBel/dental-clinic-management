@@ -1,0 +1,47 @@
+# Packaging configuration. Installers are produced by CI on native runners
+# (Windows: NSIS, macOS: DMG). Code signing is configured in Phase 9.
+appId: tn.dentalclinic.manager
+productName: Dental Clinic Manager
+directories:
+  output: release/${version}
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.{map,ts,tsx}'
+# better-sqlite3-multiple-ciphers ships N-API prebuilt binaries for win32/darwin (x64 and
+# arm64) that load in both Node.js and Electron, so no per-Electron rebuild is needed.
+# Rebuilding from source would require a full C++ toolchain on every build machine.
+npmRebuild: false
+# Electron fuses (flipped in the binary at package time). They remove debugging and
+# scripting entry points that a local attacker could use against the installed app.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  # The renderer is served from app://renderer/ (src/main/security/app-protocol.ts), so pages
+  # loaded from file:// need no privileges beyond those of an ordinary browser.
+  grantFileProtocolExtraPrivileges: false
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.medical
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  hardenedRuntime: true
+linux:
+  executableName: dental-clinic-manager
+  # Linux builds are used only for CI smoke tests; Linux is not a supported clinic platform.
+  target: [dir]

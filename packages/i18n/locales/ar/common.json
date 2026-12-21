@@ -1,0 +1,72 @@
+{
+  "app": {
+    "name": "عيادة الأسنان",
+    "tagline": "تسيير العيادة",
+    "skipToContent": "الانتقال إلى المحتوى الرئيسي"
+  },
+  "nav": {
+    "mainLabel": "القائمة الرئيسية",
+    "dashboard": "لوحة القيادة",
+    "patients": "المرضى",
+    "appointments": "المواعيد",
+    "dentalRecords": "ملفات الأسنان",
+    "finance": "المالية",
+    "inventory": "المخزون",
+    "documents": "الوثائق",
+    "administration": "الإدارة",
+    "settings": "الإعدادات"
+  },
+  "module": {
+    "plannedBadge": "قيد الإعداد",
+    "plannedTitle": "هذه الوحدة غير متوفرة بعد",
+    "plannedBody": "وحدة «{{module}}» مبرمجة للمرحلة {{phase}} من خطة التطوير. لا يمكن إدخال أي بيانات فيها حاليًا.",
+    "roadmapHint": "راجع خارطة الطريق لمعرفة مدى التقدم."
+  },
+  "dashboard": {
+    "title": "لوحة القيادة",
+    "subtitle": "حالة جهاز العمل هذا",
+    "systemStatus": "حالة النظام",
+    "database": "قاعدة البيانات المحلية",
+    "databaseReady": "تعمل",
+    "databaseError": "غير متاحة",
+    "schemaVersion": "إصدار المخطط",
+    "encryption": "التشفير أثناء التخزين",
+    "encryptionOn": "مفعّل (المفتاح محمي من النظام)",
+    "encryptionDevKey": "مفعّل — مفتاح تطوير غير محمي",
+    "device": "معرّف الجهاز",
+    "sync": "المزامنة",
+    "syncNotConfigured": "غير مهيّأة — يعمل هذا الجهاز بشكل مستقل",
+    "pendingChanges": "تعديلات في انتظار الإرسال",
+    "appVersion": "إصدار التطبيق",
+    "today": "اليوم"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "subtitle": "تفضيلات العرض لهذا المستخدم",
+    "language": "لغة الواجهة",
+    "languageHint": "يتم التغيير فورًا دون الحاجة إلى إعادة التشغيل.",
+    "theme": "المظهر",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "themeSystem": "حسب النظام",
+    "saved": "تم حفظ التفضيلات"
+  },
+  "status": {
+    "offlineReady": "وضع عدم الاتصال: جميع الوظائف المحلية تبقى متاحة",
+    "loading": "جارٍ التحميل…"
+  },
+  "actions": {
+    "retry": "إعادة المحاولة",
+    "close": "إغلاق",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "toggleTheme": "تغيير المظهر",
+    "changeLanguage": "تغيير اللغة"
+  },
+  "errors": {
+    "generic": "حدث خطأ غير متوقع.",
+    "loadStatus": "تعذّرت قراءة حالة النظام.",
+    "savePreferences": "تعذّر حفظ التفضيلات.",
+    "notFound": "الصفحة غير موجودة"
+  }
+}

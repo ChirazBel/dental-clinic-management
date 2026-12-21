@@ -1,0 +1,72 @@
+{
+  "app": {
+    "name": "Dental Clinic",
+    "tagline": "Practice management",
+    "skipToContent": "Skip to main content"
+  },
+  "nav": {
+    "mainLabel": "Main navigation",
+    "dashboard": "Dashboard",
+    "patients": "Patients",
+    "appointments": "Appointments",
+    "dentalRecords": "Dental records",
+    "finance": "Finance",
+    "inventory": "Inventory",
+    "documents": "Documents",
+    "administration": "Administration",
+    "settings": "Settings"
+  },
+  "module": {
+    "plannedBadge": "In preparation",
+    "plannedTitle": "This module is not available yet",
+    "plannedBody": "The “{{module}}” module is scheduled for phase {{phase}} of the development plan. No data can be entered here yet.",
+    "roadmapHint": "See the roadmap for progress."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Status of this workstation",
+    "systemStatus": "System status",
+    "database": "Local database",
+    "databaseReady": "Operational",
+    "databaseError": "Unavailable",
+    "schemaVersion": "Schema version",
+    "encryption": "Encryption at rest",
+    "encryptionOn": "Enabled (key protected by the operating system)",
+    "encryptionDevKey": "Enabled — unprotected development key",
+    "device": "Workstation ID",
+    "sync": "Synchronisation",
+    "syncNotConfigured": "Not configured — this workstation runs standalone",
+    "pendingChanges": "Changes waiting to be sent",
+    "appVersion": "Application version",
+    "today": "Today"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Display preferences for this user",
+    "language": "Interface language",
+    "languageHint": "The change applies immediately, without restarting.",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "saved": "Preferences saved"
+  },
+  "status": {
+    "offlineReady": "Offline mode: all local features remain available",
+    "loading": "Loading…"
+  },
+  "actions": {
+    "retry": "Retry",
+    "close": "Close",
+    "save": "Save",
+    "cancel": "Cancel",
+    "toggleTheme": "Change theme",
+    "changeLanguage": "Change language"
+  },
+  "errors": {
+    "generic": "An unexpected error occurred.",
+    "loadStatus": "Could not read the system status.",
+    "savePreferences": "Could not save preferences.",
+    "notFound": "Page not found"
+  }
+}

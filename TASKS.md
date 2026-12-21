@@ -33,7 +33,7 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.25 P1 Review 2: keystore on the asynchronous safeStorage API; legacy key files still open (E2E on Windows/macOS), OS-requested re-encryption verified before atomic replace (was T2.15)
 - [x] T1.26 P0 Review 2: IPC authorisation by origin: top-level frame of an app window on a trusted URL; unknown channels and extra arguments rejected; tests for unauthorised senders
 - [x] T1.27 P2 Review 2: Chromium session data follows the data directory (dev/test runs no longer write caches into the production path)
-- [ ] T1.28 P1 Investigate outbound connection attempts to `redirector.gvt1.com` by Chromium: seen on the first unpackaged Linux launch in Phase 1, and again during the PR 2a E2E runs (7 attempts in 6 launches; blocked by the development container's proxy). Confirm no Chromium component reaches the network on Windows/macOS packaged builds
+- [x] T1.28 P1 Investigate outbound connection attempts to `redirector.gvt1.com` by Chromium: seen on the first unpackaged Linux launch in Phase 1, and again during the PR 2a E2E runs (7 attempts in 6 launches; blocked by the development container's proxy). Confirm no Chromium component reaches the network on Windows/macOS packaged builds — **done in the PR 2a verification pass: Chromium's Hunspell dictionary download, disabled; every E2E launch on Windows/macOS/Linux now fails on any network activity (Chromium net-log)**
 - [ ] T1.29 P2 Chromium still creates an empty directory at the default (production) profile path in development runs, before the app redirects its data directory
 
 ## Phase 2 — Security foundation and administration basics
@@ -54,7 +54,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T2.21 P0 Dashboard data-protection card (recovery indicator; backup indicator red until PR 2b); visible to all users, actions for administrators; test S21
 - [x] T2.22 P0 Complete fr / ar (RTL) / en translations for all Phase 2 screens and errors (audit action labels move to the audit viewer, T2.10)
 - [x] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
-- [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21)
+- [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21). Proposed solution and test strategy: docs/MACOS_INTEL.md
 
 ### PR 2b — Encrypted backup, restore and recovery
 - [ ] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18
@@ -116,6 +116,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [ ] T6.5 P0 Multi-device fault-injection test suite (SYNCHRONIZATION.md §9) with PostgreSQL in CI
 - [ ] T6.6 P1 Conflict review UI and resolution events
 - [ ] T6.7 P1 End-to-end payload encryption with clinic data key
+- [ ] T6.12 P1 Account synchronisation design (accounts, roles, credentials across workstations), reviewed explicitly before implementation: end-to-end encrypted, no password hash readable by the server, revocation and conflict rules. Until it is approved, `user_credential` stays in `LOCAL_ONLY_ENTITIES` and the contract tests pin it there
 - [ ] T6.8 P1 Document blob synchronisation
 - [ ] T6.9 P1 Server packaging (Windows service / macOS launchd / Docker for NAS) and server backups
 - [ ] T6.10 P1 Push audit-chain anchors to the server; server-side verification

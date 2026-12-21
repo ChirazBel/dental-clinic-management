@@ -61,3 +61,4 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | R8 | Sync server hardware failure | Sync stops (local work continues) | Workstations keep full copies; server restore from backup or rebuild from workstation outboxes |
 | R9 | Single developer/AI-driven development without clinical validation | Workflow mismatch | Clinic validation checkpoints at the end of Phases 3, 4, 5 |
 | R10 | Dev-only dependency advisories (electron-builder's `tar`) | Build-machine risk only | Tracked; not shipped in the app; update when fixed upstream |
+| R11 | Password hashes or other secrets leaving a workstation through synchronisation | Offline cracking of staff passwords | `user_credential` is local-only; the sync contract rejects secret material; account sync only after a reviewed end-to-end encrypted design (T6.12) |

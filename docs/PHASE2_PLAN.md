@@ -184,7 +184,7 @@ are never synchronised. All timestamps UTC ISO.
 | `role_option` | ⇄ field-merge | `role_code, permission, enabled, updated_by, updated_at` | Optional permissions per role; only the allow-listed pairs of §3.4 (assistant × three `clinical.*.write`) are accepted |
 | `login_throttle` | local | `username_key PK, failed_count, last_failed_at, locked_until` | Keyed by normalised username, also for unknown usernames |
 | `auth_session` | local | `id, user_id, started_at, last_activity_at, locked_at, ended_at, end_reason` | History only; the live session lives in main-process memory |
-| `recovery_key` | local | `key_id PK, kdf JSON (argon2id params, salt), wrapped_bmk (nonce, ciphertext, tag), bmk (raw 32 bytes), created_at, retired_at` | See §6.2. `bmk` is protected by the database encryption. One active row |
+| `recovery_key` | local | `key_id PK, kdf JSON (argon2id params, salt), wrapped_bmk (nonce, ciphertext, tag), bmk (raw 32 bytes), created_at, acknowledged_at, retired_at` | See §6.2. `bmk` is protected by the database encryption. One confirmed and at most one pending row: a new code replaces the old one only once confirmed (verification pass, 2026-12-21) |
 | `backup_destination` | local | `id, path, label, schedule (daily time / manual), keep_daily, keep_weekly, keep_monthly, enabled` | |
 | `backup_record` | local | `id, destination_id, file_name, created_at, size, sha256, schema_version, status (created/verified/failed), verified_at, error_code` | Feeds the dashboard status (FR-DOC-5) |
 

@@ -242,7 +242,12 @@ async function world(local: LocalDatabase, dataDir: () => string) {
   return { routes, outcome, setOptions, advance: (ms: number) => (now += ms) };
 }
 
-describe('IPC authorization matrix (S4)', () => {
+// Every test here builds a clinic with one account per principal, and each
+// account pays the deliberately slow password hash; the matrix tests then
+// dispatch every channel for every principal. That is ~2-4 s on a quiet
+// machine and has measured 5.8 s on a GitHub Windows runner, past Vitest's
+// 5 s default, so the suite gets an explicit budget instead.
+describe('IPC authorization matrix (S4)', { timeout: 30_000 }, () => {
   const openDb = useTestDatabase();
   const tempDir = useTempDir();
 

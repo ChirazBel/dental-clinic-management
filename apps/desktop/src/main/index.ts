@@ -12,6 +12,7 @@ import { registerIpcHandlers } from './ipc';
 import { createAccessGuard } from './ipc-routes';
 import { applyAppHardening, registerAppScheme, serveRendererFiles } from './security/hardening';
 import { loadOrCreateDatabaseKey } from './security/keystore';
+import { argon2SelfTest } from './security/passwords';
 import { configureTrustedOrigins } from './security/navigation';
 import { DeviceContext } from './services/device';
 import { SessionManager } from './services/session-manager';
@@ -106,6 +107,18 @@ async function bootstrap(): Promise<void> {
     const id = contents.id;
     contents.once('destroyed', () => void manager.end(id, 'app_quit'));
   });
+
+  // Known-answer test of the native Argon2id module (off the main thread, does not delay the
+  // window). Recorded in the diagnostic log so a broken packaged binary is visible to support
+  // and to the packaged-app launch test.
+  argon2SelfTest()
+    .then((ok) =>
+      log.record(ok ? 'password_hashing_ready' : 'password_hashing_failed', {
+        code: ok ? 'ok' : 'known_answer_mismatch',
+        platform: `${process.platform}-${process.arch}`,
+      }),
+    )
+    .catch((error: unknown) => log.record('password_hashing_failed', { code: errorCode(error) }));
 
   const open = () =>
     createMainWindow({ preloadPath: paths.preloadPath, rendererUrl: devServerUrl || null });

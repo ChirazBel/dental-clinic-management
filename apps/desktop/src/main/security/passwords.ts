@@ -60,6 +60,23 @@ export async function verifyPassword(phc: string, password: string): Promise<boo
   }
 }
 
+/**
+ * Known-answer test for the native Argon2id module, with the production parameters. The
+ * expected PHC string was produced by @node-rs/argon2 and cross-checked against the reference
+ * implementation (argon2-cffi / libargon2) for the same synthetic password and fixed salt.
+ * Run once at startup: it proves that the packaged native binary for this operating system and
+ * CPU architecture loads, can allocate 64 MiB and computes correct hashes.
+ */
+export const ARGON2_KNOWN_ANSWER = {
+  password: 'Contro\u0302le-\u0643\u0644\u0645\u0629-Self-Test', // NFD on purpose: tests NFC
+  phc: '$argon2id$v=19$m=65536,t=3,p=1$ZGNtLWFyZ29uMi1rYXQtdjE$HZ1kRIMuJ45DFhpgnlyXaO3Sryx6yu4ZVQm6bYnYn1E',
+} as const;
+
+export async function argon2SelfTest(): Promise<boolean> {
+  const { password, phc } = ARGON2_KNOWN_ANSWER;
+  return (await verifyPassword(phc, password)) && !(await verifyPassword(phc, `${password}x`));
+}
+
 let dummyHash: Promise<string> | null = null;
 
 /**

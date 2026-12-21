@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARGON2_KNOWN_ANSWER,
   ARGON2_PARAMS,
+  argon2SelfTest,
   burnVerification,
   checkPasswordPolicy,
   hashPassword,
@@ -53,6 +55,19 @@ describe('password hashing (Argon2id)', () => {
     await burnVerification('whatever');
     // Two verifications at 64 MiB cannot be instantaneous.
     expect(performance.now() - started).toBeGreaterThan(5);
+  });
+});
+
+describe('Argon2id known-answer self-test', () => {
+  it('matches the reference vector with the production parameters', async () => {
+    expect(
+      ARGON2_KNOWN_ANSWER.phc.startsWith(
+        `$argon2id$v=19$m=${ARGON2_PARAMS.memoryCost},t=${ARGON2_PARAMS.timeCost},p=${ARGON2_PARAMS.parallelism}$`,
+      ),
+    ).toBe(true);
+    // The stored password is NFD; the reference hash was computed from its NFC form.
+    expect(ARGON2_KNOWN_ANSWER.password).not.toBe(ARGON2_KNOWN_ANSWER.password.normalize('NFC'));
+    await expect(argon2SelfTest()).resolves.toBe(true);
   });
 });
 

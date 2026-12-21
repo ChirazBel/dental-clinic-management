@@ -22,6 +22,8 @@ export const DIAGNOSTIC_EVENTS = [
   'ipc_rejected',
   'ipc_failed',
   'session_check_failed',
+  'password_hashing_ready',
+  'password_hashing_failed',
   'startup_failed',
 ] as const;
 export type DiagnosticEvent = (typeof DIAGNOSTIC_EVENTS)[number];

@@ -24,7 +24,7 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 
 | # | Threat | STRIDE | Mitigation | Status |
 |---|---|---|---|---|
-| T1 | Stolen PC or disk: attacker reads the database file | I | SQLCipher encryption, random 256-bit key, key wrapped by OS (DPAPI/Keychain); app refuses to run without OS protection | **Done (P1)** |
+| T1 | Stolen PC or disk: attacker reads the database file | I | SQLCipher encryption, random 256-bit key, key wrapped by OS (DPAPI/Keychain); app refuses to run without OS protection, including a store whose key is published in Chromium's source (T41) | **Done (P1; T2.33)** |
 | T2 | Attacker copies DB + key file to another machine | I | Key file only decryptable by the same OS user on the same machine | **Done (P1)** |
 | T3 | Stolen backup disk | I | Backup file fully encrypted (AES-256-GCM STREAM, per-backup DEK wrapped by the backup master key, BMK wrapped by an Argon2id key from the 125-bit recovery code); database inside is also a SQLCipher snapshot under its own random key; no plaintext SQLite, marker or key on disk (S12) | **Done (P2b)** |
 | T4 | Unauthorised staff member views clinical data | I/E | Individual accounts, RBAC enforced in main process (not UI only), least privilege default matrix (Q-L6) | P2 |
@@ -63,6 +63,7 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 | T37 | Brute force of the recovery code (restore on another computer, or against a stolen backup) | S/I | 125-bit code + Argon2id (64 MiB, t=3) per guess; in the app, failed attempts throttled with doubling locks (persisted when a database is open, in memory in recovery mode) and audited; offline brute force of 125 bits is infeasible | **Done (P2b)** |
 | T38 | Interrupted backup or restore (power cut, crash, killed process) leaves a partial backup reported as good, or no / a mixed database | D/I | Backups written as `.partial` (`wx`, fsync), verified, then renamed; partials cleaned at the next start (S18). Restore staged and verified before the swap; journal (staged → moving_out → moving_in → verifying → done / rolling_back → rolled_back) completes or rolls back at the next start; previous files kept until the start after a successful restore (S17, packaged and E2E checks) | **Done (P2b)** |
 | T40 | A first start interrupted before the OS persisted the new key (Windows writes it to `Local State` ~12 s later) leaves a database the next start cannot open, and setup proceeds on it | D | The database exists only as `clinic.db.firstrun` until a new process, with only what is on disk, has decrypted the key and opened it; setup is unreachable before (`first_run_pending`) and blocked with an actionable error after 120 s; an interrupted first start's unreadable key is set aside (never deleted) only while no `clinic.db` exists, so T29 is unchanged (T2.32) | **Done (P2b, T2.32)**; CI green on Windows, macOS and Linux |
+| T41 | A modified shortcut, login item or launcher adds Chromium switches to a packaged build: `--use-mock-keychain` (macOS) or `--password-store=kwallet*` (Linux) makes the database key be wrapped by a key published in Chromium's source, so a copy of the files is readable offline; `--remote-debugging-port` lets any local process drive the clinic window and its IPC bridge | I/E/T | Packaged builds accept no command-line argument except the internal first-run key-check flag with a profile the app created (allowlist), plus a denylist checked on Chromium's parsed command line; the check runs before the single-instance lock, any key access, any window and before Electron can start a debugging handler. Independently, OS protection is verified, not trusted by backend name: a probe encrypted by the OS must not decrypt with any published Chromium key nor use the Linux fixed-key format; the same inspection guards key creation, re-wrapping, restoration and reading (§4d) | **Done (T2.33)** |
 | T39 | A user without backup permissions runs, deletes or restores backups, or a staged restore is bypassed | E | `admin.backup.run` / `admin.backup.restore` checked in the main process (removal and restore also need re-authentication); setup restore only while no account exists; after staging, every channel except mode/restart/preferences answers `restart_required`; recovery mode serves only its own routes (authorised by the recovery code) and answers `recovery_mode` elsewhere | **Done (P2b)** |
 
 ## 4. Controls implemented in Phase 1 (verifiable)
@@ -101,6 +102,64 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 - First start (T2.32, owner's Option 2): setup becomes available only once the database key is saved by the OS and verified by a separate process that sees only what is on disk (the app's own executable, no window, no lock, a temporary profile holding a copy of `Local State`; it prints nothing and returns an exit code). `clinic.db` exists only after that verification, so an existing database always has a verified key and the Phase 1 refusal to create a key next to a database (T29) is untouched. Without OS protection nothing is created and no window opens (unchanged fatal error). Tests: `first-run.test.ts`, `first-run-crash.test.ts` (SIGKILL at each stage, simulated lazy key persistence), E2E and the packaged-app test on Windows and macOS.
 - Recovery-mode authorisation decision: with no readable database there are no accounts, so the recovery screen's restore is authorised by the recovery code alone (throttled in memory). Whoever has the computer and the code can already restore the backup anywhere; the current files are kept aside, never deleted, by the restore.
 
+## 4d. Launch policy and real OS key protection (T2.33)
+
+Reproduced on the packaged Linux build of PR 2b (`afb0819`), with a real GNOME keyring:
+`--password-store=kwallet6` passed the `basic_text` check, the app completed its first start, and
+the key file was a `v10` blob that Chromium's published "peanuts" key decrypts; the recovered key
+opened `clinic.db`. `--remote-debugging-port=9333` served `app://renderer/index.html` over CDP and
+gave a client the whole `window.dcm` bridge. A GNOME session whose keyring is not unlocked does the
+same as the kwallet switch without any attacker: Electron reports `gnome_libsecret` while
+encrypting with the published key. On macOS, `--use-mock-keychain` makes Chromium's Keychain
+provider use a fake keychain whose password is the constant `mock_password` (source; the
+macOS E2E test checks that the app now refuses it on the real binary). Windows DPAPI reads no
+switch in the code reviewed.
+
+**Launch policy** (`security/launch-guard.ts`, first statement of the main process):
+
+| Launch | Arguments the app receives | Result |
+|---|---|---|
+| Start-menu or desktop shortcut created by the NSIS installer, Explorer double-click | none | starts |
+| NSIS finish page "Run Dental Clinic Manager" after a normal (re)install | none | starts |
+| NSIS finish page after an *update* run (installer itself started with `--updated`, the electron-updater flow) | `--updated` | refused: no auto-updater ships; revisit if one is added |
+| macOS Finder, Dock, Launchpad, `open -a` (LaunchServices) | none (macOS 12+, Electron 45's minimum, passes no `-psn_*`) | starts |
+| `app.relaunch()` (restart after a restore) | the current arguments, i.e. none | starts |
+| First-run key check (T2.32), spawned by the app | exactly `--dcm-first-run-key-check=<tmpdir>/dcm-key-check-*` (a directory the app created directly under the temporary directory) | key-check mode only (no window, no lock, exit code) |
+| File association, protocol handler, login item, jump list | none registered | n/a |
+| Anything else: any switch (`--`, `-`, or `/` on Windows), any positional argument, the internal flag with another value or with company | — | refused (`unexpected_argument` / `invalid_key_check_argument`) |
+
+A second layer refuses denylisted switches found on Chromium's own parsed command line
+(`remote-debugging-*`, `inspect*`, `use-mock-keychain`, `password-store`, `enable/disable-features`,
+`user-data-dir`, proxy and host-rule switches, sandbox and web-security switches, …). Electron adds
+`allow-file-access-from-files` to every launch itself, so it is not on the list. A refusal records
+`launch_rejected` with a code (no argument value), shows a trilingual error and exits with code 3
+before Electron reaches `PreMainMessageLoopRun`, where it would start a debugging handler.
+Development and test builds are not restricted (Playwright and electron-vite add switches; they
+never use the production data directory).
+
+**Real OS protection** (`security/os-protection.ts`): instead of trusting the backend name, the app
+encrypts a random probe, decrypts it back and refuses the protection (`os_protection_rejected` with
+`public_key`, `weak_format`, `basic_text_backend`, `encryption_unavailable` or `roundtrip_failed`)
+if the ciphertext decrypts with any key derived from a password published in Chromium's source
+(`peanuts`, the empty password, `mock_password`; 1 and 1003 PBKDF2 iterations) or, on Linux, uses
+the `v10` fixed-key format. Every key ciphertext written (first start, re-wrap, restore) is
+inspected again before it reaches disk; a key file found wrapped by a published key is never used
+(`weak_key_protection` → recovery: restoring a backup creates a new key). Reading an existing key
+through a refused store stops startup (no recovery screen, so no restore can write a key there).
+The first-run key check no longer passes any key-store switch to its process.
+
+Tests: `launch-guard.test.ts`, `os-protection.test.ts` (Chromium-format ciphertexts with the real
+published keys, GNOME locked keyring, kwallet fallback, mock keychain), `keystore.test.ts`
+(creation, re-wrap, restore, read), E2E (mock keychain and basic store refused on the real binary),
+and the packaged launch-guard test on Windows (incl. `.lnk` shortcuts opened by the shell), macOS
+(incl. LaunchServices) and Linux (incl. unlocked and locked GNOME keyrings): every hostile launch
+is refused with no key, no database and the debugging port never open.
+
+Not covered: someone who can already run code as the clinic's OS user, or as an administrator,
+can attack the running application in other ways (input capture, memory reads, replacing the
+installation). This control stops a launch change from silently and persistently weakening
+encryption at rest or exposing the window.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with
@@ -126,7 +185,7 @@ Additional findings of the Phase 1 pre-merge review that remain open:
 - Resolved in PR 2b (was: Chromium's `Local State` holds the DPAPI-wrapped safeStorage key on Windows). Backups never contain the database key or `Local State`: they are opened with the recovery code, and a restore creates a new database key protected by the target computer's OS. Verified by S13 (unit), the cross-OS CI round trip (S14) and the E2E restore on Windows and macOS with the real OS protection (T2.18).
 - Found by the PR 2b packaged-app test: an unsigned macOS build, whose signature the fuse step invalidates, is refused silent access to its own Keychain item at the next launch (`errSecAuthFailed`). The app then opens the recovery screen without deleting anything (the designed behaviour), but such a build is unusable without a Keychain prompt on every start. CI ad-hoc signs the test build; releases need Developer ID signing applied after the fuses and notarisation (T9.2).
 - Found by the PR 2b packaged-app test (Windows): Electron's safeStorage key is DPAPI-wrapped in Chromium's `Local State`, written about 12 s after it is created at the first launch (measured on CI). A crash in that window makes the database key file unreadable at the next start; the app opens the recovery screen and deletes nothing. Real data exists only after setup (minutes later), so no data is lost, but a new installation would be stuck on the recovery screen without a backup. Resolved by T2.32 (owner's Option 2, 2026-12-21): the first-run wizard and `clinic.db` wait until a new process has read the key back from what is on disk; an interrupted first start is completed at the next start (an unreadable key with no database is set aside, not deleted). Setup can no longer run on a database whose key is not persisted.
-- Found while implementing T2.32: Playwright's Electron loader starts the app with Chromium's `--use-mock-keychain` (and `--password-store=basic`), so the macOS E2E tests ran with a mock keychain, not the real Keychain as earlier documents said (T1.14 corrected). The real Keychain is exercised by the packaged-app test on macOS. The first-run key check passes these switches to its own process, so it reads the same store as the app; a normal launch has none. Whether a packaged build honours these switches from a user-modified shortcut is not yet verified: T2.33 proposes refusing them in packaged builds.
+- Found while implementing T2.32: Playwright's Electron loader starts the app with Chromium's `--use-mock-keychain` (and `--password-store=basic`), so the macOS E2E tests ran with a mock keychain, not the real Keychain as earlier documents said (T1.14 corrected). The real Keychain is exercised by the packaged-app test on macOS. Resolved by T2.33 (§4d, T41): a packaged build honoured such switches (reproduced on Linux); it now refuses any command-line argument, and the app refuses any OS store whose key is published, so the macOS E2E tests use the explicit development keystore and one E2E test checks the refusal.
 - Open after PR 2b: `VACUUM INTO` runs on the main process thread, freezing the window for the duration of a snapshot (well under a second for Phase 2 database sizes; documents arrive in Phase 3 and will need a worker). Restores keep the previous files in `pre-restore-<id>/` until the next successful start; that copy is as protected as the live database (same encryption, same OS account). Backup files written to a destination after a restore are not recorded in the restored history. A backup interrupted by quitting leaves a `.partial` that is removed at the next start. Ransomware: keep one backup disk disconnected and rotated (Q-B11).
 - Resolved in the PR 2a verification pass (was: requests to `redirector.gvt1.com`). A Chromium network log identified the request as `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`: Chromium's built-in Hunspell spell checker downloading a dictionary for the system language. That checker is used where the operating system's checker is not (Linux), and it downloads even when `webPreferences.spellcheck` is false. No application data was involved; the request revealed only the language and the use of Chromium. The built-in checker and its languages are now switched off where the OS checker is not used. Windows and macOS keep spell checking through the OS, which downloads nothing. Every E2E launch, on all three CI platforms, now records a Chromium network log and fails on any host resolution or outgoing connection. The test was mutation-checked: without the fix it fails, naming `redirector.gvt1.com` (T1.28). Its first CI run then found a second source on Windows: Chromium's proxy auto-discovery (WPAD) resolving `wpad` on the local network, which a machine on the clinic network could answer with a proxy configuration. Chromium now always connects directly (`--no-proxy-server`); the app's web contents load only `app://` resources.
 - Audit anchors are stored in every backup manifest and verified on restore since PR 2b (T2.16); anchors outside the clinic's own media arrive with the sync server (T6.10).

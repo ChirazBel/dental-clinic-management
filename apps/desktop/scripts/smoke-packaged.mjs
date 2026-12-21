@@ -8,6 +8,8 @@
  *  - the database file is created and is encrypted on disk;
  *  - the renderer loads from app://renderer/ and its first IPC call is served (preload +
  *    trusted-origin check), as recorded in the app's diagnostic log;
+ *  - the native Argon2id module for this OS and CPU architecture loads from the packaged
+ *    archive and passes its known-answer test with the production parameters;
  *  - Electron fuses (including grantFileProtocolExtraPrivileges=false) do not prevent startup.
  *
  * Evidence comes from files the application writes in normal operation (key file, database,
@@ -131,11 +133,21 @@ try {
     if (hasEvent('ipc_rejected')) fail('the app rejected its own renderer');
     const header = readFileSync(join(dataDir, 'clinic.db')).subarray(0, 16).toString('latin1');
     if (header.includes('SQLite format')) fail('database file is not encrypted');
+    while (!hasEvent('password_hashing_ready') && !hasEvent('password_hashing_failed')) {
+      if (Date.now() > deadline) fail('no password hashing self-test result within 90 s');
+      await sleep(500);
+    }
+    const hashing = diagnosticEvents().find((e) => e.event.startsWith('password_hashing_'));
+    const expectedPlatform = `${process.platform}-${process.arch}`;
+    if (hashing.event !== 'password_hashing_ready' || hashing.platform !== expectedPlatform)
+      fail(
+        `Argon2id self-test: ${JSON.stringify(hashing)} (expected ready on ${expectedPlatform})`,
+      );
     // Still running a few seconds later (no crash after startup).
     await sleep(3000);
     if (exitCode !== null) fail(`app exited after startup with code ${exitCode}`);
     console.log(
-      'OK: packaged app started, OS-protected key, encrypted database, renderer connected.',
+      `OK: packaged app started, OS-protected key, encrypted database, renderer connected, Argon2id known-answer test passed (${expectedPlatform}).`,
     );
   }
 } finally {

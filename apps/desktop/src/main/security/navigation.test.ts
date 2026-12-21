@@ -69,6 +69,7 @@ describe('IPC sender authorisation', () => {
     frameUrl: 'app://renderer/index.html#/',
     isMainFrame: true,
     isAppWindow: true,
+    webContentsId: 1,
   };
 
   it('accepts the top-level frame of an application window on the app origin', () => {

@@ -31,6 +31,7 @@ export const DataClass = z.enum([
   'administrative',
   'reference',
   'security',
+  'preference',
 ]);
 export type DataClass = z.infer<typeof DataClass>;
 
@@ -56,11 +57,62 @@ export const ENTITY_REGISTRY = {
   stock_movement: { dataClass: 'administrative', policy: 'append-only' },
   supplier: { dataClass: 'administrative', policy: 'field-merge' },
   user_account: { dataClass: 'security', policy: 'manual-review' },
+  user_credential: { dataClass: 'security', policy: 'manual-review' },
+  user_role: { dataClass: 'security', policy: 'manual-review' },
+  role_option: { dataClass: 'security', policy: 'manual-review' },
+  user_preference: { dataClass: 'preference', policy: 'field-merge' },
+  clinic_profile: { dataClass: 'administrative', policy: 'field-merge' },
   audit_entry: { dataClass: 'security', policy: 'append-only' },
 } as const satisfies Record<string, { dataClass: DataClass; policy: ConflictPolicy }>;
 
 export type EntityType = keyof typeof ENTITY_REGISTRY;
 export const EntityType = z.enum(Object.keys(ENTITY_REGISTRY) as [EntityType, ...EntityType[]]);
+
+/**
+ * Entity types that are versioned and audited locally but are never queued for synchronisation
+ * and never accepted on the wire: their content is secret material (a password hash is
+ * offline-crackable if it leaves the encrypted database). Each workstation keeps its own
+ * credentials until an explicitly reviewed end-to-end encrypted account-synchronisation design
+ * exists (TASKS.md T6.12, docs/SECURITY_REVIEW.md §5, OPEN_QUESTIONS.md R11). Removing an entry requires that
+ * review: the contract tests pin this list.
+ */
+export const LOCAL_ONLY_ENTITIES: ReadonlySet<EntityType> = new Set<EntityType>([
+  'user_credential',
+]);
+
+export function isSynchronised(entity: EntityType): boolean {
+  return !LOCAL_ONLY_ENTITIES.has(entity);
+}
+
+/** Field names that hold secrets. `password_changed_at` and similar metadata are allowed. */
+const SECRET_FIELD =
+  /^(?:password|password_hash|passphrase|pin|pin_hash|secret|[a-z_]*_secret|kek|bmk|key_hex|wrapped_key|recovery_code)$/i;
+/** Password-hash encodings (PHC Argon2, scrypt, bcrypt), wherever they appear. */
+const SECRET_VALUE = /\$argon2(?:id|i|d)\$|\$scrypt\$|\$2[aby]\$\d\d\$/;
+
+/**
+ * Returns the path (field names only, never the value) of the first secret found in a payload,
+ * or null. Used by the contract so that no event carrying secret material can be built, queued
+ * or accepted, whatever the entity type.
+ */
+export function findSecretMaterial(value: unknown, path: string[] = []): string | null {
+  if (typeof value === 'string') return SECRET_VALUE.test(value) ? path.join('.') || '$' : null;
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries()) {
+      const found = findSecretMaterial(item, [...path, String(i)]);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [name, item] of Object.entries(value)) {
+      if (SECRET_FIELD.test(name)) return [...path, name].join('.');
+      const found = findSecretMaterial(item, [...path, name]);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
 
 export function conflictPolicyFor(entity: EntityType): ConflictPolicy {
   return ENTITY_REGISTRY[entity].policy;
@@ -102,6 +154,21 @@ export const SyncEventSchema = z
     payload: z.record(z.string(), z.unknown()),
   })
   .superRefine((event, ctx) => {
+    if (!isSynchronised(event.entityType)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${event.entityType} is local-only and never synchronised`,
+        path: ['entityType'],
+      });
+    }
+    const secret = findSecretMaterial(event.payload);
+    if (secret !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `payload field ${secret} holds secret material`,
+        path: ['payload'],
+      });
+    }
     if (event.operation === 'create' && event.baseVersion !== 0) {
       ctx.addIssue({
         code: 'custom',

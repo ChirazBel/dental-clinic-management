@@ -103,18 +103,31 @@ Append-only, hash-chained **per device** (`prev_hash` is the previous entry of t
 | details | TEXT JSON |
 | prev_hash, hash | TEXT (hash UNIQUE) |
 
+## 2a. Implemented tables (migration `0002_security`, Phase 2 PR 2a)
+
+⇄ = synchronised (sync columns of §1, writes through `recordChange()`); policy from `ENTITY_REGISTRY`. Local tables are never synchronised.
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `clinic` | local | `singleton`, `clinic_id`, `created_at`, `setup_completed_at` | Setup is complete only once the recovery code is acknowledged |
+| `clinic_profile` | ⇄ field-merge | `id`, `name_fr`, `name_ar`, `address_fr`, `address_ar`, `city`, `phone`, `email`, `tax_id`, `cnam_convention_number` | CHECK: a French or Arabic name |
+| `user_account` | ⇄ manual-review | `id`, `username` UNIQUE, `display_name`, `status` (active/disabled), `must_change_password`, `password_changed_at` | CHECK: username `[a-z0-9._-]{3,32}` |
+| `user_credential` | local-only (versioned, audited, never queued) | `user_id` PK/FK, `password_hash` | CHECK: Argon2id PHC string; never returned over IPC; in `LOCAL_ONLY_ENTITIES`, so no sync event exists for it (T6.12) |
+| `user_role` | ⇄ manual-review | `id`, `user_id`, `role_code` (dentist/assistant/receptionist/administrator), `granted_by`, `granted_at` | Removed roles are soft-deleted (history kept); partial UNIQUE on active (user, role) |
+| `role_option` | ⇄ manual-review | `id`, `role_code`, `permission`, `enabled` | Only the allow-listed assistant options are honoured (`ROLE_OPTIONS`) |
+| `user_preference` | ⇄ field-merge | `user_id` PK, `language` (fr/ar/en), `theme` (light/dark/system) | Falls back to the workstation default |
+| `login_throttle` | local | `username_key` PK, `failed_count`, `last_failed_at`, `locked_until` | Also keyed `#recovery` for recovery-code attempts |
+| `auth_session` | local | `id`, `user_id`, `started_at`, `last_activity_at`, `locked_at`, `ended_at`, `end_reason` | History only; the live session is in memory |
+| `recovery_key` | local | `key_id` PK, `kdf` JSON, `wrapped_bmk` JSON, `bmk`, `created_at`, `acknowledged_at`, `retired_at` | At most one confirmed (`acknowledged_at` set) and one pending row among those not retired (partial unique indexes); a pending code replaces the confirmed one only when confirmed. `bmk` is inside the encrypted database; the recovery code is never stored |
+
+Note: password hashes never enter the sync outbox. The sync contract rejects events for local-only entities and any payload carrying secret material (SECURITY_REVIEW §5).
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
 
 ### Phase 2 — security and administration
-- `user_account` ⇄ (manual-review): `id, username UNIQUE, display_name, password_hash (Argon2id), status (active/disabled/locked), failed_attempts, locked_until, must_change_password, preferred_language, preferred_theme, last_login_at`.
-- `role`: `id, code UNIQUE, name_key` (seeded: `dentist`, `assistant`, `receptionist`, `administrator`).
-- `role_permission`: `role_id, permission` (permission codes like `patient.read`, `clinical.write`, `finance.payment.create`, `admin.users`).
-- `user_role`: `user_id, role_id`.
-- `session`: `id, user_id, created_at, last_activity_at, expires_at, ended_reason` (local, not synchronised).
-- `clinic_profile` ⇄: name (fr/ar), address, phone, tax id (matricule fiscal), CNAM convention number, logo document id.
-- `backup_record` (local): `id, created_at, file_name, size, sha256, kind (scheduled/manual), status, verified_at`.
+Implemented in migration `0002_security` (§2a below). Still planned for PR 2b: `backup_record` (local): `id, created_at, file_name, size, sha256, kind (scheduled/manual), status, verified_at`.
 
 ### Phase 3 — patients and appointments
 - `patient` ⇄ (field-merge): `id, file_number UNIQUE, first_name, last_name, first_name_ar, last_name_ar, sex, birth_date, phone_primary, phone_secondary, email, address, city, national_id_type (cin/passport/none), national_id, cnam_regime, cnam_number, mutual_name, guardian_patient_id NULL, guardian_name, notes_admin, search_text` (normalised, for search).

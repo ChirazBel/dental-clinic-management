@@ -14,7 +14,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-L3 | Is remote synchronisation (between sites, or to a server not on clinic premises) permitted, under what conditions, and with which hosting (Tunisian hosting provider? certified?) Cross-border transfer requires INPDP authorisation — confirm. | Lawyer / INPDP | Remote sync (C) |
 | Q-L4 | Patient consent and information notice: wording, languages, whether written consent is needed for health data processing and for attaching images | Lawyer | Phase 3 |
 | Q-L5 | Data-subject rights procedures (access, rectification, opposition): response times and formats | Lawyer | Phase 3 |
-| Q-L6 | Who may access what: does a receptionist accessing appointment data conflict with medical secrecy rules (Code de déontologie)? Confirm the default role matrix. | Lawyer / Ordre | Phase 2 RBAC |
+| Q-L6 | Who may access what: does a receptionist accessing appointment data conflict with medical secrecy rules (Code de déontologie)? Confirm the default role matrix. **Clinic owner approved the matrix on 2026-12-21 (PHASE2_PLAN §3.4: receptionist without clinical data, dental assistant with configurable clinical access, administrator without patient data); legal confirmation still required before real data.** | Lawyer / Ordre | Go-live |
 | Q-L7 | Requirements for electronic medical records and electronic signatures of clinical notes/prescriptions (is an electronic record legally sufficient, or must paper be kept?) | Lawyer | Phase 4 |
 | Q-L8 | Status of the draft law intended to replace Law 2004-63 and any new obligations (breach notification, DPO) | Lawyer | Ongoing |
 | Q-L9 | Breach notification obligations and procedure | Lawyer | Phase 9 incident plan |
@@ -41,9 +41,9 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B6 | CNAM workflows to support: bulletins de soins, prior agreement (accord préalable) for prosthetics/orthodontics, tiers payant? Any electronic exchange? | Dentist / CNAM |
 | Q-B7 | Which documents must be bilingual (FR/AR) and their templates (certificates, prescriptions) | Dentist |
 | Q-B8 | Appointment reminders: phone calls only, or SMS via a Tunisian provider (requires legal review, sends phone numbers to a third party) | Dentist + lawyer |
-| Q-B9 | Shared workstation login policy (each user logs in vs. quick user switch with PIN) | Dentist |
+| Q-B9 | Shared workstation login policy (each user logs in vs. quick user switch with PIN) — **2026-12-21: each user logs in; PIN quick unlock deferred** | Dentist |
 | Q-B10 | Who is allowed to resolve clinical sync conflicts (dentist only?) | Dentist |
-| Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) | Dentist |
+| Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) — **2026-12-21: retention 7 daily / 4 weekly / 12 monthly, manual backups any time; media rotation still to decide** | Dentist |
 | Q-B12 | Multiple practitioners sharing patients? Separate financial reports per practitioner? | Dentist |
 | Q-B13 | Hardware for X-ray/imaging — is integration needed in version 1? (currently out of scope) | Dentist |
 
@@ -61,3 +61,4 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | R8 | Sync server hardware failure | Sync stops (local work continues) | Workstations keep full copies; server restore from backup or rebuild from workstation outboxes |
 | R9 | Single developer/AI-driven development without clinical validation | Workflow mismatch | Clinic validation checkpoints at the end of Phases 3, 4, 5 |
 | R10 | Dev-only dependency advisories (electron-builder's `tar`) | Build-machine risk only | Tracked; not shipped in the app; update when fixed upstream |
+| R11 | Password hashes or other secrets leaving a workstation through synchronisation | Offline cracking of staff passwords | `user_credential` is local-only; the sync contract rejects secret material; account sync only after a reviewed end-to-end encrypted design (T6.12) |

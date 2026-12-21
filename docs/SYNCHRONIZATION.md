@@ -94,6 +94,8 @@ Defined per entity type in `ENTITY_REGISTRY` (`@dcm/shared`), so every device an
 
 Deletes (tombstones) concurrent with updates are always flagged.
 
+**Local-only entities.** Entity types in `LOCAL_ONLY_ENTITIES` (today only `user_credential`, the password hashes) are versioned and audited like the others but never produce an outbox event, and the contract rejects any event for them. The contract also rejects any payload carrying secret material (password, hash, recovery-code or key fields, and any password-hash string), whatever the entity. Synchronising accounts between workstations needs an explicitly reviewed end-to-end encrypted design first (TASKS T6.12).
+
 ## 7. Security of synchronisation
 
 - **Transport:** HTTPS only, TLS ≥ 1.2. The server refuses to start without a certificate (plain HTTP only on loopback for development — enforced in `config.ts`). Clinic-internal CA or self-signed certificate pinned by fingerprint at device registration.

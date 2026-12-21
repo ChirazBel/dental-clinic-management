@@ -14,7 +14,8 @@
     "inventory": "Inventory",
     "documents": "Documents",
     "administration": "Administration",
-    "settings": "Settings"
+    "settings": "Settings",
+    "backups": "Backups"
   },
   "module": {
     "plannedBadge": "In preparation",
@@ -61,12 +62,201 @@
     "save": "Save",
     "cancel": "Cancel",
     "toggleTheme": "Change theme",
-    "changeLanguage": "Change language"
+    "changeLanguage": "Change language",
+    "back": "Back",
+    "continue": "Continue",
+    "edit": "Edit"
   },
   "errors": {
     "generic": "An unexpected error occurred.",
     "loadStatus": "Could not read the system status.",
     "savePreferences": "Could not save preferences.",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "codes": {
+      "invalid_credentials": "Incorrect username or password.",
+      "locked": "Too many attempts. Try again later.",
+      "password_policy": "This password does not meet the rules.",
+      "username_taken": "This username is already taken.",
+      "invalid_username": "Invalid username: 3 to 32 lower-case Latin letters, digits, dot, hyphen or underscore.",
+      "user_not_found": "User not found.",
+      "last_administrator": "The clinic must keep at least one active administrator.",
+      "cannot_change_own_admin_role": "You cannot remove your own administrator role.",
+      "cannot_disable_self": "You cannot disable your own account.",
+      "role_option_not_allowed": "This right cannot be granted to this role.",
+      "no_roles": "Choose at least one role.",
+      "confirmation_mismatch": "The groups entered do not match the code. Check your copy.",
+      "nothing_to_confirm": "This code is no longer valid (the application restarted). Generate a new one.",
+      "invalid_code": "Incorrect recovery code.",
+      "not_an_administrator": "This account is not an administrator account.",
+      "not_configured": "No recovery code has been created on this workstation.",
+      "recovery_not_acknowledged": "The recovery code must be confirmed first.",
+      "forbidden": "Your role does not allow this action.",
+      "reauth_required": "Confirm your password to continue.",
+      "session_locked": "The session is locked.",
+      "not_authenticated": "Your session has ended. Please log in again.",
+      "invalid_input": "Some of the information entered is invalid.",
+      "use_change_password": "For your own account, use “Change password” in the settings.",
+      "setup_complete": "The clinic is already set up.",
+      "setup_required": "Clinic setup is not finished."
+    }
+  },
+  "admin": {
+    "clinicProfile": "Clinic information"
+  },
+  "session": {
+    "lock": "Lock session",
+    "logout": "Log out"
+  },
+  "login": {
+    "title": "Log in",
+    "description": "Each member of the clinic logs in with their own account.",
+    "submit": "Log in",
+    "locked": "Too many attempts. Try again after {{time}}.",
+    "forgotHint": "Forgot your password? Ask an administrator to reset it.",
+    "forgotAdmin": "No administrator can log in? Use the recovery code"
+  },
+  "lock": {
+    "title": "Session locked",
+    "description": "{{name}}’s session was locked. Enter your password to continue.",
+    "unlock": "Unlock",
+    "switchUser": "Switch user"
+  },
+  "password": {
+    "label": "Password",
+    "new": "New password",
+    "current": "Current password",
+    "confirm": "Confirm password",
+    "mismatch": "The two passwords do not match.",
+    "policyHint": "At least 12 characters. Arabic and accented letters are accepted. A phrase of several words is easiest to remember.",
+    "change": "Change password",
+    "changed": "Password changed.",
+    "mustChangeTitle": "Choose your password",
+    "mustChangeBody": "Your password was set by an administrator. Choose one that only you know.",
+    "issues": {
+      "too_short": "The password must be at least 12 characters long.",
+      "too_long": "The password is too long (128 characters at most).",
+      "contains_username": "The password must not contain the username.",
+      "contains_clinic_name": "The password must not contain the clinic name.",
+      "common_password": "This password is too common.",
+      "repetitive": "The password is too repetitive or predictable."
+    }
+  },
+  "reauth": {
+    "title": "Confirm your identity",
+    "description": "This action is sensitive. Enter your password again.",
+    "confirm": "Confirm"
+  },
+  "setup": {
+    "stepOf": "Step {{n}} of {{total}}",
+    "welcomeTitle": "Welcome",
+    "welcomeBody": "Let’s set up this clinic. All data stays encrypted on this computer; no Internet connection is needed.",
+    "restoreLater": "Restoring an existing backup will be available with the encrypted backup module in the next version.",
+    "startNew": "Set up a new clinic",
+    "profileTitle": "The clinic",
+    "profileDescription": "This information will appear on the clinic’s documents. It can be changed later.",
+    "profileHint": "Enter at least the clinic name, in French or in Arabic.",
+    "nameRequired": "The clinic name is required (in French or in Arabic).",
+    "fields": {
+      "nameFr": "Clinic name (French)",
+      "nameAr": "Clinic name (Arabic)",
+      "addressFr": "Address (French)",
+      "addressAr": "Address (Arabic)",
+      "city": "City",
+      "phone": "Phone",
+      "email": "Email address",
+      "taxId": "Tax identifier",
+      "cnam": "CNAM agreement number"
+    },
+    "adminTitle": "First administrator",
+    "adminDescription": "The administrator manages the clinic’s accounts, settings and security.",
+    "alsoDentist": "I am also the clinic’s dentist (also gives access to clinical records)",
+    "adminRolesNote": "Administration and clinical rights are separate: an administrator alone cannot open patient records.",
+    "createAdmin": "Create the account",
+    "doneTitle": "The clinic is ready",
+    "doneBody": "Setup is complete. You can now create your team’s accounts.",
+    "doneBackupNote": "Encrypted backups arrive in the next version; the dashboard shows their status.",
+    "openDashboard": "Open the dashboard"
+  },
+  "recovery": {
+    "title": "Recovery code",
+    "explain": "The recovery code lets you restore backups on another computer and reset an administrator’s password if no administrator can log in any more.",
+    "custody": "The clinic owner must keep it somewhere safe outside the computer: on paper, in a safe or a locked drawer.",
+    "rotationNote": "A new code replaces the old one once you have confirmed it; until then the old code stays valid. Backups already made stay protected by the old code: keep it as long as you keep those backups.",
+    "generate": "Generate the recovery code",
+    "generateNew": "Generate a new recovery code",
+    "writeDown": "Copy this code by hand, without mistakes, and store it somewhere safe:",
+    "warningTitle": "Important",
+    "warningLoss": "If this code is lost and no administrator can log in any more, the clinic’s data is permanently unrecoverable. There is no other key, not even with the developer.",
+    "warningShownOnce": "This code is shown only once. Do not photograph it or save it on this computer.",
+    "ackStored": "I have copied the code and will keep it somewhere safe outside the computer.",
+    "ackUnrecoverable": "I understand that losing the code and all administrator access makes the data unrecoverable.",
+    "confirmIntro": "To check your copy, enter the two groups requested.",
+    "groupLabel": "Group no. {{n}}",
+    "showAgain": "Show the code again",
+    "confirm": "Check and finish",
+    "adminDescription": "Replace the code if someone else may have seen it, or if it is lost while an administrator can still log in.",
+    "rotated": "The new recovery code is in place.",
+    "resetTitle": "Recover administrator access",
+    "resetDescription": "With the clinic’s recovery code, choose a new password for an administrator account.",
+    "codeLabel": "Recovery code",
+    "codeHint": "Five groups of six characters; hyphens and spaces are optional.",
+    "adminUsername": "Administrator username",
+    "resetSubmit": "Set the new password",
+    "resetDone": "Password reset. You can log in."
+  },
+  "dataProtection": {
+    "title": "Data protection",
+    "description": "The clinic’s backups and recovery code",
+    "backupOk": "Backups up to date",
+    "backupMissing": "No backup",
+    "backupDetail": "Last successful backup.",
+    "backupComing": "Encrypted backups arrive in the next version. Until then, a failure of this computer would mean losing the data.",
+    "configureBackups": "Configure backups",
+    "tellAdministrator": "Tell the clinic administrator.",
+    "recoveryOk": "Recovery code in place",
+    "recoveryMissing": "Recovery code not confirmed",
+    "recoveryCreated": "Created on {{date}}.",
+    "recoveryDetail": "Without a confirmed code, administrator access and backups cannot be recovered.",
+    "manageRecovery": "Manage the code"
+  },
+  "users": {
+    "title": "Users",
+    "description": "Everyone has their own account. Roles decide what they can see and do.",
+    "add": "Add a user",
+    "create": "Create the account",
+    "displayName": "Display name",
+    "username": "Username",
+    "usernameHint": "3 to 32 characters: lower-case Latin letters, digits, dot, hyphen, underscore.",
+    "temporaryPassword": "Temporary password",
+    "temporaryPasswordHint": "Hand it over in person. The user will have to change it at first login.",
+    "roles": "Roles",
+    "disabled": "Disabled",
+    "mustChange": "Temporary password",
+    "lockedUntil": "Locked until {{time}}",
+    "resetPassword": "Reset password",
+    "disable": "Disable",
+    "enable": "Enable",
+    "selfAdminNote": "You cannot remove your own administrator role: another administrator must do it.",
+    "unlock": "Unlock"
+  },
+  "roles": {
+    "dentist": "Dentist",
+    "dentistDescription": "Clinical records, treatment plans, billing and financial reports.",
+    "assistant": "Dental assistant",
+    "assistantDescription": "Reads clinical records, documents and stock; clinical writing according to the options below.",
+    "receptionist": "Receptionist",
+    "receptionistDescription": "Patients, contact details, appointments, invoices and payments. No clinical access.",
+    "administrator": "Administrator",
+    "administratorDescription": "Accounts, settings, audit log, backups and recovery code. No clinical access on its own."
+  },
+  "roleOptions": {
+    "title": "Dental assistant clinical rights",
+    "description": "Choose what the dental assistant may write while assisting with treatment. Applies to every assistant account.",
+    "never": "The dental assistant never has access to financial reports, user administration or backups."
+  },
+  "permissions": {
+    "clinical_history_write": "Update medical history and allergies",
+    "clinical_chart_write": "Update the dental chart",
+    "clinical_notes_write": "Write clinical notes"
   }
 }

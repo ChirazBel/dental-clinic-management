@@ -24,9 +24,26 @@ describe('recordChange (transactional outbox)', () => {
         changedFields: ['lastName'],
       }),
     );
-    expect(SyncEventSchema.safeParse(event).success).toBe(true);
+    expect(event.queued).toBe(true);
     const outbox = await db.selectFrom('sync_outbox').selectAll().execute();
     expect(outbox).toHaveLength(1);
+    const row = outbox[0]!;
+    // The queued row is exactly a valid wire event.
+    expect(
+      SyncEventSchema.safeParse({
+        protocolVersion: 1,
+        eventId: row.event_id,
+        deviceId: device.deviceId,
+        userId: row.user_id,
+        entityType: row.entity_type,
+        entityId: row.entity_id,
+        operation: row.operation,
+        baseVersion: row.base_version,
+        hlc: row.hlc,
+        schemaVersion: row.schema_version,
+        payload: JSON.parse(row.payload) as unknown,
+      }).success,
+    ).toBe(true);
     expect(outbox[0]).toMatchObject({
       event_id: event.eventId,
       status: 'pending',
@@ -37,6 +54,34 @@ describe('recordChange (transactional outbox)', () => {
     // The audit log records field names, never values.
     expect(audit[0]!.details).toContain('lastName');
     expect(audit[0]!.details).not.toContain('Test');
+    expect(await verifyAuditChain(db)).toMatchObject({ valid: true });
+  });
+
+  it('audits local-only entities (password hashes) but never queues them for sync', async () => {
+    const { db } = await openDb();
+    const device = await DeviceContext.load(db);
+    const entityId = uuidv7();
+    const synthetic =
+      '$argon2id$v=19$m=65536,t=3,p=1$c3ludGhldGljc2FsdA$c3ludGhldGljaGFzaHN5bnRoZXRpY2hhc2g';
+    const result = await db.transaction().execute((trx) =>
+      recordChange(trx, device, {
+        entityType: 'user_credential',
+        entityId,
+        operation: 'create',
+        baseVersion: 0,
+        schemaVersion: 1,
+        payload: { password_hash: synthetic },
+        userId: null,
+        changedFields: ['password_hash'],
+      }),
+    );
+    expect(result.queued).toBe(false);
+    expect(await db.selectFrom('sync_outbox').selectAll().execute()).toHaveLength(0);
+    const audit = await db.selectFrom('audit_log').selectAll().execute();
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ action: 'user_credential.create', entity_id: entityId });
+    expect(audit[0]!.details).toContain('password_hash');
+    expect(audit[0]!.details).not.toContain('$argon2');
     expect(await verifyAuditChain(db)).toMatchObject({ valid: true });
   });
 

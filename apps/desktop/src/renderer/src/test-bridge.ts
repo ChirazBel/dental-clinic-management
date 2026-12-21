@@ -1,0 +1,108 @@
+/** Test-only fake of the preload bridge. Synthetic data only. */
+import { ROLE_PERMISSIONS, type Role } from '@dcm/shared';
+import { vi } from 'vitest';
+import type {
+  DataProtectionStatus,
+  DcmBridge,
+  IpcResult,
+  SessionView,
+  SystemStatus,
+  UiPreferences,
+} from '../../shared/ipc';
+
+export const STATUS: SystemStatus = {
+  appVersion: '0.1.0',
+  database: { ok: true, schemaVersion: '0002_security', keyProtection: 'os' },
+  deviceId: '01900000-0000-7000-8000-000000000001',
+  sync: { configured: false, pendingOutbox: 0 },
+};
+
+export const ok = <T>(value: T): Promise<IpcResult<T>> => Promise.resolve({ ok: true, value });
+export const fail = (code: string, issues?: string[]): Promise<IpcResult<never>> =>
+  Promise.resolve({ ok: false, error: issues ? { code, issues } : { code } });
+
+export function activeView(
+  roles: Role[],
+  preferences: UiPreferences = { language: 'fr', theme: 'system' },
+): SessionView {
+  return {
+    status: 'active',
+    setupStep: 'complete',
+    workstation: { language: 'fr', theme: 'system' },
+    user: {
+      id: '01900000-0000-7000-8000-0000000000aa',
+      username: 'test.user',
+      displayName: 'Utilisateur Test',
+      roles,
+      permissions: [...new Set(roles.flatMap((r) => ROLE_PERMISSIONS[r]))],
+      mustChangePassword: false,
+      preferences,
+    },
+  };
+}
+
+export const DATA_PROTECTION: DataProtectionStatus = {
+  recovery: {
+    configured: true,
+    acknowledged: true,
+    createdAt: '2026-12-21T09:00:00Z',
+    rotatedAt: null,
+  },
+  backup: { available: false, configured: false, lastSuccessAt: null },
+};
+
+/** Installs a fake bridge on window.dcm; every method is a vi.fn that can be overridden. */
+export function installBridge(view: SessionView): DcmBridge & { emitChanged(): void } {
+  let listener: (() => void) | null = null;
+  const unexpected = () => fail('forbidden');
+  const bridge = {
+    system: { status: vi.fn(() => ok(STATUS)) },
+    preferences: {
+      get: vi.fn(() => ok(view.workstation)),
+      set: vi.fn((patch: Partial<UiPreferences>) => ok({ ...view.workstation, ...patch })),
+    },
+    session: {
+      state: vi.fn(() => ok(view)),
+      login: vi.fn(unexpected),
+      logout: vi.fn(() => ok(null)),
+      lock: vi.fn(() => ok(null)),
+      unlock: vi.fn(unexpected),
+      reauth: vi.fn(unexpected),
+      changePassword: vi.fn(unexpected),
+      setPreferences: vi.fn((patch: Partial<UiPreferences>) =>
+        ok({ ...(view.user?.preferences ?? view.workstation), ...patch }),
+      ),
+      onChanged: vi.fn((l: () => void) => {
+        listener = l;
+        return () => {
+          listener = null;
+        };
+      }),
+    },
+    setup: {
+      saveProfile: vi.fn(() => ok(null)),
+      createAdministrator: vi.fn(() => ok(null)),
+      complete: vi.fn(() => ok(null)),
+    },
+    recovery: {
+      resetAdministrator: vi.fn(unexpected),
+      issue: vi.fn(unexpected),
+      acknowledge: vi.fn(() => ok(null)),
+    },
+    dataProtection: { status: vi.fn(() => ok(DATA_PROTECTION)) },
+    clinic: { profile: vi.fn(() => ok(null)), saveProfile: vi.fn(unexpected) },
+    users: {
+      list: vi.fn(() => ok([])),
+      create: vi.fn(unexpected),
+      setRoles: vi.fn(unexpected),
+      setStatus: vi.fn(unexpected),
+      resetPassword: vi.fn(unexpected),
+      rename: vi.fn(unexpected),
+      unlock: vi.fn(unexpected),
+    },
+    roleOptions: { list: vi.fn(() => ok([])), set: vi.fn(unexpected) },
+    emitChanged: () => listener?.(),
+  };
+  window.dcm = bridge as unknown as DcmBridge;
+  return bridge as unknown as DcmBridge & { emitChanged(): void };
+}

@@ -14,7 +14,8 @@
     "inventory": "Stock",
     "documents": "Documents",
     "administration": "Administration",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "backups": "Sauvegardes"
   },
   "module": {
     "plannedBadge": "En préparation",
@@ -61,12 +62,201 @@
     "save": "Enregistrer",
     "cancel": "Annuler",
     "toggleTheme": "Changer de thème",
-    "changeLanguage": "Changer de langue"
+    "changeLanguage": "Changer de langue",
+    "back": "Retour",
+    "continue": "Continuer",
+    "edit": "Modifier"
   },
   "errors": {
     "generic": "Une erreur inattendue s'est produite.",
     "loadStatus": "Impossible de lire l'état du système.",
     "savePreferences": "Impossible d'enregistrer les préférences.",
-    "notFound": "Page introuvable"
+    "notFound": "Page introuvable",
+    "codes": {
+      "invalid_credentials": "Identifiant ou mot de passe incorrect.",
+      "locked": "Trop de tentatives. Réessayez plus tard.",
+      "password_policy": "Ce mot de passe ne respecte pas les règles.",
+      "username_taken": "Cet identifiant est déjà utilisé.",
+      "invalid_username": "Identifiant invalide : 3 à 32 lettres latines minuscules, chiffres, point, tiret ou tiret bas.",
+      "user_not_found": "Utilisateur introuvable.",
+      "last_administrator": "Le cabinet doit garder au moins un administrateur actif.",
+      "cannot_change_own_admin_role": "Vous ne pouvez pas retirer votre propre rôle d'administrateur.",
+      "cannot_disable_self": "Vous ne pouvez pas désactiver votre propre compte.",
+      "role_option_not_allowed": "Ce droit ne peut pas être accordé à ce rôle.",
+      "no_roles": "Choisissez au moins un rôle.",
+      "confirmation_mismatch": "Les groupes saisis ne correspondent pas au code. Vérifiez votre copie.",
+      "nothing_to_confirm": "Ce code n'est plus valide (l'application a redémarré). Générez-en un nouveau.",
+      "invalid_code": "Code de récupération incorrect.",
+      "not_an_administrator": "Ce compte n'est pas un compte administrateur.",
+      "not_configured": "Aucun code de récupération n'a été créé sur ce poste.",
+      "recovery_not_acknowledged": "Le code de récupération doit d'abord être confirmé.",
+      "forbidden": "Votre rôle ne permet pas cette action.",
+      "reauth_required": "Confirmez votre mot de passe pour continuer.",
+      "session_locked": "La session est verrouillée.",
+      "not_authenticated": "Votre session a pris fin. Reconnectez-vous.",
+      "invalid_input": "Certaines informations saisies sont invalides.",
+      "use_change_password": "Pour votre propre compte, utilisez « Changer le mot de passe » dans les paramètres.",
+      "setup_complete": "Le cabinet est déjà configuré.",
+      "setup_required": "La configuration du cabinet n'est pas terminée."
+    }
+  },
+  "admin": {
+    "clinicProfile": "Informations du cabinet"
+  },
+  "session": {
+    "lock": "Verrouiller la session",
+    "logout": "Se déconnecter"
+  },
+  "login": {
+    "title": "Connexion",
+    "description": "Chaque membre du cabinet se connecte avec son propre compte.",
+    "submit": "Se connecter",
+    "locked": "Trop de tentatives. Réessayez après {{time}}.",
+    "forgotHint": "Mot de passe oublié ? Demandez à un administrateur de le réinitialiser.",
+    "forgotAdmin": "Aucun administrateur ne peut se connecter ? Utiliser le code de récupération"
+  },
+  "lock": {
+    "title": "Session verrouillée",
+    "description": "La session de {{name}} a été verrouillée. Saisissez votre mot de passe pour continuer.",
+    "unlock": "Déverrouiller",
+    "switchUser": "Changer d'utilisateur"
+  },
+  "password": {
+    "label": "Mot de passe",
+    "new": "Nouveau mot de passe",
+    "current": "Mot de passe actuel",
+    "confirm": "Confirmer le mot de passe",
+    "mismatch": "Les deux mots de passe ne correspondent pas.",
+    "policyHint": "Au moins 12 caractères. Les lettres arabes et accentuées sont acceptées. Une phrase de plusieurs mots est la plus facile à retenir.",
+    "change": "Changer le mot de passe",
+    "changed": "Mot de passe modifié.",
+    "mustChangeTitle": "Choisissez votre mot de passe",
+    "mustChangeBody": "Votre mot de passe a été défini par un administrateur. Choisissez-en un que vous êtes seul à connaître.",
+    "issues": {
+      "too_short": "Le mot de passe doit contenir au moins 12 caractères.",
+      "too_long": "Le mot de passe est trop long (128 caractères au maximum).",
+      "contains_username": "Le mot de passe ne doit pas contenir l'identifiant.",
+      "contains_clinic_name": "Le mot de passe ne doit pas contenir le nom du cabinet.",
+      "common_password": "Ce mot de passe est trop courant.",
+      "repetitive": "Le mot de passe est trop répétitif ou trop prévisible."
+    }
+  },
+  "reauth": {
+    "title": "Confirmez votre identité",
+    "description": "Cette action est sensible. Saisissez à nouveau votre mot de passe.",
+    "confirm": "Confirmer"
+  },
+  "setup": {
+    "stepOf": "Étape {{n}} sur {{total}}",
+    "welcomeTitle": "Bienvenue",
+    "welcomeBody": "Configurons ce cabinet. Toutes les données restent chiffrées sur cet ordinateur ; aucune connexion Internet n'est nécessaire.",
+    "restoreLater": "La restauration d'une sauvegarde existante sera disponible avec le module de sauvegarde chiffrée, dans la prochaine version.",
+    "startNew": "Configurer un nouveau cabinet",
+    "profileTitle": "Le cabinet",
+    "profileDescription": "Ces informations apparaîtront sur les documents du cabinet. Elles restent modifiables.",
+    "profileHint": "Indiquez au moins le nom du cabinet, en français ou en arabe.",
+    "nameRequired": "Le nom du cabinet est obligatoire (en français ou en arabe).",
+    "fields": {
+      "nameFr": "Nom du cabinet (français)",
+      "nameAr": "Nom du cabinet (arabe)",
+      "addressFr": "Adresse (français)",
+      "addressAr": "Adresse (arabe)",
+      "city": "Ville",
+      "phone": "Téléphone",
+      "email": "Adresse e-mail",
+      "taxId": "Matricule fiscal",
+      "cnam": "Numéro de convention CNAM"
+    },
+    "adminTitle": "Premier administrateur",
+    "adminDescription": "L'administrateur gère les comptes, les paramètres et la sécurité du cabinet.",
+    "alsoDentist": "Je suis aussi le dentiste du cabinet (donne également l'accès aux dossiers cliniques)",
+    "adminRolesNote": "Les droits d'administration et les droits cliniques sont distincts : un administrateur seul n'accède pas aux dossiers des patients.",
+    "createAdmin": "Créer le compte",
+    "doneTitle": "Le cabinet est prêt",
+    "doneBody": "La configuration est terminée. Vous pouvez maintenant créer les comptes de votre équipe.",
+    "doneBackupNote": "Les sauvegardes chiffrées arrivent dans la prochaine version ; le tableau de bord indique leur état.",
+    "openDashboard": "Ouvrir le tableau de bord"
+  },
+  "recovery": {
+    "title": "Code de récupération",
+    "explain": "Le code de récupération permet de restaurer les sauvegardes sur un autre ordinateur et de réinitialiser le mot de passe d'un administrateur si plus aucun administrateur ne peut se connecter.",
+    "custody": "Le titulaire du cabinet doit le conserver en lieu sûr, en dehors de l'ordinateur : sur papier, dans un coffre ou un tiroir fermé à clé.",
+    "rotationNote": "Un nouveau code remplace l'ancien dès que vous l'avez confirmé ; d'ici là, l'ancien code reste valable. Les sauvegardes déjà réalisées restent protégées par l'ancien code : conservez-le aussi longtemps que ces sauvegardes.",
+    "generate": "Générer le code de récupération",
+    "generateNew": "Générer un nouveau code de récupération",
+    "writeDown": "Recopiez ce code à la main, sans erreur, et rangez-le en lieu sûr :",
+    "warningTitle": "Important",
+    "warningLoss": "Si ce code est perdu et qu'aucun administrateur ne peut plus se connecter, les données du cabinet sont définitivement irrécupérables. Il n'existe aucune autre clé, y compris chez le développeur.",
+    "warningShownOnce": "Ce code n'est affiché qu'une seule fois. Ne le photographiez pas et ne l'enregistrez pas sur cet ordinateur.",
+    "ackStored": "J'ai recopié le code et je le conserverai en lieu sûr, en dehors de l'ordinateur.",
+    "ackUnrecoverable": "Je comprends que la perte du code et de tous les accès administrateur rend les données irrécupérables.",
+    "confirmIntro": "Pour vérifier votre copie, saisissez les deux groupes demandés.",
+    "groupLabel": "Groupe n° {{n}}",
+    "showAgain": "Revoir le code",
+    "confirm": "Vérifier et terminer",
+    "adminDescription": "Remplacez le code s'il a pu être vu par une autre personne ou s'il est perdu alors qu'un administrateur peut encore se connecter.",
+    "rotated": "Le nouveau code de récupération est en place.",
+    "resetTitle": "Récupération de l'accès administrateur",
+    "resetDescription": "Avec le code de récupération du cabinet, choisissez un nouveau mot de passe pour un compte administrateur.",
+    "codeLabel": "Code de récupération",
+    "codeHint": "Cinq groupes de six caractères ; les tirets et espaces sont facultatifs.",
+    "adminUsername": "Identifiant de l'administrateur",
+    "resetSubmit": "Définir le nouveau mot de passe",
+    "resetDone": "Mot de passe réinitialisé. Vous pouvez vous connecter."
+  },
+  "dataProtection": {
+    "title": "Protection des données",
+    "description": "Sauvegardes et code de récupération du cabinet",
+    "backupOk": "Sauvegardes à jour",
+    "backupMissing": "Aucune sauvegarde",
+    "backupDetail": "Dernière sauvegarde réussie.",
+    "backupComing": "Les sauvegardes chiffrées arrivent dans la prochaine version. En attendant, une panne de cet ordinateur entraînerait la perte des données.",
+    "configureBackups": "Configurer les sauvegardes",
+    "tellAdministrator": "Signalez-le à l'administrateur du cabinet.",
+    "recoveryOk": "Code de récupération en place",
+    "recoveryMissing": "Code de récupération non confirmé",
+    "recoveryCreated": "Créé le {{date}}.",
+    "recoveryDetail": "Sans code confirmé, l'accès administrateur et les sauvegardes ne peuvent pas être récupérés.",
+    "manageRecovery": "Gérer le code"
+  },
+  "users": {
+    "title": "Utilisateurs",
+    "description": "Chaque personne a son propre compte. Les rôles déterminent ce qu'elle peut voir et faire.",
+    "add": "Ajouter un utilisateur",
+    "create": "Créer le compte",
+    "displayName": "Nom affiché",
+    "username": "Identifiant",
+    "usernameHint": "3 à 32 caractères : lettres latines minuscules, chiffres, point, tiret, tiret bas.",
+    "temporaryPassword": "Mot de passe provisoire",
+    "temporaryPasswordHint": "Communiquez-le en personne. L'utilisateur devra le changer à sa première connexion.",
+    "roles": "Rôles",
+    "disabled": "Désactivé",
+    "mustChange": "Mot de passe provisoire",
+    "lockedUntil": "Bloqué jusqu’à {{time}}",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "disable": "Désactiver",
+    "enable": "Réactiver",
+    "selfAdminNote": "Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire.",
+    "unlock": "Débloquer"
+  },
+  "roles": {
+    "dentist": "Dentiste",
+    "dentistDescription": "Dossiers cliniques, plans de traitement, facturation et rapports financiers.",
+    "assistant": "Assistant(e) dentaire",
+    "assistantDescription": "Consultation des dossiers cliniques, documents et stock ; écriture clinique selon les options ci-dessous.",
+    "receptionist": "Secrétaire / accueil",
+    "receptionistDescription": "Patients, coordonnées, rendez-vous, factures et encaissements. Aucun accès clinique.",
+    "administrator": "Administrateur",
+    "administratorDescription": "Comptes, paramètres, journal d’audit, sauvegardes et code de récupération. Aucun accès clinique à lui seul."
+  },
+  "roleOptions": {
+    "title": "Droits cliniques de l'assistant(e)",
+    "description": "Choisissez ce que l'assistant(e) peut écrire en aidant au traitement. S'applique à tous les comptes assistant(e).",
+    "never": "L'assistant(e) n'a jamais accès aux rapports financiers, à l'administration des utilisateurs ni aux sauvegardes."
+  },
+  "permissions": {
+    "clinical_history_write": "Compléter les antécédents médicaux et allergies",
+    "clinical_chart_write": "Mettre à jour le schéma dentaire",
+    "clinical_notes_write": "Rédiger des notes cliniques"
   }
 }

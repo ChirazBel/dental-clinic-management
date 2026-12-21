@@ -1,30 +1,20 @@
-import { SUPPORTED_LANGUAGES, LANGUAGES, type Language } from '@dcm/i18n';
-import { Moon, Sun, WifiOff } from 'lucide-react';
+import { Lock, LogOut, Moon, Sun, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { SegmentedControl } from '../components/ui/segmented-control';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { useVisibleNav } from '../lib/use-visible-nav';
+import { call } from '../lib/bridge';
 import { usePreferences } from '../lib/preferences';
+import { useSession } from '../lib/session';
 import { cn } from '../lib/utils';
-import { NAV_ITEMS } from '../navigation';
-
-function ToothMark() {
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className="size-8">
-      <rect width="32" height="32" rx="9" className="fill-primary" />
-      <path
-        d="M10.5 8.5c-2.2 0-3.5 1.9-3.5 4.3 0 2.6 1.3 4.2 1.9 6.6.6 2.4.9 5.1 2.4 5.1 1.6 0 1.6-3.9 2.7-5.1.5-.6 1.5-.6 2 0 1.1 1.2 1.1 5.1 2.7 5.1 1.5 0 1.8-2.7 2.4-5.1.6-2.4 1.9-4 1.9-6.6 0-2.4-1.3-4.3-3.5-4.3-1.8 0-2.6 1-4.5 1s-2.7-1-4.5-1Z"
-        className="fill-primary-foreground"
-        transform="translate(3 0)"
-      />
-    </svg>
-  );
-}
+import { ToothMark } from '../components/ToothMark';
 
 function Sidebar() {
   const { t } = useTranslation();
+  const nav = useVisibleNav().filter((item) => !item.hidden);
   return (
     <aside className="flex w-64 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-3 px-5 py-5">
@@ -36,7 +26,7 @@ function Sidebar() {
       </div>
       <nav aria-label={t('nav.mainLabel')} className="flex-1 overflow-y-auto px-3 pb-4">
         <ul className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map((item) => (
+          {nav.map((item) => (
             <li key={item.path}>
               <NavLink
                 to={item.path}
@@ -66,26 +56,57 @@ function Sidebar() {
   );
 }
 
-const LANGUAGE_SHORT: Record<Language, string> = { fr: 'FR', ar: 'ع', en: 'EN' };
+function UserMenu() {
+  const { t } = useTranslation();
+  const { view, refresh } = useSession();
+  const act = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+    } finally {
+      await refresh();
+    }
+  };
+  if (!view.user) return null;
+  return (
+    <div className="flex items-center gap-1 border-s ps-3">
+      <div className="me-1 hidden min-w-0 text-end sm:block">
+        <p className="truncate text-sm font-medium" data-testid="current-user">
+          {view.user.displayName}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {view.user.roles.map((r) => t(`roles.${r}`)).join(' · ')}
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('session.lock')}
+        title={t('session.lock')}
+        onClick={() => void act(() => call(window.dcm.session.lock()))}
+      >
+        <Lock />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('session.logout')}
+        title={t('session.logout')}
+        onClick={() => void act(() => call(window.dcm.session.logout()))}
+      >
+        <LogOut />
+      </Button>
+    </div>
+  );
+}
 
 function Header({ title }: { title: string }) {
   const { t } = useTranslation();
-  const { preferences, setLanguage, setTheme, isDark: dark } = usePreferences();
+  const { setTheme, isDark: dark } = usePreferences();
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/80 px-8 backdrop-blur">
       <h1 className="truncate text-lg font-semibold">{title}</h1>
       <div className="flex items-center gap-2">
-        <SegmentedControl
-          label={t('actions.changeLanguage')}
-          value={preferences.language}
-          onChange={(language) => void setLanguage(language)}
-          options={SUPPORTED_LANGUAGES.map((lang) => ({
-            value: lang,
-            lang,
-            label: LANGUAGE_SHORT[lang],
-            ariaLabel: LANGUAGES[lang].nativeName,
-          }))}
-        />
+        <LanguageSwitcher />
         <Button
           variant="ghost"
           size="icon"
@@ -95,6 +116,7 @@ function Header({ title }: { title: string }) {
         >
           {dark ? <Sun /> : <Moon />}
         </Button>
+        <UserMenu />
       </div>
     </header>
   );

@@ -7,13 +7,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { loadInitialState, PreferencesProvider } from './lib/preferences';
+import { SessionProvider } from './lib/session';
 
-const { preferences, i18n } = await loadInitialState();
+const { session, i18n } = await loadInitialState();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PreferencesProvider initial={preferences} i18n={i18n}>
-      <App />
-    </PreferencesProvider>
+    <SessionProvider initial={session}>
+      <PreferencesProvider i18n={i18n}>
+        <App />
+      </PreferencesProvider>
+    </SessionProvider>
   </StrictMode>,
 );

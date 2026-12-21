@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, nativeTheme } from 'electron';
 import { APP_ENTRY_URL } from './security/app-protocol';
+import { usesOsSpellChecker } from './security/hardening';
 
 export function createMainWindow(options: {
   preloadPath: string;
@@ -25,7 +26,7 @@ export function createMainWindow(options: {
       devTools: !app.isPackaged,
       // Windows and macOS use the operating system's local spell checker. Elsewhere Chromium
       // would download dictionaries from Google servers, which an offline medical app must not do.
-      spellcheck: process.platform === 'win32' || process.platform === 'darwin',
+      spellcheck: usesOsSpellChecker(),
     },
   });
 

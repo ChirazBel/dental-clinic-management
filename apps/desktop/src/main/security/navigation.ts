@@ -41,12 +41,14 @@ export interface IpcSender {
   isMainFrame: boolean;
   /** The sending web contents belong to one of the application's own windows. */
   isAppWindow: boolean;
+  /** Id of the sending web contents: login sessions are bound to it. */
+  webContentsId: number;
 }
 
 /**
  * Only the top-level frame of an application window, showing a trusted URL, may call the
  * main process. Iframes, other web contents and any other origin are refused. This is
- * origin-level authorisation; per-user authorisation arrives with accounts in Phase 2.
+ * origin-level authorisation; per-user authorisation is applied afterwards by the dispatcher.
  */
 export function isAuthorizedIpcSender(sender: IpcSender): boolean {
   return (

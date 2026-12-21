@@ -3,12 +3,14 @@
  *
  * The renderer never touches Node.js, the filesystem or the database. It can only call
  * the functions listed here through the preload bridge; every argument is validated
- * again in the main process with the schemas below.
+ * again in the main process with the schemas below, and every call is checked against the
+ * session of the calling window and its permissions (main/ipc-dispatch.ts).
  */
 import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
+import { Role, type Permission } from '@dcm/shared';
 
-export { IPC_CHANNELS } from './channels';
+export { IPC_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
 
 export const ThemePreference = z.enum(['light', 'dark', 'system']);
 export type ThemePreference = z.infer<typeof ThemePreference>;
@@ -37,15 +39,228 @@ export interface SystemStatus {
   };
 }
 
+// --- Input schemas (validated in the main process) ----------------------------------------------
+
+/** Upper bounds only: the password policy itself is applied by the main process. */
+export const PasswordInput = z.string().min(1).max(512);
+export const UsernameInput = z.string().trim().min(1).max(64);
+export const DisplayNameInput = z.string().trim().min(1).max(100);
+export const IdInput = z.string().uuid();
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional();
+
+export const ClinicProfileSchema = z
+  .object({
+    nameFr: optionalText(120),
+    nameAr: optionalText(120),
+    addressFr: optionalText(250),
+    addressAr: optionalText(250),
+    city: optionalText(80),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[0-9+()\s.-]*$/)
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
+    email: z
+      .string()
+      .trim()
+      .max(120)
+      .transform((v) => (v === '' ? null : v))
+      .pipe(z.email().nullable())
+      .nullable()
+      .optional(),
+    taxId: optionalText(40),
+    cnamConventionNumber: optionalText(40),
+  })
+  .strict()
+  .refine((p) => Boolean(p.nameFr) || Boolean(p.nameAr), {
+    message: 'name_required',
+    path: ['nameFr'],
+  });
+export type ClinicProfileInput = z.input<typeof ClinicProfileSchema>;
+export type ClinicProfile = z.output<typeof ClinicProfileSchema>;
+
+export const NewAdministratorSchema = z
+  .object({
+    username: UsernameInput,
+    displayName: DisplayNameInput,
+    password: PasswordInput,
+    /** The owner-dentist holds both roles. */
+    alsoDentist: z.boolean(),
+  })
+  .strict();
+export type NewAdministratorInput = z.infer<typeof NewAdministratorSchema>;
+
+export const NewUserSchema = z
+  .object({
+    username: UsernameInput,
+    displayName: DisplayNameInput,
+    /** Temporary password: the user must change it at first login. */
+    password: PasswordInput,
+    roles: z.array(Role).min(1).max(4),
+  })
+  .strict();
+export type NewUserInput = z.infer<typeof NewUserSchema>;
+
+export const RecoveryResetSchema = z
+  .object({
+    recoveryCode: z.string().min(1).max(100),
+    username: UsernameInput,
+    newPassword: PasswordInput,
+  })
+  .strict();
+export type RecoveryResetInput = z.infer<typeof RecoveryResetSchema>;
+
+export const ConfirmationGroupsSchema = z.tuple([z.string().max(20), z.string().max(20)]);
+
+export const UserStatusInput = z.enum(['active', 'disabled']);
+
+// --- Views returned to the renderer -------------------------------------------------------------
+
+export type SetupStep = 'profile' | 'administrator' | 'recovery' | 'complete';
+
+export interface SessionUserView {
+  id: string;
+  username: string;
+  displayName: string;
+  roles: Role[];
+  permissions: Permission[];
+  mustChangePassword: boolean;
+  preferences: UiPreferences;
+}
+
+/**
+ * - `setup`: no account exists yet; the setup wizard runs (profile, then first administrator).
+ * - `anonymous`: accounts exist, nobody is logged in on this window.
+ * - `locked`: the session is locked (inactivity, OS lock); only that user can unlock.
+ * - `active`: logged in. If `setupStep` is not `complete`, the wizard continues (recovery code).
+ */
+export interface SessionView {
+  status: 'setup' | 'anonymous' | 'locked' | 'active';
+  setupStep: SetupStep;
+  user: SessionUserView | null;
+  /** Workstation preferences: language and theme of the setup, login and lock screens. */
+  workstation: UiPreferences;
+}
+
+export type LoginOutcome =
+  | { ok: true; mustChangePassword: boolean }
+  | { ok: false; code: 'invalid_credentials' }
+  | { ok: false; code: 'locked'; lockedUntil: string };
+
+export type PasswordCheckOutcome =
+  | { ok: true }
+  | { ok: false; code: 'invalid_credentials' | 'not_locked' }
+  | { ok: false; code: 'locked'; lockedUntil: string };
+
+export interface IssuedRecoveryCode {
+  keyId: string;
+  /** Shown once and never stored. Five groups separated by hyphens. */
+  code: string;
+  /** 1-based numbers of the two groups the administrator must retype. */
+  confirmGroups: [number, number];
+}
+
+export interface DataProtectionStatus {
+  recovery: {
+    configured: boolean;
+    acknowledged: boolean;
+    createdAt: string | null;
+    rotatedAt: string | null;
+  };
+  /** Encrypted backups arrive in PR 2b; until then this always reports "not configured". */
+  backup: {
+    available: boolean;
+    configured: boolean;
+    lastSuccessAt: string | null;
+  };
+}
+
+export interface UserView {
+  id: string;
+  username: string;
+  displayName: string;
+  status: 'active' | 'disabled';
+  roles: Role[];
+  mustChangePassword: boolean;
+  lockedUntil: string | null;
+}
+
+export interface RoleOptionView {
+  role: Role;
+  permission: Permission;
+  enabled: boolean;
+}
+
 /** Result envelope: errors cross the bridge as stable codes, never as stack traces. */
-export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
+export type IpcResult<T> =
+  { ok: true; value: T } | { ok: false; error: { code: string; issues?: string[] } };
 
 export interface DcmBridge {
   system: {
     status(): Promise<IpcResult<SystemStatus>>;
   };
+  /** Workstation defaults (setup, login and lock screens). */
   preferences: {
     get(): Promise<IpcResult<UiPreferences>>;
     set(patch: UiPreferencesPatch): Promise<IpcResult<UiPreferences>>;
+  };
+  session: {
+    state(): Promise<IpcResult<SessionView>>;
+    login(username: string, password: string): Promise<IpcResult<LoginOutcome>>;
+    logout(): Promise<IpcResult<null>>;
+    lock(): Promise<IpcResult<null>>;
+    unlock(password: string): Promise<IpcResult<PasswordCheckOutcome>>;
+    reauth(password: string): Promise<IpcResult<PasswordCheckOutcome>>;
+    changePassword(current: string, next: string): Promise<IpcResult<null>>;
+    /** Preferences of the logged-in user. */
+    setPreferences(patch: UiPreferencesPatch): Promise<IpcResult<UiPreferences>>;
+    /** Called whenever this window's session changes (login, lock, expiry…). */
+    onChanged(listener: () => void): () => void;
+  };
+  setup: {
+    saveProfile(profile: ClinicProfileInput): Promise<IpcResult<null>>;
+    createAdministrator(input: NewAdministratorInput): Promise<IpcResult<null>>;
+    /** Requires an acknowledged recovery code. */
+    complete(): Promise<IpcResult<null>>;
+  };
+  recovery: {
+    /** From the login screen, when no administrator can log in. */
+    resetAdministrator(input: RecoveryResetInput): Promise<IpcResult<null>>;
+    /** First code (setup) or a new one (rotation; needs a recent password confirmation). */
+    issue(): Promise<IpcResult<IssuedRecoveryCode>>;
+    /** The administrator retyped the requested groups and stored the code safely. */
+    acknowledge(keyId: string, groups: [string, string]): Promise<IpcResult<null>>;
+  };
+  dataProtection: {
+    status(): Promise<IpcResult<DataProtectionStatus>>;
+  };
+  clinic: {
+    profile(): Promise<IpcResult<ClinicProfile | null>>;
+    saveProfile(profile: ClinicProfileInput): Promise<IpcResult<ClinicProfile>>;
+  };
+  users: {
+    list(): Promise<IpcResult<UserView[]>>;
+    create(input: NewUserInput): Promise<IpcResult<{ id: string }>>;
+    setRoles(userId: string, roles: Role[]): Promise<IpcResult<null>>;
+    setStatus(userId: string, status: 'active' | 'disabled'): Promise<IpcResult<null>>;
+    resetPassword(userId: string, temporaryPassword: string): Promise<IpcResult<null>>;
+    rename(userId: string, displayName: string): Promise<IpcResult<null>>;
+    /** Lifts the lock after repeated failed logins. */
+    unlock(userId: string): Promise<IpcResult<null>>;
+  };
+  roleOptions: {
+    list(): Promise<IpcResult<RoleOptionView[]>>;
+    set(role: Role, permission: Permission, enabled: boolean): Promise<IpcResult<null>>;
   };
 }

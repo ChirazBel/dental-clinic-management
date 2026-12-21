@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_ENTRY_URL, isAppOriginUrl, resolveAppAsset } from './app-protocol';
 
@@ -38,7 +38,8 @@ describe('app:// renderer protocol', () => {
       const result = resolveAppAsset(root, url, 'GET');
       if (result.ok) {
         // URL normalisation may resolve `..` lexically; whatever it resolves to stays inside.
-        expect(result.file.startsWith(root + (root.endsWith('/') ? '' : '/'))).toBe(true);
+        const inside = relative(root, result.file);
+        expect(inside.startsWith('..') || isAbsolute(inside)).toBe(false);
       } else {
         expect([400, 403, 404]).toContain(result.status);
       }

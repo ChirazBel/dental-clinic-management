@@ -70,7 +70,27 @@ async function visibleWindow(app: ElectronApplication): Promise<Page> {
  * `Local State` (about 12 s on CI).
  */
 async function setupReady(window: Page): Promise<void> {
-  await expect(window.getByTestId('setup-start-new')).toBeVisible({ timeout: 150_000 });
+  await expect(window.getByTestId('setup-start-new'))
+    .toBeVisible({ timeout: 150_000 })
+    .catch((error: unknown) => {
+      // Event names and codes only (no data): why the first start did not reach setup.
+      const events = diagnosticEvents(dataDir).map((e) => `${e.event}:${e['code'] ?? ''}`);
+      throw new Error(`setup not shown; diagnostic events: ${events.join(', ')}`, {
+        cause: error,
+      });
+    });
+}
+
+/**
+ * Kills the application without any shutdown (a crash or power cut), then leaves Windows a few
+ * seconds to end Chromium's helper processes and release the data files, as the packaged-app
+ * test does.
+ */
+async function killHard(app: ElectronApplication): Promise<void> {
+  const exited = new Promise((resolve) => app.process().once('exit', resolve));
+  app.process().kill('SIGKILL');
+  await exited;
+  await new Promise((resolve) => setTimeout(resolve, 3000));
 }
 
 /** Lifecycle events from the diagnostic log the app writes in its data directory. */
@@ -776,9 +796,7 @@ test('a first start killed before its key is verified never leaves setup on an u
       timeout: 60_000,
     })
     .toBe(true);
-  const killed = new Promise((resolve) => app.process().once('exit', resolve));
-  app.process().kill('SIGKILL');
-  await killed;
+  await killHard(app);
   // clinic.db exists only once its key was verified (on Linux CI, with the development key, the
   // first start can finish before the kill lands; on Windows and macOS it is still verifying).
   if (existsSync(join(dataDir, 'clinic.db'))) {
@@ -798,9 +816,7 @@ test('a first start killed before its key is verified never leaves setup on an u
 
   // 3. Kill again (no clean shutdown, so nothing is flushed at quit): the key that setup used was
   //    already on disk, so the next start opens the database and offers the login screen.
-  const killedAgain = new Promise((resolve) => app.process().once('exit', resolve));
-  app.process().kill('SIGKILL');
-  await killedAgain;
+  await killHard(app);
   skip = diagnosticEvents(dataDir).length;
   app = await launch(dataDir);
   window = await visibleWindow(app);

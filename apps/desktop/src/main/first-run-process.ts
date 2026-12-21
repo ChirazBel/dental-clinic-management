@@ -94,7 +94,12 @@ export function runKeyCheckProcess(input: {
  * environment (so it resolves the same data directory) and receives only the temporary profile
  * created here, which holds a copy of `Local State` as it is on disk now; no key, no data path.
  */
-export async function checkKeyInFreshProcess(app: App, dataDir: string): Promise<KeyCheckResult> {
+export async function checkKeyInFreshProcess(
+  app: App,
+  dataDir: string,
+  /** Diagnostics for an attempt that did not end with a result code (codes only). */
+  report: (detail: string) => void = () => undefined,
+): Promise<KeyCheckResult> {
   const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
   try {
     const localState = join(dataDir, LOCAL_STATE);
@@ -106,16 +111,25 @@ export async function checkKeyInFreshProcess(app: App, dataDir: string): Promise
     return await new Promise<KeyCheckResult>((resolve) => {
       const child = spawn(process.execPath, args, { env, stdio: 'ignore', windowsHide: true });
       running.add(child);
-      const timer = setTimeout(() => child.kill(), ATTEMPT_TIMEOUT_MS);
-      child.once('error', () => {
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, ATTEMPT_TIMEOUT_MS);
+      child.once('error', (error: NodeJS.ErrnoException) => {
         clearTimeout(timer);
         running.delete(child);
+        report(`spawn_${error.code ?? 'error'}`);
         resolve('failed');
       });
-      child.once('exit', (code) => {
+      child.once('exit', (code, signal) => {
         clearTimeout(timer);
         running.delete(child);
-        resolve(keyCheckResultFromExitCode(code));
+        const result = keyCheckResultFromExitCode(code);
+        if (result === 'failed') {
+          report(timedOut ? 'timeout' : signal ? `signal_${signal}` : `exit_${code}`);
+        }
+        resolve(result);
       });
     });
   } finally {

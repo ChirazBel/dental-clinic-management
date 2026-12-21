@@ -359,7 +359,10 @@ async function runFirstRun(openWindow: () => void): Promise<boolean> {
     const result = await prepareFirstRun({
       dataDir,
       access: keyAccess,
-      checkInFreshProcess: () => checkKeyInFreshProcess(app, dataDir),
+      checkInFreshProcess: () =>
+        checkKeyInFreshProcess(app, dataDir, (detail) =>
+          log.record('first_run_check_failed', { code: detail }),
+        ),
       timeoutMs: FIRST_RUN_KEY_TIMEOUT_MS,
       retryIntervalMs: FIRST_RUN_RETRY_MS,
       onEvent: (event, code) =>

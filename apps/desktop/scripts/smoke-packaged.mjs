@@ -173,8 +173,17 @@ try {
       fail(`expected os_protection_unavailable, got ${JSON.stringify(failure)}:\n${output}`);
     console.log('OK: packaged build refuses to run without OS key protection.');
   } else {
-    // 1. First start killed as soon as it begins: the key may exist, clinic.db must not.
-    await waitForEvent('first_run_started', 0);
+    // 1. First start killed during key verification. Windows: once a verification attempt has
+    //    failed, i.e. the key file exists but Chromium has not yet written its key to disk
+    //    (the T2.32 scenario). macOS (Keychain writes at once): as soon as the key file exists.
+    if (process.platform === 'win32') await waitForEvent('first_run_check_failed', 0);
+    else {
+      await waitForEvent('first_run_started', 0);
+      while (!existsSync(join(dataDir, 'keystore.json')) && !hasEvent('first_run_key_verified')) {
+        if (Date.now() > deadline) fail('no key file within 90 s');
+        await sleep(50);
+      }
+    }
     const localStateFile = join(dataDir, 'Local State');
     const keyOnDisk = () => {
       try {
@@ -185,10 +194,12 @@ try {
     };
     await kill();
     const persistedAtKill = keyOnDisk();
+    const keyFileAtKill = existsSync(join(dataDir, 'keystore.json'));
     if (existsSync(join(dataDir, 'clinic.db')) && !hasEvent('first_run_key_verified'))
       fail('clinic.db exists although its key was never verified');
     console.log(
       `OK: first start killed during key verification; clinic.db ${existsSync(join(dataDir, 'clinic.db')) ? 'created after verification' : 'not created'}` +
+        `; key file at kill: ${keyFileAtKill}` +
         (process.platform === 'win32' ? `; key in Local State at kill: ${persistedAtKill}` : '') +
         '.',
     );
@@ -206,8 +217,10 @@ try {
     const setAside = diagnosticEvents()
       .slice(firstSkip)
       .some((e) => e.event === 'first_run_key_set_aside');
-    if (process.platform === 'win32' && !persistedAtKill && !setAside)
+    if (process.platform === 'win32' && keyFileAtKill && !persistedAtKill && !setAside)
       fail('the unreadable key of the killed first start was not replaced');
+    if (process.platform === 'win32' && !(keyFileAtKill && !persistedAtKill))
+      fail('the Windows first start was not killed between key creation and persistence');
     if (hasEvent('first_run_failed')) fail('the first start failed');
     const opened = await waitForEvent('database_opened', firstSkip);
     await waitForEvent('renderer_ready', opened.index + 1);

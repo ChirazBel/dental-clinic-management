@@ -34,6 +34,12 @@ export function serveRendererFiles(rendererDir: string): void {
  * grants, no webviews and no outgoing network requests from web contents.
  */
 export function applyAppHardening(): void {
+  // Web contents only load app:// resources, so Chromium never needs a proxy. Without this,
+  // Chromium on Windows runs proxy auto-discovery (WPAD): it resolves the host "wpad" on the
+  // local network and fetches a proxy configuration from it, which a machine on the clinic
+  // network could answer. Synchronisation (Phase 6) runs in the main process and has its own
+  // network configuration.
+  app.commandLine.appendSwitch('no-proxy-server');
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event, url) => {
       if (!isTrustedRendererUrl(url)) event.preventDefault();

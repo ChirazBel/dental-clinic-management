@@ -19,7 +19,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Fixed / hardened — PR 2a verification pass
 - Password hashes never enter the sync outbox: `user_credential` is a local-only entity (versioned and audited, never queued), and the sync contract rejects events for local-only entities and any payload carrying secret material (T6.7 exposure; account sync requires a reviewed end-to-end encrypted design, T6.12).
 - Recovery-code rotation is two-phase: a new code replaces the old one only when it is confirmed, so a restart or crash between issuing and confirming can no longer leave the clinic without a valid, written-down code; only the latest code can be confirmed; unconfirmed codes cannot reset a password.
-- No network requests: Chromium's built-in Hunspell spell checker (which downloaded dictionaries from `redirector.gvt1.com`) is switched off where the OS spell checker is not used; every E2E launch fails on any DNS lookup or connection (Chromium network log).
+- No network requests: Chromium's built-in Hunspell spell checker (which downloaded dictionaries from `redirector.gvt1.com`) is switched off where the OS spell checker is not used, and Chromium's proxy auto-discovery (WPAD lookups on the local network, seen on Windows) is disabled; every E2E launch fails on any DNS lookup or connection (Chromium network log).
 - Argon2id known-answer self-test at startup, recorded in the diagnostic log and required by the packaged-app launch test on Windows and macOS.
 - Intel macOS release issue (T2.31) analysed with a proposed solution and test strategy (`docs/MACOS_INTEL.md`).
 

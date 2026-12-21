@@ -97,7 +97,9 @@ const decoyDir = join(tmpdir(), `dcm-smoke-decoy-${process.pid}`);
 let child;
 let output = '';
 let exitCode = null;
+let launchedAt = 0;
 function start() {
+  launchedAt = Date.now();
   output = '';
   exitCode = null;
   child = spawn(executable, args, {
@@ -214,6 +216,29 @@ try {
       if (check.code !== 'quick') fail(`after a clean shutdown the check was ${check.code}`);
       await waitForEvent('renderer_ready', before);
       console.log('OK: clean restart opened the existing key and database (quick check).');
+    }
+
+    // Windows: Electron's safeStorage key is DPAPI-wrapped in Chromium's `Local State` file,
+    // which Chromium writes some seconds after the key is created. A crash before that write
+    // loses the key (see SECURITY_REVIEW §5). Wait for it, and report how long it took.
+    if (process.platform === 'win32') {
+      const localState = join(dataDir, 'Local State');
+      const started = Date.now();
+      const persisted = () => {
+        try {
+          return readFileSync(localState, 'utf8').includes('"encrypted_key"');
+        } catch {
+          return false;
+        }
+      };
+      while (!persisted()) {
+        if (Date.now() - started > 120_000)
+          fail('the OS-protected key was not written to Local State within 120 s');
+        await sleep(500);
+      }
+      console.log(
+        `OK: Local State holds the OS-protected key (${Date.now() - launchedAt} ms after launch).`,
+      );
     }
 
     // Unclean shutdown: the next start must run a full integrity check, then start normally.

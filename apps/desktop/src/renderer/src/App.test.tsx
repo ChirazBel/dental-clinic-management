@@ -102,17 +102,20 @@ describe('roles in the interface (display only; enforced in the main process)', 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).queryByRole('link', { name: /Administration/ })).not.toBeInTheDocument();
     const backup = await screen.findByTestId('backup-indicator');
-    expect(backup).toHaveAttribute('data-state', 'attention');
+    expect(backup).toHaveAttribute('data-state', 'critical');
+    expect(within(backup).getByText(/No backup folder is configured/)).toBeInTheDocument();
     expect(within(backup).getByText('Tell the clinic administrator.')).toBeInTheDocument();
     expect(within(backup).queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('shows the administrator the backup action, leading to an honest placeholder', async () => {
+  it('shows the administrator the backup action, leading to the backups page', async () => {
     const user = userEvent.setup();
     await renderApp(activeView(['administrator'], { language: 'en', theme: 'light' }));
     expect(await screen.findByTestId('recovery-indicator')).toHaveAttribute('data-state', 'ok');
     await user.click(screen.getByRole('link', { name: 'Configure backups' }));
-    expect(await screen.findByText('This module is not available yet')).toBeInTheDocument();
+    expect(await screen.findByText('Backup folders')).toBeInTheDocument();
+    expect(await screen.findByTestId('no-destination')).toBeInTheDocument();
+    expect(screen.queryByText('This module is not available yet')).not.toBeInTheDocument();
   });
 
   it('redirects a route the user may not open to the dashboard', async () => {

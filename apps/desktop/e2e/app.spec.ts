@@ -169,9 +169,9 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   const code = await completeSetup(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
   await expect(window.getByTestId('current-user')).toHaveText(ADMIN.displayName);
-  // Data protection card: recovery code confirmed, no backup yet (PR 2b).
+  // Data protection card: recovery code confirmed, no backup folder yet.
   await expect(window.getByTestId('recovery-indicator')).toHaveAttribute('data-state', 'ok');
-  await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'attention');
+  await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
   await expect(status).toContainText('0003_backup');

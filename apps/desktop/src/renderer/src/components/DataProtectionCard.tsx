@@ -1,4 +1,4 @@
-import { formatDate } from '@dcm/i18n';
+import { formatDate, formatDateTime } from '@dcm/i18n';
 import { AlertTriangle, CheckCircle2, HardDriveDownload, KeyRound } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,34 +11,43 @@ import { cn } from '../lib/utils';
 import { buttonVariants } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 
+type IndicatorState = 'ok' | 'attention' | 'critical';
+
 function Indicator({
-  ok,
+  state,
   icon,
   title,
   detail,
   action,
   testId,
 }: {
-  ok: boolean;
+  state: IndicatorState;
   icon: ReactNode;
   title: string;
   detail: string;
   action?: ReactNode;
   testId: string;
 }) {
+  const ok = state === 'ok';
+  const tone =
+    state === 'ok'
+      ? { box: 'border-success/30 bg-success/5', icon: 'bg-success/12 text-success' }
+      : state === 'attention'
+        ? { box: 'border-warning/40 bg-warning/5', icon: 'bg-warning/12 text-warning' }
+        : {
+            box: 'border-destructive/30 bg-destructive/5',
+            icon: 'bg-destructive/12 text-destructive',
+          };
   return (
     <div
       data-testid={testId}
-      data-state={ok ? 'ok' : 'attention'}
-      className={cn(
-        'flex flex-1 items-start gap-3 rounded-lg border p-4',
-        ok ? 'border-success/30 bg-success/5' : 'border-destructive/30 bg-destructive/5',
-      )}
+      data-state={state}
+      className={cn('flex flex-1 items-start gap-3 rounded-lg border p-4', tone.box)}
     >
       <div
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4',
-          ok ? 'bg-success/12 text-success' : 'bg-destructive/12 text-destructive',
+          tone.icon,
         )}
       >
         {icon}
@@ -48,7 +57,10 @@ function Indicator({
           {ok ? (
             <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
           ) : (
-            <AlertTriangle className="size-4 text-destructive" aria-hidden="true" />
+            <AlertTriangle
+              className={cn('size-4', state === 'attention' ? 'text-warning' : 'text-destructive')}
+              aria-hidden="true"
+            />
           )}
           {title}
         </p>
@@ -75,7 +87,14 @@ export function DataProtectionCard() {
   }, []);
 
   const recoveryOk = status?.recovery.acknowledged === true;
-  const backupOk = status?.backup.configured === true && status.backup.lastSuccessAt !== null;
+  const backupState = status?.backup.state ?? 'critical';
+  const backupDetail = status
+    ? t(`dataProtection.backupReasons.${status.backup.reason}`, {
+        date: status.backup.lastSuccessAt
+          ? formatDateTime(new Date(status.backup.lastSuccessAt), preferences.language)
+          : '',
+      })
+    : '';
 
   return (
     <Card data-testid="data-protection">
@@ -93,14 +112,16 @@ export function DataProtectionCard() {
           <div className="flex flex-col gap-3 md:flex-row">
             <Indicator
               testId="backup-indicator"
-              ok={backupOk}
+              state={backupState}
               icon={<HardDriveDownload />}
-              title={backupOk ? t('dataProtection.backupOk') : t('dataProtection.backupMissing')}
-              detail={
-                status.backup.available
-                  ? t('dataProtection.backupDetail')
-                  : t('dataProtection.backupComing')
+              title={
+                backupState === 'ok'
+                  ? t('dataProtection.backupOk')
+                  : backupState === 'attention'
+                    ? t('dataProtection.backupAttention')
+                    : t('dataProtection.backupMissing')
               }
+              detail={backupDetail}
               action={
                 can('admin.backup.run') ? (
                   <Link
@@ -113,7 +134,7 @@ export function DataProtectionCard() {
                     {t('dataProtection.configureBackups')}
                   </Link>
                 ) : (
-                  !backupOk && (
+                  backupState !== 'ok' && (
                     <p className="text-xs text-muted-foreground">
                       {t('dataProtection.tellAdministrator')}
                     </p>
@@ -123,7 +144,7 @@ export function DataProtectionCard() {
             />
             <Indicator
               testId="recovery-indicator"
-              ok={recoveryOk}
+              state={recoveryOk ? 'ok' : 'critical'}
               icon={<KeyRound />}
               title={
                 recoveryOk ? t('dataProtection.recoveryOk') : t('dataProtection.recoveryMissing')

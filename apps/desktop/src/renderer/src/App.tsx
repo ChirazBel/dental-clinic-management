@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { AppModeView } from '../../shared/ipc';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppShell } from './layout/AppShell';
 import { ReauthProvider } from './lib/reauth';
@@ -6,6 +8,7 @@ import { useSession } from './lib/session';
 import { useVisibleNav } from './lib/use-visible-nav';
 import { NAV_ITEMS } from './navigation';
 import { AdministrationPage } from './pages/admin/AdministrationPage';
+import { BackupsPage } from './pages/BackupsPage';
 import { ForcedPasswordChangePage } from './pages/auth/ChangePassword';
 import { LockScreen } from './pages/auth/LockScreen';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -18,6 +21,7 @@ const IMPLEMENTED: Record<string, () => React.JSX.Element> = {
   '/': DashboardPage,
   '/settings': SettingsPage,
   '/administration': AdministrationPage,
+  '/backups': BackupsPage,
 };
 
 function Routed() {
@@ -70,7 +74,39 @@ function Gate() {
   );
 }
 
+/** One-time notice after a restore was applied (or rolled back) at this start. */
+function RestoreNotice({ notice }: { notice: NonNullable<RestoreNoticeValue> }) {
+  const { t } = useTranslation();
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  const ok = notice.outcome === 'applied';
+  return (
+    <div
+      role="status"
+      data-testid="restore-notice"
+      data-outcome={notice.outcome}
+      className={
+        ok
+          ? 'flex items-center justify-between gap-4 bg-success/12 px-6 py-2 text-sm text-success'
+          : 'flex items-center justify-between gap-4 bg-destructive/12 px-6 py-2 text-sm text-destructive'
+      }
+    >
+      <span>{ok ? t('restore.appliedNotice') : t('restore.rolledBackNotice')}</span>
+      <button type="button" className="text-xs underline" onClick={() => setVisible(false)}>
+        {t('actions.close')}
+      </button>
+    </div>
+  );
+}
+
+type RestoreNoticeValue = Extract<AppModeView, { mode: 'normal' }>['restore'];
+
 /** Hash routing: the packaged renderer is served from app://, where path routing cannot work. */
-export function App() {
-  return <Gate />;
+export function App({ restoreNotice = null }: { restoreNotice?: RestoreNoticeValue }) {
+  return (
+    <>
+      {restoreNotice && <RestoreNotice notice={restoreNotice} />}
+      <Gate />
+    </>
+  );
 }

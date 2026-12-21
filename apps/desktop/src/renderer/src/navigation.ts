@@ -46,9 +46,8 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/backups',
     labelKey: 'backups',
     icon: HardDriveDownload,
-    plannedPhase: 2,
+    plannedPhase: null,
     anyOf: ['admin.backup.run'],
-    hidden: true,
   },
   { path: '/settings', labelKey: 'settings', icon: Settings, plannedPhase: null },
 ];

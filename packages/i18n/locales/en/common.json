@@ -97,7 +97,40 @@
       "invalid_input": "Some of the information entered is invalid.",
       "use_change_password": "For your own account, use “Change password” in the settings.",
       "setup_complete": "The clinic is already set up.",
-      "setup_required": "Clinic setup is not finished."
+      "setup_required": "Clinic setup is not finished.",
+      "recovery_not_configured": "Confirm a recovery code first: it protects the backups.",
+      "clinic_not_configured": "Clinic setup is not finished.",
+      "no_destination": "No backup folder is configured.",
+      "destination_invalid": "This is not a usable folder.",
+      "destination_inside_data_dir": "This folder holds or is inside the application's data: choose another place, preferably an external disk.",
+      "destination_not_writable": "The application cannot write to this folder.",
+      "destination_duplicate": "This folder is already configured.",
+      "destination_unavailable": "The folder is unreachable (disk unplugged or network down).",
+      "destination_full": "There is not enough space left in the backup folder.",
+      "busy": "A backup is already running.",
+      "not_found": "Item not found.",
+      "snapshot_failed": "Copying the database failed.",
+      "integrity_failed": "The integrity check failed.",
+      "verification_failed": "The written backup could not be read back correctly; it was deleted.",
+      "backup_failed": "The backup failed.",
+      "blocked": "A restore is pending: restart the application.",
+      "interrupted": "The backup was interrupted (closed or crashed).",
+      "damaged": "The backup file is damaged or was modified.",
+      "missing": "The backup file cannot be found.",
+      "not_a_backup": "This file is not a backup of the application.",
+      "unsupported_format": "This backup format is not supported by this version.",
+      "corrupt_header": "The backup file header is damaged.",
+      "invalid_content": "The backup content is inconsistent; it cannot be restored.",
+      "backup_too_new": "This backup comes from a newer version of the application.",
+      "recovery_code_required": "The recovery code is needed to open this backup.",
+      "audit_anchor_mismatch": "This backup's audit log was altered; it cannot be restored.",
+      "migration_failed": "The backup could not be updated to this version.",
+      "restore_in_progress": "A restore is already pending: restart the application.",
+      "os_protection_unavailable": "The system cannot protect the encryption key on this computer.",
+      "restore_failed": "The restore failed; the current data is unchanged.",
+      "file_not_found": "Choose the file again.",
+      "restart_required": "Restart the application to finish the restore.",
+      "restart_not_required": "No restart is needed."
     }
   },
   "admin": {
@@ -150,7 +183,6 @@
     "stepOf": "Step {{n}} of {{total}}",
     "welcomeTitle": "Welcome",
     "welcomeBody": "Let’s set up this clinic. All data stays encrypted on this computer; no Internet connection is needed.",
-    "restoreLater": "Restoring an existing backup will be available with the encrypted backup module in the next version.",
     "startNew": "Set up a new clinic",
     "profileTitle": "The clinic",
     "profileDescription": "This information will appear on the clinic’s documents. It can be changed later.",
@@ -174,8 +206,14 @@
     "createAdmin": "Create the account",
     "doneTitle": "The clinic is ready",
     "doneBody": "Setup is complete. You can now create your team’s accounts.",
-    "doneBackupNote": "Encrypted backups arrive in the next version; the dashboard shows their status.",
-    "openDashboard": "Open the dashboard"
+    "doneBackupNote": "Choose a backup folder now, preferably on an external disk: an encrypted backup will be made there every day.",
+    "openDashboard": "Open the dashboard",
+    "restoreExisting": "Already have a backup of this clinic? Restore it instead of setting up a new clinic.",
+    "restoreButton": "Restore a backup",
+    "restoreTitle": "Restore a backup",
+    "restoreDescription": "Choose the backup file and enter the clinic recovery code.",
+    "chooseBackupFolder": "Choose a backup folder",
+    "backupFolderChosen": "Backup folder configured: {{label}}."
   },
   "recovery": {
     "title": "Recovery code",
@@ -208,16 +246,25 @@
     "title": "Data protection",
     "description": "The clinic’s backups and recovery code",
     "backupOk": "Backups up to date",
-    "backupMissing": "No backup",
-    "backupDetail": "Last successful backup.",
-    "backupComing": "Encrypted backups arrive in the next version. Until then, a failure of this computer would mean losing the data.",
+    "backupMissing": "Backups failing",
     "configureBackups": "Configure backups",
     "tellAdministrator": "Tell the clinic administrator.",
     "recoveryOk": "Recovery code in place",
     "recoveryMissing": "Recovery code not confirmed",
     "recoveryCreated": "Created on {{date}}.",
     "recoveryDetail": "Without a confirmed code, administrator access and backups cannot be recovered.",
-    "manageRecovery": "Manage the code"
+    "manageRecovery": "Manage the code",
+    "backupAttention": "Backups need attention",
+    "backupReasons": {
+      "none": "Last verified backup on {{date}}.",
+      "recovery_not_configured": "No confirmed recovery code: backups cannot run.",
+      "no_destination": "No backup folder is configured. A failure of this computer would lose the data.",
+      "never": "No backup has succeeded yet.",
+      "stale": "Last verified backup on {{date}}: too old.",
+      "last_failed": "The last attempt failed. Last verified backup on {{date}}.",
+      "destination_unavailable": "A backup folder is unreachable (disk unplugged?).",
+      "code_rotated": "The recovery code changed: make a backup with the new code."
+    }
   },
   "users": {
     "title": "Users",
@@ -258,5 +305,102 @@
     "clinical_history_write": "Update medical history and allergies",
     "clinical_chart_write": "Update the dental chart",
     "clinical_notes_write": "Write clinical notes"
+  },
+  "backups": {
+    "title": "Encrypted backups",
+    "description": "Each backup is encrypted, read back and verified before it is reported as successful. It can only be opened with the clinic recovery code.",
+    "destinations": {
+      "title": "Backup folders",
+      "description": "Prefer an external disk or USB drive kept outside the clinic. A network folder can hold backups, never the database itself.",
+      "add": "Add a folder",
+      "labelLabel": "Folder name (optional)",
+      "labelHint": "For example “Blue USB disk”.",
+      "empty": "No backup folder is configured.",
+      "available": "Reachable",
+      "unavailable": "Unreachable (disk unplugged?)",
+      "remove": "Remove",
+      "removeConfirm": "Remove “{{label}}”? Files already written stay in the folder."
+    },
+    "runNow": "Back up now",
+    "running": "Backing up and verifying…",
+    "runSucceeded": "Backup verified: {{label}}.",
+    "runFailed": "Failed for {{label}}: {{reason}}",
+    "schedule": {
+      "title": "Automatic backup",
+      "description": "A backup runs every day at the chosen time (Tunis time) while the application is open, and is caught up at start if it was missed. Retention: 7 days, 4 weeks, 12 months.",
+      "enabled": "Daily backup enabled",
+      "time": "Time",
+      "save": "Save schedule",
+      "saved": "Schedule saved."
+    },
+    "history": {
+      "title": "History",
+      "empty": "No backup yet.",
+      "date": "Date",
+      "destination": "Folder",
+      "kind": "Type",
+      "status": "Status",
+      "size": "Size",
+      "kinds": {
+        "scheduled": "Automatic",
+        "manual": "Manual"
+      },
+      "statuses": {
+        "running": "Running",
+        "verified": "Verified",
+        "failed": "Failed",
+        "pruned": "Deleted (retention)",
+        "missing": "File not found"
+      },
+      "verify": "Verify again",
+      "verifyResults": {
+        "verified": "The file is intact.",
+        "missing": "The file cannot be found.",
+        "damaged": "The file is damaged."
+      },
+      "removedDestination": "Removed folder"
+    },
+    "restoreTitle": "Restore a backup",
+    "restoreDescription": "Replaces all data on this computer with the backup. The application then restarts.",
+    "quitPrompt": {
+      "title": "Backup",
+      "message": "No verified backup for more than 24 hours. Back up before quitting?",
+      "backUp": "Back up now",
+      "skip": "Quit without backing up"
+    }
+  },
+  "restore": {
+    "chooseFile": "Choose a backup file",
+    "chooseAnother": "Choose another file",
+    "file": "File: {{name}}",
+    "createdAt": "Backup of {{date}}",
+    "appVersion": "Application version: {{version}}",
+    "incompatible": "This backup comes from a newer version of the application. Update the application first.",
+    "otherClinic": "Warning: this backup comes from a different clinic than the one set up on this computer.",
+    "codeLabel": "Recovery code",
+    "codeHint": "The code written down when the clinic was set up (or at its last change before this backup).",
+    "codeNotNeeded": "This computer can open this backup without the recovery code.",
+    "confirmReplace": "I understand that all current data on this computer will be replaced by the backup.",
+    "start": "Restore",
+    "working": "Decrypting and verifying the backup…",
+    "stagedTitle": "Restore ready",
+    "stagedBody": "The backup was verified and prepared. It is put in place at restart; the current data is kept until the restore succeeds.",
+    "restartNow": "Restart now",
+    "appliedNotice": "The backup was restored. Log in with an account from the backup.",
+    "rolledBackNotice": "The restore could not be completed: the previous data was put back.",
+    "cancel": "Cancel"
+  },
+  "recoveryMode": {
+    "title": "Data recovery",
+    "description": "The application cannot open the data on this computer. Nothing was erased.",
+    "reasons": {
+      "key_unavailable": "This computer's encryption key is missing or unreadable (for example after a Windows or macOS account change).",
+      "database_unreadable": "This computer's database is unreadable or damaged.",
+      "integrity_failed": "The database integrity check failed.",
+      "migration_failed": "The database update could not be applied.",
+      "restore_journal_corrupt": "A previous restore was interrupted and its journal is unreadable."
+    },
+    "whatToDo": "Restore the latest backup with the clinic recovery code. If you have neither a backup nor the code, do not reinstall the application and contact support: the current files are kept.",
+    "restore": "Restore a backup"
   }
 }

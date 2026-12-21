@@ -1,10 +1,11 @@
 import { LANGUAGES, SUPPORTED_LANGUAGES } from '@dcm/i18n';
-import { CheckCircle2 } from 'lucide-react';
+import { ArchiveRestore, CheckCircle2, FolderPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ClinicProfileInput } from '../../../../shared/ipc';
 import { newPasswordReady, NewPasswordFields } from '../../components/PasswordFields';
 import { RecoveryCodePanel } from '../../components/RecoveryCodePanel';
+import { RestoreWizard } from '../../components/RestoreWizard';
 import { Button } from '../../components/ui/button';
 import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
 import { SegmentedControl } from '../../components/ui/segmented-control';
@@ -16,10 +17,11 @@ import { AuthLayout } from './AuthLayout';
 
 const TOTAL_STEPS = 5;
 
-type Step = 'welcome' | 'profile' | 'administrator' | 'recovery' | 'done';
+type Step = 'welcome' | 'restore' | 'profile' | 'administrator' | 'recovery' | 'done';
 
 const STEP_NUMBER: Record<Step, number> = {
   welcome: 1,
+  restore: 1,
   profile: 2,
   administrator: 3,
   recovery: 4,
@@ -48,7 +50,19 @@ export function SetupWizard() {
     case 'welcome':
       return (
         <AuthLayout title={t('setup.welcomeTitle')} step={stepLabel} showLanguage={false}>
-          <WelcomeStep onNext={() => setStep('profile')} />
+          <WelcomeStep onNext={() => setStep('profile')} onRestore={() => setStep('restore')} />
+        </AuthLayout>
+      );
+    case 'restore':
+      // Anonymous restore before any account exists: the recovery code is the authorization
+      // (checked in the main process, which refuses this once setup has progressed).
+      return (
+        <AuthLayout
+          title={t('setup.restoreTitle')}
+          description={t('setup.restoreDescription')}
+          wide
+        >
+          <RestoreWizard context="setup" onCancel={() => setStep('welcome')} />
         </AuthLayout>
       );
     case 'profile':
@@ -98,7 +112,7 @@ export function SetupWizard() {
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               {t('setup.doneBody')}
             </p>
-            <p className="text-sm text-muted-foreground">{t('setup.doneBackupNote')}</p>
+            <BackupFolderChoice />
             <Button onClick={() => void refresh()}>{t('setup.openDashboard')}</Button>
           </div>
         </AuthLayout>
@@ -106,7 +120,53 @@ export function SetupWizard() {
   }
 }
 
-function WelcomeStep({ onNext }: { onNext(): void }) {
+/** Done step: offer to choose the first backup folder right away (optional, can be done later). */
+function BackupFolderChoice() {
+  const { t } = useTranslation();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const choose = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const destination = await call(window.dcm.backup.addDestination(null));
+      if (destination) setChosen(destination.label);
+    } catch (e) {
+      setError(errorMessage(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-muted p-3">
+      <p className="text-sm">{t('setup.doneBackupNote')}</p>
+      {chosen ? (
+        <p
+          className="flex items-start gap-2 text-sm text-success"
+          data-testid="setup-backup-folder"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('setup.backupFolderChosen', { label: chosen })}
+        </p>
+      ) : (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={busy}
+          onClick={() => void choose()}
+          data-testid="setup-choose-backup-folder"
+        >
+          <FolderPlus aria-hidden="true" />
+          {t('setup.chooseBackupFolder')}
+        </Button>
+      )}
+      {error && <FormAlert>{error}</FormAlert>}
+    </div>
+  );
+}
+
+function WelcomeStep({ onNext, onRestore }: { onNext(): void; onRestore(): void }) {
   const { t } = useTranslation();
   const { preferences, setLanguage } = usePreferences();
   return (
@@ -125,10 +185,20 @@ function WelcomeStep({ onNext }: { onNext(): void }) {
           }))}
         />
       </div>
-      <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-        {t('setup.restoreLater')}
-      </p>
       <Button onClick={onNext}>{t('setup.startNew')}</Button>
+      <div className="flex flex-col gap-2 rounded-lg bg-muted p-3">
+        <p className="text-xs text-muted-foreground">{t('setup.restoreExisting')}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={onRestore}
+          data-testid="setup-restore"
+        >
+          <ArchiveRestore aria-hidden="true" />
+          {t('setup.restoreButton')}
+        </Button>
+      </div>
     </div>
   );
 }

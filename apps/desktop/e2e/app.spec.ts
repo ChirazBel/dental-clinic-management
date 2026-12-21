@@ -9,6 +9,7 @@ import {
   writeSync,
   closeSync,
 } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -93,6 +94,33 @@ async function killHard(app: ElectronApplication): Promise<void> {
   app.process().kill('SIGKILL');
   await exited;
   await new Promise((resolve) => setTimeout(resolve, 3000));
+}
+
+/**
+ * Relaunch after a hard kill. On the Windows runner a launch right after a kill has been seen to
+ * exit before the app logs anything (exit code 0 or 1, i.e. before `app_started`). Each such
+ * attempt is reported with the Electron processes still alive and the app's diagnostic events
+ * (codes only), then retried; at most three attempts.
+ */
+async function relaunchAfterKill(dir: string): Promise<ElectronApplication> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await launch(dir);
+    } catch (error) {
+      const alive =
+        process.platform === 'win32'
+          ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
+              encoding: 'utf8',
+            }).trim()
+          : '';
+      const events = diagnosticEvents(dir).map((e) => `${e.event}:${e['code'] ?? ''}`);
+      console.warn(
+        `relaunch attempt ${attempt} failed (${String(error).split('\n')[0]}); electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
+      );
+      if (attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
 }
 
 /** Lifecycle events from the diagnostic log the app writes in its data directory. */
@@ -807,7 +835,7 @@ test('a first start killed before its key is verified never leaves setup on an u
 
   // 2. The next start completes the first start (reusing or replacing the key), then setup.
   let skip = diagnosticEvents(dataDir).length;
-  app = await launch(dataDir);
+  app = await relaunchAfterKill(dataDir);
   let window = await visibleWindow(app);
   await completeSetup(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
@@ -820,7 +848,7 @@ test('a first start killed before its key is verified never leaves setup on an u
   //    already on disk, so the next start opens the database and offers the login screen.
   await killHard(app);
   skip = diagnosticEvents(dataDir).length;
-  app = await launch(dataDir);
+  app = await relaunchAfterKill(dataDir);
   window = await visibleWindow(app);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Connexion', {
     timeout: 60_000,

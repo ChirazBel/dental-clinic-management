@@ -130,7 +130,8 @@
       "restore_failed": "The restore failed; the current data is unchanged.",
       "file_not_found": "Choose the file again.",
       "restart_required": "Restart the application to finish the restore.",
-      "restart_not_required": "No restart is needed."
+      "restart_not_required": "No restart is needed.",
+      "recovery_mode": "The application is in recovery mode: restore a backup."
     }
   },
   "admin": {

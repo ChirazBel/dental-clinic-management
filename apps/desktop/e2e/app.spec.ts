@@ -1,4 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+  closeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -72,12 +82,16 @@ const ADMIN = { username: 'admin.e2e', displayName: 'Admin E2E', password: 'cora
  * and returns the recovery code that was displayed. Works in any interface language: it relies
  * on test ids, input types and positions, not on translated labels.
  */
-async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promise<string> {
+async function completeSetup(
+  window: Page,
+  language: 'fr' | 'ar' = 'fr',
+  beforeDashboard?: () => Promise<void>,
+): Promise<string> {
   if (language === 'ar') {
     await window.getByRole('radio', { name: 'العربية' }).click();
     await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
   }
-  await window.locator('main button').last().click(); // "Set up a new clinic"
+  await window.getByTestId('setup-start-new').click();
   const nameInputs = window.locator('main form input');
   await nameInputs.nth(0).fill('Cabinet E2E');
   await nameInputs.nth(1).fill('عيادة الاختبار');
@@ -121,9 +135,78 @@ async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promis
   }
   await window.locator('main form button[type="submit"]').click();
   await expect(window.locator('main form')).toHaveCount(0, { timeout: 20_000 });
+  await beforeDashboard?.();
   await window.locator('main button').last().click(); // "Open the dashboard"
   await expect(window.getByRole('navigation')).toBeVisible();
   return code;
+}
+
+/**
+ * Native dialogs cannot be driven by Playwright: the next "open" dialog returns `path`, and the
+ * quit prompt ("back up before quitting?") answers "quit without backing up". Only the test
+ * replaces these Electron functions; the application has no test-only code path.
+ */
+async function stubDialogs(app: ElectronApplication, path: string | null): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    const open = async () =>
+      chosen === null
+        ? { canceled: true, filePaths: [] }
+        : { canceled: false, filePaths: [chosen] };
+    dialog.showOpenDialog = open as typeof dialog.showOpenDialog;
+    dialog.showMessageBox = (async () => ({
+      response: 1,
+      checkboxChecked: false,
+    })) as typeof dialog.showMessageBox;
+  }, path);
+}
+
+/**
+ * Clicks "Restart now" after a staged restore. app.relaunch() would start a process Playwright
+ * does not control, so it is replaced; the test launches the application again itself.
+ */
+async function restartAfterRestore(app: ElectronApplication, window: Page): Promise<void> {
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.relaunch = () => undefined;
+  });
+  const closed = app.waitForEvent('close');
+  // The application quits while the click completes: the page closing is the expected outcome.
+  await window
+    .getByTestId('restore-restart')
+    .click({ noWaitAfter: true })
+    .catch(() => undefined);
+  await closed;
+}
+
+/** Restores `file` from the restore wizard currently on screen, with the recovery code. */
+async function restoreFrom(
+  app: ElectronApplication,
+  window: Page,
+  file: string,
+  code: string,
+): Promise<void> {
+  await stubDialogs(app, file);
+  await window.getByTestId('restore-choose').click();
+  await expect(window.getByTestId('restore-summary')).toBeVisible({ timeout: 20_000 });
+  // Typed in lower case: the main process normalises the code.
+  await window.getByTestId('restore-code').fill(code.toLowerCase());
+  await window.getByTestId('restore-confirm').check();
+  await window.getByTestId('restore-start').click();
+  await expect(window.getByTestId('restore-staged')).toBeVisible({ timeout: 60_000 });
+}
+
+/** Backs up now from the Backups page and returns the verified backup file. */
+async function backUpNow(window: Page, folder: string): Promise<string> {
+  await window.evaluate(() => {
+    (globalThis as unknown as { location: { hash: string } }).location.hash = '#/backups';
+  });
+  await window.getByTestId('backup-now').click();
+  await expect(window.getByTestId('backup-result')).toHaveAttribute('data-status', 'verified', {
+    timeout: 60_000,
+  });
+  const files = readdirSync(folder).filter((f) => f.endsWith('.dcmbackup'));
+  expect(files).toHaveLength(1);
+  expect(readdirSync(folder).filter((f) => f.endsWith('.partial'))).toEqual([]);
+  return join(folder, files[0]!);
 }
 
 async function login(window: Page, username: string, password: string): Promise<void> {
@@ -133,7 +216,14 @@ async function login(window: Page, username: string, password: string): Promise<
 }
 
 let dataDir: string;
+let extraDirs: string[] = [];
 let netLogs: string[] = [];
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  extraDirs.push(dir);
+  return dir;
+}
 
 /**
  * Hosts the application tried to reach, from a network log (read as text: the file of a run
@@ -148,12 +238,14 @@ function networkActivity(netLog: string): string[] {
 
 test.beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), 'dcm-e2e-'));
+  extraDirs = [];
   netLogs = [];
 });
 
 test.afterEach(() => {
   const logs = netLogs;
   rmSync(dataDir, { recursive: true, force: true });
+  for (const dir of extraDirs) rmSync(dir, { recursive: true, force: true });
   const activity = logs.flatMap(networkActivity);
   for (const log of logs) rmSync(log, { force: true });
   expect(activity, 'the application made network requests').toEqual([]);
@@ -216,10 +308,13 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     require: 'undefined',
     process: 'undefined',
     bridge: [
+      'app',
+      'backup',
       'clinic',
       'dataProtection',
       'preferences',
       'recovery',
+      'restore',
       'roleOptions',
       'session',
       'setup',
@@ -468,5 +563,167 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
   await login(window, 'accueil.e2e', 'palmier-orange-port');
   await expect(window.locator('html')).toHaveAttribute('lang', 'en');
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
+  await app.close();
+});
+
+test('backs up through the UI and restores on a new installation with the recovery code', async () => {
+  test.setTimeout(240_000);
+  const backupFolder = tempDir('dcm-e2e-backups-');
+
+  // Installation A: setup, first backup folder chosen at the end of the wizard, backup now.
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await stubDialogs(app, backupFolder);
+  const code = await completeSetup(window, 'fr', async () => {
+    await window.getByTestId('setup-choose-backup-folder').click();
+    await expect(window.getByTestId('setup-backup-folder')).toBeVisible();
+  });
+  const sourceDevice = await window.getByTestId('device-id').textContent();
+  const backupFile = await backUpNow(window, backupFolder);
+  await expect(window.getByTestId('backup-history')).toContainText('Vérifiée');
+  await window.getByRole('link', { name: /Tableau de bord/ }).click();
+  await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'ok');
+  await app.close();
+
+  // The backup file is encrypted: no SQLite header, no account or clinic name in clear.
+  const bytes = readFileSync(backupFile).toString('latin1');
+  expect(bytes.startsWith('DCMBKP')).toBe(true);
+  expect(bytes).not.toContain('SQLite format');
+  expect(bytes).not.toContain(ADMIN.username);
+  expect(bytes).not.toContain('Cabinet E2E');
+  for (const group of code.split('-')) expect(bytes).not.toContain(group);
+
+  // Installation B (another data folder: another computer), restored from the setup wizard
+  // in Arabic.
+  const otherData = tempDir('dcm-e2e-restored-');
+  app = await launch(otherData);
+  window = await visibleWindow(app);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.getByTestId('setup-restore').click();
+  await restoreFrom(app, window, backupFile, code);
+  await window.screenshot({ path: `test-results/restore-staged-ar-${process.platform}.png` });
+  await restartAfterRestore(app, window);
+
+  app = await launch(otherData);
+  window = await visibleWindow(app);
+  await expect(window.getByTestId('restore-notice')).toHaveAttribute('data-outcome', 'applied');
+  await login(window, ADMIN.username, ADMIN.password);
+  await expect(window.getByTestId('current-user')).toHaveText(ADMIN.displayName);
+  // A restored installation is a new device: it never reuses the source's identity.
+  const restoredDevice = await window.getByTestId('device-id').textContent();
+  expect(restoredDevice).not.toBe(sourceDevice);
+  expect(diagnosticEvents(otherData).map((e) => e.event)).toEqual(
+    expect.arrayContaining(['restore_staged', 'restore_applied']),
+  );
+  const log = readFileSync(join(otherData, 'logs', 'diagnostics.log'), 'utf8');
+  for (const group of code.split('-')) expect(log).not.toContain(group);
+  await stubDialogs(app, null);
+  await app.close();
+});
+
+test('a damaged database opens the recovery screen, which restores the last backup', async () => {
+  test.setTimeout(240_000);
+  const backupFolder = tempDir('dcm-e2e-backups-');
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await stubDialogs(app, backupFolder);
+  const code = await completeSetup(window, 'fr', async () => {
+    await window.getByTestId('setup-choose-backup-folder').click();
+    await expect(window.getByTestId('setup-backup-folder')).toBeVisible();
+  });
+  const backupFile = await backUpNow(window, backupFolder);
+  await app.close();
+
+  // Damage the first pages of the encrypted database (synthetic data only).
+  const fd = openSync(join(dataDir, 'clinic.db'), 'r+');
+  writeSync(fd, Buffer.alloc(8192, 0x5a), 0, 8192, 0);
+  closeSync(fd);
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  const recovery = window.getByTestId('recovery-screen');
+  await expect(recovery).toBeVisible({ timeout: 20_000 });
+  await expect(recovery).toHaveAttribute('data-reason', /database_unreadable|integrity_failed/);
+  await expect(window.getByRole('navigation')).toHaveCount(0);
+  await window.screenshot({ path: `test-results/recovery-fr-${process.platform}.png` });
+  // Only the recovery channels exist: the rest of the bridge is refused by the main process.
+  const refused = await window.evaluate(() =>
+    (globalThis as unknown as { dcm: { users: { list(): Promise<unknown> } } }).dcm.users.list(),
+  );
+  expect(refused).toEqual({ ok: false, error: { code: 'recovery_mode' } });
+  expect(diagnosticEvents(dataDir).map((e) => e.event)).toContain('recovery_mode_entered');
+
+  await restoreFrom(app, window, backupFile, code);
+  await restartAfterRestore(app, window);
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await expect(window.getByTestId('restore-notice')).toHaveAttribute('data-outcome', 'applied');
+  await login(window, ADMIN.username, ADMIN.password);
+  await expect(window.getByTestId('system-status')).toContainText('Opérationnelle');
+  // The damaged files are kept aside during the first start after the restore…
+  expect(readdirSync(dataDir).filter((f) => f.startsWith('pre-restore-'))).toHaveLength(1);
+  await stubDialogs(app, null);
+  await app.close();
+
+  // …and removed at the next start, once the restored database has proven itself.
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Connexion');
+  expect(readdirSync(dataDir).filter((f) => f.startsWith('pre-restore-'))).toEqual([]);
+  expect(diagnosticEvents(dataDir).map((e) => e.event)).toContain('restore_finalized');
+  await stubDialogs(app, null);
+  await app.close();
+});
+
+test('a receptionist cannot run, list or restore backups, even by calling the bridge', async () => {
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.getByRole('link', { name: /Administration/ }).click();
+  await window.getByRole('button', { name: 'Ajouter un utilisateur' }).click();
+  const form = window.getByRole('form', { name: 'Ajouter un utilisateur' });
+  await form.getByLabel('Nom affiché').fill('Accueil E2E');
+  await form.getByLabel('Identifiant').fill('accueil.e2e');
+  await form.locator('input[type="password"]').nth(0).fill('temporaire-accueil-1');
+  await form.locator('input[type="password"]').nth(1).fill('temporaire-accueil-1');
+  await form.getByLabel(/Secrétaire/).check();
+  await form.getByRole('button', { name: 'Créer le compte' }).click();
+  await expect(window.getByTestId('user-accueil.e2e')).toBeVisible();
+  await window.getByRole('button', { name: 'Se déconnecter' }).click();
+  await login(window, 'accueil.e2e', 'temporaire-accueil-1');
+  await expect(window.locator('input[type="password"]')).toHaveCount(3);
+  const pw = window.locator('input[type="password"]');
+  await pw.nth(0).fill('temporaire-accueil-1');
+  await pw.nth(1).fill('palmier-orange-port');
+  await pw.nth(2).fill('palmier-orange-port');
+  await window.locator('main form button[type="submit"]').click();
+  await expect(window.getByTestId('current-user')).toHaveText('Accueil E2E');
+
+  await expect(window.getByRole('link', { name: /Sauvegardes/ })).toHaveCount(0);
+  const refused = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: {
+          backup: { runNow(): Promise<unknown>; destinations(): Promise<unknown> };
+          restore: { chooseFile(c: string): Promise<unknown> };
+        };
+      }
+    ).dcm;
+    return [
+      await dcm.backup.runNow(),
+      await dcm.backup.destinations(),
+      await dcm.restore.chooseFile('admin'),
+      await dcm.restore.chooseFile('setup'),
+    ];
+  });
+  expect(refused).toEqual([
+    { ok: false, error: { code: 'forbidden' } },
+    { ok: false, error: { code: 'forbidden' } },
+    { ok: false, error: { code: 'forbidden' } },
+    // The anonymous setup restore closes for good once the clinic is set up.
+    { ok: false, error: { code: 'setup_complete' } },
+  ]);
   await app.close();
 });

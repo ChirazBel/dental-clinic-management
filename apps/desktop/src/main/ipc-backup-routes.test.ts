@@ -281,7 +281,7 @@ describe('backup and restore IPC', () => {
     await h.local.close();
   }, 30_000);
 
-  it('serves only the recovery routes in recovery mode', async () => {
+  it('serves only the recovery routes in recovery mode; every other channel says so', async () => {
     configureTrustedOrigins({ devServerUrl: null });
     const source = tempDir();
     const fixture = await createClinicFixture(source, randomBytes(32).toString('hex'));
@@ -318,7 +318,7 @@ describe('backup and restore IPC', () => {
       files: new FileHandles(),
     });
     expect(Object.keys(routes).sort()).toEqual(
-      [C.appMode, C.appRestart, C.preferencesGet, R.chooseFile, R.inspect, R.restore].sort(),
+      [...new Set([...Object.values(C), R.chooseFile, R.inspect, R.restore])].sort(),
     );
     const guard: AccessGuard = {
       setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
@@ -330,7 +330,17 @@ describe('backup and restore IPC', () => {
       gate: restartGate(mode),
     });
     const call = (channel: string, ...args: unknown[]) => dispatch(channel, sender(1), args);
-    expect(await call(C.usersList)).toEqual(denied('unknown_channel'));
+    for (const channel of [
+      C.usersList,
+      C.sessionState,
+      C.backupRunNow,
+      C.restoreStart,
+      C.setupRestoreStart,
+      C.recoveryIssue,
+      C.dataProtectionStatus,
+    ]) {
+      expect(await call(channel)).toEqual(denied('recovery_mode'));
+    }
     expect(await call(C.appMode)).toEqual({
       ok: true,
       value: { mode: 'recovery', reason: 'database_unreadable' },

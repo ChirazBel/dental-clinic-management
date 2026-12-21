@@ -180,6 +180,7 @@ async function startNormally(files: FileHandles): Promise<void> {
         ? { outcome: restored.outcome, backupId: restored.journal.backup_id }
         : null,
   });
+  mode.onRestartRequired(() => log.record('restore_staged', { code: 'ok' }));
 
   // Only the key's protection mode reaches the IPC layer, never the key itself.
   const guard = createAccessGuard(database.db, device, manager);
@@ -242,6 +243,7 @@ async function startNormally(files: FileHandles): Promise<void> {
 function startRecoveryMode(reason: RecoveryReason, files: FileHandles): void {
   log.record('recovery_mode_entered', { code: reason });
   mode = new AppModeState({ mode: 'recovery', reason });
+  mode.onRestartRequired(() => log.record('restore_staged', { code: 'ok' }));
   const guard: AccessGuard = {
     setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
     current: () => Promise.resolve(null),

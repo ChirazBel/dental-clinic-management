@@ -185,7 +185,9 @@ function WelcomeStep({ onNext, onRestore }: { onNext(): void; onRestore(): void 
           }))}
         />
       </div>
-      <Button onClick={onNext}>{t('setup.startNew')}</Button>
+      <Button onClick={onNext} data-testid="setup-start-new">
+        {t('setup.startNew')}
+      </Button>
       <div className="flex flex-col gap-2 rounded-lg bg-muted p-3">
         <p className="text-xs text-muted-foreground">{t('setup.restoreExisting')}</p>
         <Button

@@ -130,7 +130,8 @@
       "restore_failed": "La restauration a échoué ; les données actuelles sont inchangées.",
       "file_not_found": "Choisissez de nouveau le fichier.",
       "restart_required": "Redémarrez l'application pour terminer la restauration.",
-      "restart_not_required": "Aucun redémarrage n'est nécessaire."
+      "restart_not_required": "Aucun redémarrage n'est nécessaire.",
+      "recovery_mode": "L'application est en mode récupération : restaurez une sauvegarde."
     }
   },
   "admin": {

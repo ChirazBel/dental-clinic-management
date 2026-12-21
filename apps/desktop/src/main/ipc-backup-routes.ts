@@ -38,6 +38,7 @@ export interface NativeDialogs {
 /** Application mode, shared by the route tables and the main process. */
 export class AppModeState {
   private current: AppModeView;
+  private readonly listeners: (() => void)[] = [];
   constructor(initial: AppModeView) {
     this.current = initial;
   }
@@ -46,6 +47,11 @@ export class AppModeState {
   }
   markRestartRequired(): void {
     this.current = { mode: 'restart_required' };
+    for (const listener of this.listeners) listener();
+  }
+  /** Called once a restore is staged (diagnostics). */
+  onRestartRequired(listener: () => void): void {
+    this.listeners.push(listener);
   }
   get restartRequired(): boolean {
     return this.current.mode === 'restart_required';
@@ -232,7 +238,18 @@ export function recoveryModeRoutes(
 ): IpcRoutes {
   const files = ctx.files ?? new FileHandles();
   const pub: Access = { kind: 'public' };
+  // Every other channel answers a structured `recovery_mode` error instead of having no
+  // handler (an Electron exception in the renderer). Nothing behind them is reachable.
+  const unavailable: IpcRoutes = Object.fromEntries(
+    Object.values(C).map((channel) => [
+      channel,
+      route<unknown[], never>(pub, z.array(z.unknown()), () =>
+        Promise.reject(new DomainError('recovery_mode')),
+      ),
+    ]),
+  );
   return {
+    ...unavailable,
     ...appRoutes(ctx),
     [C.preferencesGet]: route(pub, none, () => Promise.resolve(DEFAULT_PREFERENCES)),
     ...restoreRoutes(

@@ -59,6 +59,7 @@ const KNOWN = new Set([
   'restore_failed',
   'file_not_found',
   'restart_required',
+  'recovery_mode',
   'restart_not_required',
 ]);
 

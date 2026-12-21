@@ -1,0 +1,226 @@
+/**
+ * Cross-platform backup compatibility (docs/PHASE2_PLAN.md, scenario S14), run by CI:
+ *
+ *   tsx scripts/cross-os-backup.ts create <out-dir>
+ *     Builds a synthetic clinic (invented data only), backs it up with the production backup
+ *     service and writes `<out-dir>/<platform>-<arch>/` with the `.dcmbackup` file and
+ *     `expected.json` (what the restore must find, and the synthetic recovery code).
+ *
+ *   tsx scripts/cross-os-backup.ts restore <in-dir>
+ *     Restores every backup found under <in-dir> (one per operating system) on this machine:
+ *     stage with the recovery code (this computer has never seen the backup's key), apply the
+ *     journal, then open the database and check its content, accounts, schema, audit chain
+ *     and new device identity.
+ *
+ * The OS credential store is replaced by the reversible fake used in unit tests: what this
+ * checks is the portability of the backup file, the encrypted database and the migrations
+ * between Windows, macOS and Linux. The real OS key protection of a restore is exercised by
+ * the Electron end-to-end tests on each operating system.
+ */
+import { randomBytes } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BackupService } from '../src/main/backup/backup-service';
+import { verifyInstallation } from '../src/main/backup/installation';
+import { applyPendingRestore } from '../src/main/backup/restore-journal';
+import { memoryThrottle, RestoreService } from '../src/main/backup/restore-service';
+import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
+import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
+import { authenticate } from '../src/main/services/accounts';
+import { verifyAuditChain } from '../src/main/services/audit';
+import { DeviceContext } from '../src/main/services/device';
+import {
+  createClinicFixture,
+  FIXTURE_MARKER,
+  FIXTURE_PASSWORD,
+} from '../src/main/test-fixtures/clinic-fixture';
+import { fakeOs } from '../src/main/test-fixtures/fake-os';
+
+interface Expected {
+  platform: string;
+  arch: string;
+  /** Synthetic recovery code of the synthetic clinic (test data, not a secret). */
+  recoveryCode: string;
+  clinicId: string;
+  sourceDeviceId: string;
+  sourceKeyHex: string;
+  schemaVersion: string;
+  users: number;
+  auditEntries: number;
+}
+
+const access = { os: fakeOs(), allowInsecureDevKey: false };
+
+function say(message: string): void {
+  process.stdout.write(`${message}\n`);
+}
+
+function fail(message: string): never {
+  console.error(`CROSS-OS BACKUP FAILED: ${message}`);
+  process.exit(1);
+}
+
+async function create(outDir: string): Promise<void> {
+  const work = mkdtempSync(join(tmpdir(), 'dcm-xos-create-'));
+  try {
+    const dataDir = join(work, 'data');
+    mkdirSync(dataDir);
+    const keyHex = randomBytes(32).toString('hex');
+    const fixture = await createClinicFixture(dataDir, keyHex, new Date());
+    const target = join(outDir, `${process.platform}-${process.arch}`);
+    mkdirSync(target, { recursive: true });
+    const service = new BackupService({
+      db: fixture.local.db,
+      raw: fixture.local.raw,
+      dbKeyHex: keyHex,
+      dataDir,
+      device: fixture.device,
+      appVersion: 'cross-os',
+    });
+    await service.addDestination(null, { path: target });
+    const [result] = await service.run({ kind: 'manual', userId: null });
+    if (result?.status !== 'verified') fail(`backup not verified: ${JSON.stringify(result)}`);
+    const users = await fixture.local.db
+      .selectFrom('user_account')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .executeTakeFirstOrThrow();
+    const audit = await fixture.local.db
+      .selectFrom('audit_log')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .executeTakeFirstOrThrow();
+    const expected: Expected = {
+      platform: process.platform,
+      arch: process.arch,
+      recoveryCode: fixture.recoveryCode,
+      clinicId: fixture.clinicId,
+      sourceDeviceId: fixture.device.deviceId,
+      sourceKeyHex: keyHex,
+      schemaVersion: (await currentSchemaVersion(fixture.local.db)) ?? 'none',
+      users: Number(users.n),
+      auditEntries: Number(audit.n),
+    };
+    await fixture.local.close();
+    writeFileSync(join(target, 'expected.json'), JSON.stringify(expected, null, 2));
+    const files = readdirSync(target);
+    if (files.some((f) => f.endsWith('.partial'))) fail('a partial file was left behind');
+    for (const f of files.filter((name) => name.endsWith('.dcmbackup'))) {
+      const bytes = readFileSync(join(target, f));
+      if (bytes.includes(Buffer.from(FIXTURE_MARKER))) fail('plaintext marker in the backup');
+      if (bytes.includes(Buffer.from('SQLite format 3'))) fail('plaintext SQLite in the backup');
+    }
+    say(`OK: backup created and verified on ${process.platform}-${process.arch}.`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function restoreOne(dir: string): Promise<void> {
+  const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected;
+  const backups = readdirSync(dir).filter((f) => f.endsWith('.dcmbackup'));
+  if (backups.length !== 1) fail(`${dir}: expected one backup, found ${backups.length}`);
+  const file = join(dir, backups[0]!);
+  const label = `${expected.platform}-${expected.arch} → ${process.platform}-${process.arch}`;
+  const work = mkdtempSync(join(tmpdir(), 'dcm-xos-restore-'));
+  try {
+    const restore = new RestoreService({
+      dataDir: work,
+      current: null,
+      throttle: memoryThrottle(),
+      ...access,
+    });
+    const summary = await restore.inspect(file);
+    if (!summary.compatible || !summary.needsRecoveryCode)
+      fail(`${label}: unexpected summary ${JSON.stringify(summary)}`);
+    await restore.stage({
+      file,
+      recoveryCode: expected.recoveryCode,
+      entryPoint: 'setup',
+      userId: null,
+    });
+    const applied = await applyPendingRestore(work, {
+      verify: () => verifyInstallation(work, access),
+    });
+    if (applied.outcome !== 'applied') fail(`${label}: restore ${applied.outcome}`);
+
+    const key = await loadOrCreateDatabaseKey({
+      file: join(work, 'keystore.json'),
+      existingDatabaseFile: join(work, 'clinic.db'),
+      ...access,
+    });
+    const local = await openDatabase({ file: join(work, 'clinic.db'), keyHex: key.hex });
+    try {
+      const marker = await local.db
+        .selectFrom('app_setting')
+        .select('value')
+        .where('key', '=', 'test.marker')
+        .executeTakeFirst();
+      if (marker?.value !== JSON.stringify(FIXTURE_MARKER)) fail(`${label}: content differs`);
+      const login = await authenticate(
+        local.db,
+        await DeviceContext.load(local.db),
+        'admin.test',
+        FIXTURE_PASSWORD,
+        new Date(),
+      );
+      if (!login.ok) fail(`${label}: the backed-up account cannot log in`);
+      const schema = await currentSchemaVersion(local.db);
+      if (schema !== expected.schemaVersion)
+        fail(`${label}: schema ${schema}, expected ${expected.schemaVersion}`);
+      const device = await DeviceContext.load(local.db);
+      if (device.deviceId === expected.sourceDeviceId) fail(`${label}: device identity reused`);
+      const chain = await verifyAuditChain(local.db);
+      if (!chain.valid) fail(`${label}: audit chain invalid after restore`);
+      const users = await local.db
+        .selectFrom('user_account')
+        .select((eb) => eb.fn.countAll<number>().as('n'))
+        .executeTakeFirstOrThrow();
+      if (Number(users.n) !== expected.users) fail(`${label}: user count differs`);
+    } finally {
+      await local.close();
+    }
+    // The source computer's database key does not open the restored database.
+    let sourceKeyOpens = true;
+    try {
+      openEncryptedRaw(join(work, 'clinic.db'), expected.sourceKeyHex).close();
+    } catch {
+      sourceKeyOpens = false;
+    }
+    if (sourceKeyOpens) fail(`${label}: the source key still opens the restored database`);
+    say(`OK: ${label}`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function restoreAll(inDir: string): Promise<void> {
+  const dirs = readdirSync(inDir, { recursive: true })
+    .map(String)
+    .filter((p) => p.endsWith('expected.json'))
+    .map((p) => join(inDir, p, '..'));
+  if (dirs.length === 0) fail(`no backups found under ${inDir}`);
+  for (const dir of dirs) await restoreOne(dir);
+  const platforms = dirs.map(
+    (d) => (JSON.parse(readFileSync(join(d, 'expected.json'), 'utf8')) as Expected).platform,
+  );
+  const required = (process.env.DCM_CROSS_OS_REQUIRED ?? '').split(',').filter(Boolean);
+  for (const platform of required) {
+    if (!platforms.includes(platform)) fail(`no backup from ${platform} was restored`);
+  }
+  say(`OK: restored ${dirs.length} backup(s) from ${[...new Set(platforms)].join(', ')}.`);
+}
+
+const [command, dir] = process.argv.slice(2);
+if (!dir || (command !== 'create' && command !== 'restore')) {
+  fail('usage: cross-os-backup.ts create|restore <dir>');
+}
+if (command === 'restore' && !existsSync(dir)) fail(`${dir} does not exist`);
+await (command === 'create' ? create(dir) : restoreAll(dir));

@@ -10,7 +10,10 @@
  *    trusted-origin check), as recorded in the app's diagnostic log;
  *  - the native Argon2id module for this OS and CPU architecture loads from the packaged
  *    archive and passes its known-answer test with the production parameters;
- *  - Electron fuses (including grantFileProtocolExtraPrivileges=false) do not prevent startup.
+ *  - Electron fuses (including grantFileProtocolExtraPrivileges=false) do not prevent startup;
+ *  - after the app is killed (unclean shutdown), the next start runs a full integrity check;
+ *  - with a damaged database file, the app opens its recovery screen instead of crashing
+ *    (the renderer connects in recovery mode).
  *
  * Evidence comes from files the application writes in normal operation (key file, database,
  * logs/diagnostics.log); the application contains no code that exists only for this test.
@@ -22,7 +25,16 @@
  * can never touch a real installation's data. It deletes only the directory it created.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -76,20 +88,38 @@ console.log(`Launching ${executable}`);
 // Development switches that a packaged build must ignore. If it honoured them, the key file
 // would appear in the decoy directory or be stored unprotected.
 const decoyDir = join(tmpdir(), `dcm-smoke-decoy-${process.pid}`);
-const child = spawn(executable, args, {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  env: {
-    ...process.env,
-    DCM_DATA_DIR: decoyDir,
-    DCM_INSECURE_DEV_KEYSTORE: '1',
-    ELECTRON_RENDERER_URL: 'http://localhost:1/',
-  },
-});
+let child;
 let output = '';
-child.stdout.on('data', (d) => (output += d));
-child.stderr.on('data', (d) => (output += d));
 let exitCode = null;
-child.on('exit', (code) => (exitCode = code ?? -1));
+function start() {
+  output = '';
+  exitCode = null;
+  child = spawn(executable, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      DCM_DATA_DIR: decoyDir,
+      DCM_INSECURE_DEV_KEYSTORE: '1',
+      ELECTRON_RENDERER_URL: 'http://localhost:1/',
+    },
+  });
+  child.stdout.on('data', (d) => (output += d));
+  child.stderr.on('data', (d) => (output += d));
+  child.on('exit', (code) => (exitCode = code ?? -1));
+}
+/** Kills the app without letting it shut down (no will-quit: an unclean shutdown). */
+async function kill() {
+  if (exitCode === null) {
+    const exited = new Promise((r) => child.once('exit', r));
+    child.kill('SIGKILL');
+    await exited;
+  }
+  child.stdout.destroy();
+  child.stderr.destroy();
+  // Let Chromium helper processes go and the database files be released (Windows).
+  await sleep(3000);
+}
+start();
 
 /** Lifecycle events from the diagnostic log the app keeps in its data directory. */
 function diagnosticEvents() {
@@ -104,8 +134,22 @@ function diagnosticEvents() {
 }
 const hasEvent = (name) => diagnosticEvents().some((e) => e.event === name);
 
-const deadline = Date.now() + 90_000;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let deadline = Date.now() + 90_000;
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+/** Waits for a diagnostic event logged after the first `skip` events. */
+async function waitForEvent(name, skip) {
+  for (;;) {
+    const found = diagnosticEvents()
+      .slice(skip)
+      .find((e) => e.event === name);
+    if (found) return found;
+    if (exitCode !== null) fail(`app exited with code ${exitCode} before ${name}:\n${output}`);
+    if (Date.now() > deadline) fail(`no ${name} within 90 s:\n${output}`);
+    await sleep(500);
+  }
+}
 
 try {
   if (expectRefusal) {
@@ -149,13 +193,45 @@ try {
     console.log(
       `OK: packaged app started, OS-protected key, encrypted database, renderer connected, Argon2id known-answer test passed (${expectedPlatform}).`,
     );
+
+    // Unclean shutdown: the next start must run a full integrity check, then start normally.
+    await kill();
+    let skip = diagnosticEvents().length;
+    deadline = Date.now() + 90_000;
+    start();
+    const integrity = await waitForEvent('integrity_checked', skip);
+    if (integrity.code !== 'full')
+      fail(`after an unclean shutdown the integrity check was ${JSON.stringify(integrity)}`);
+    await waitForEvent('renderer_ready', skip);
+    console.log('OK: unclean shutdown detected, full integrity check passed.');
+
+    // Damaged database (synthetic, empty clinic): the recovery screen, not a crash.
+    await kill();
+    const fd = openSync(join(dataDir, 'clinic.db'), 'r+');
+    writeSync(fd, Buffer.alloc(8192, 0x5a), 0, 8192, 0);
+    closeSync(fd);
+    skip = diagnosticEvents().length;
+    deadline = Date.now() + 90_000;
+    start();
+    const recovery = await waitForEvent('recovery_mode_entered', skip);
+    if (!['database_unreadable', 'integrity_failed'].includes(recovery.code))
+      fail(`unexpected recovery reason ${JSON.stringify(recovery)}`);
+    await waitForEvent('renderer_ready', skip);
+    if (
+      diagnosticEvents()
+        .slice(skip)
+        .some((e) => e.event === 'ipc_rejected')
+    )
+      fail('the app rejected its own renderer in recovery mode');
+    await sleep(3000);
+    if (exitCode !== null) fail(`app exited in recovery mode with code ${exitCode}`);
+    // The damaged file is never deleted or replaced by recovery mode itself.
+    if (!existsSync(join(dataDir, 'clinic.db'))) fail('recovery mode removed the database file');
+    console.log(`OK: damaged database opens the recovery screen (${recovery.code}).`);
   }
 } finally {
-  if (exitCode === null) child.kill();
   // Chromium helper processes can keep the pipes open; do not wait for them.
-  child.stdout.destroy();
-  child.stderr.destroy();
-  await sleep(1500);
+  await kill();
   rmSync(dataDir, { recursive: true, force: true });
   rmSync(decoyDir, { recursive: true, force: true });
 }

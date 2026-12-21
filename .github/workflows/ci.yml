@@ -102,3 +102,55 @@ jobs:
       - name: Launch packaged application
         if: runner.os != 'Linux'
         run: node apps/desktop/scripts/smoke-packaged.mjs
+
+  # S14: a backup made on any supported OS restores on every other one (and on Linux, which
+  # receives backups for support and testing). Synthetic data only.
+  backup-create:
+    name: Cross-OS backup — create (${{ matrix.os }})
+    needs: [unit]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Create and verify a backup of a synthetic clinic
+        working-directory: apps/desktop
+        run: npx tsx scripts/cross-os-backup.ts create ${{ runner.temp }}/cross-os
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-backup-${{ matrix.os }}
+          path: ${{ runner.temp }}/cross-os/
+          if-no-files-found: error
+          retention-days: 7
+
+  backup-restore:
+    name: Cross-OS backup — restore all (${{ matrix.os }})
+    needs: [backup-create]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cross-os-backup-*
+          path: ${{ runner.temp }}/cross-os
+      - name: Restore the Windows, macOS and Linux backups on this OS
+        working-directory: apps/desktop
+        env:
+          DCM_CROSS_OS_REQUIRED: win32,darwin,linux
+        run: npx tsx scripts/cross-os-backup.ts restore ${{ runner.temp }}/cross-os

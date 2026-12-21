@@ -13,6 +13,12 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import {
+  assessOsProtection,
+  weaknessOf,
+  type OsProtectionAssessment,
+  type OsProtectionRejection,
+} from './os-protection';
 
 /**
  * The subset of Electron's safeStorage used here, injectable for tests.
@@ -51,7 +57,11 @@ export class KeystoreError extends Error {
       | 'corrupt_key_file'
       | 'protection_mismatch'
       | 'key_missing_for_existing_database'
-      | 'os_decrypt_failed',
+      | 'os_decrypt_failed'
+      /** The key file decrypts with a key published in Chromium's source (T2.33). */
+      | 'weak_key_protection',
+    /** Why OS protection was refused (T2.33), when that is the cause. A code, never a value. */
+    readonly reason?: OsProtectionRejection,
   ) {
     super(message);
     this.name = 'KeystoreError';
@@ -75,6 +85,8 @@ export interface KeystoreOptions {
    * automated tests on machines without a credential store; never enabled in packaged builds.
    */
   allowInsecureDevKey: boolean;
+  /** Platform rules for weak formats; defaults to the running platform (tests override it). */
+  platform?: NodeJS.Platform;
   /**
    * The database the key is for. If it already exists while the key file does not, the key
    * was lost: generating a new key would only produce a key that cannot open it, and would
@@ -83,12 +95,20 @@ export interface KeystoreOptions {
   existingDatabaseFile?: string;
 }
 
-/** True when the OS can really protect a key (not Linux's hard-coded `basic_text` fallback). */
-export async function osProtectionUsable(os: OsCredentialProtection): Promise<boolean> {
-  if (!(await os.isAsyncEncryptionAvailable())) return false;
-  // On Linux without a keyring Electron falls back to a hard-coded password: not real protection.
-  const backend = os.getSelectedStorageBackend?.();
-  return backend === undefined || backend !== 'basic_text';
+/**
+ * Whether the OS really protects a key: encryption available, not Linux's hard-coded
+ * `basic_text` store, and a probe ciphertext that no published Chromium key decrypts (T2.33).
+ * The backend name alone is not trusted.
+ */
+export async function osProtectionUsable(
+  os: OsCredentialProtection,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean> {
+  return (await assessOsProtection(os, platform)).usable;
+}
+
+function unavailable(assessment: OsProtectionAssessment): OsProtectionRejection | undefined {
+  return assessment.usable ? undefined : assessment.reason;
 }
 
 function atomicWrite(file: string, content: string): void {
@@ -115,9 +135,17 @@ async function osDecrypt(
  * compared before the file is replaced, and the replacement is atomic, so a failure at any
  * point leaves the previous, working key file in place.
  */
-async function rewrapKey(os: OsCredentialProtection, file: string, hex: string): Promise<boolean> {
+async function rewrapKey(
+  os: OsCredentialProtection,
+  file: string,
+  hex: string,
+  platform: NodeJS.Platform,
+): Promise<boolean> {
   try {
-    const data = (await os.encryptStringAsync(hex)).toString('base64');
+    const ciphertext = await os.encryptStringAsync(hex);
+    // Never replace a key file with one wrapped by a published key (T2.33).
+    if (weaknessOf(ciphertext, hex, platform)) return false;
+    const data = ciphertext.toString('base64');
     const check = await os.decryptStringAsync(Buffer.from(data, 'base64'));
     if (check.result !== hex) return false;
     const keyFile: KeyFile = { version: 1, protection: 'os', data };
@@ -133,7 +161,8 @@ async function readKeyFile(
   file: string,
   os: OsCredentialProtection,
   allowInsecureDevKey: boolean,
-  usable: boolean,
+  assessment: OsProtectionAssessment,
+  platform: NodeJS.Platform,
 ): Promise<{ hex: string; protection: KeyProtection; shouldReEncrypt: boolean }> {
   let parsed: KeyFile;
   try {
@@ -147,13 +176,31 @@ async function readKeyFile(
   let hex: string;
   let shouldReEncrypt = false;
   if (parsed.protection === 'os') {
-    if (!usable) {
+    // Never read (and so never offer recovery or a restore) through a store that does not
+    // really protect keys: a key written now would be readable by anyone (T2.33). A failed
+    // round trip alone is not such a store: an OS that cannot encrypt for a moment can still
+    // decrypt the existing key (its re-encryption then fails without replacing the file), and
+    // one that cannot decrypt fails on the key file itself just below.
+    if (!assessment.usable && assessment.reason !== 'roundtrip_failed') {
       throw new KeystoreError(
         'Key is OS-protected but OS protection is unavailable',
         'os_protection_unavailable',
+        assessment.reason,
       );
     }
     ({ result: hex, shouldReEncrypt } = await osDecrypt(os, parsed.data));
+    // A key file wrapped by a published key (written by an earlier launch under a fallback
+    // provider) has been readable by anyone who copied it: it is not used (T2.33).
+    const weakness = KEY_RE.test(hex)
+      ? weaknessOf(Buffer.from(parsed.data, 'base64'), hex, platform)
+      : null;
+    if (weakness) {
+      throw new KeystoreError(
+        'The key file is protected by a published key',
+        'weak_key_protection',
+        weakness,
+      );
+    }
   } else if (parsed.protection === 'insecure-dev') {
     if (!allowInsecureDevKey) {
       throw new KeystoreError('Refusing an unprotected development key', 'protection_mismatch');
@@ -174,33 +221,38 @@ export async function readDatabaseKey(options: {
   file: string;
   os: OsCredentialProtection;
   allowInsecureDevKey: boolean;
+  platform?: NodeJS.Platform;
 }): Promise<{ hex: string; protection: KeyProtection }> {
   if (!existsSync(options.file)) {
     throw new KeystoreError('The key file is missing', 'key_missing_for_existing_database');
   }
-  const usable = await osProtectionUsable(options.os);
+  const platform = options.platform ?? process.platform;
+  const assessment = await assessOsProtection(options.os, platform);
   const { hex, protection } = await readKeyFile(
     options.file,
     options.os,
     options.allowInsecureDevKey,
-    usable,
+    assessment,
+    platform,
   );
   return { hex, protection };
 }
 
 export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise<DatabaseKey> {
   const { file, os, allowInsecureDevKey } = options;
-  const usable = await osProtectionUsable(os);
+  const platform = options.platform ?? process.platform;
+  const assessment = await assessOsProtection(os, platform);
 
   if (existsSync(file)) {
     const { hex, protection, shouldReEncrypt } = await readKeyFile(
       file,
       os,
       allowInsecureDevKey,
-      usable,
+      assessment,
+      platform,
     );
     let rewrap: DatabaseKey['rewrap'] = 'none';
-    if (shouldReEncrypt) rewrap = (await rewrapKey(os, file, hex)) ? 'done' : 'failed';
+    if (shouldReEncrypt) rewrap = (await rewrapKey(os, file, hex, platform)) ? 'done' : 'failed';
     return { hex, protection, rewrap };
   }
 
@@ -212,19 +264,31 @@ export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise
   }
 
   const hex = randomBytes(32).toString('hex');
-  const keyFile = await protectKey(os, usable, allowInsecureDevKey, hex);
+  const keyFile = await protectKey(os, assessment, allowInsecureDevKey, hex, platform);
   atomicWrite(file, JSON.stringify(keyFile));
   return { hex, protection: keyFile.protection, rewrap: 'none' };
 }
 
 async function protectKey(
   os: OsCredentialProtection,
-  usable: boolean,
+  assessment: OsProtectionAssessment,
   allowInsecureDevKey: boolean,
   hex: string,
+  platform: NodeJS.Platform,
 ): Promise<KeyFile> {
-  if (usable) {
-    const data = (await os.encryptStringAsync(hex)).toString('base64');
+  if (assessment.usable) {
+    const ciphertext = await os.encryptStringAsync(hex);
+    // The probe passed, but the key itself is checked too: nothing written under a published
+    // key, whatever the provider did between the two calls (T2.33).
+    const weakness = weaknessOf(ciphertext, hex, platform);
+    if (weakness) {
+      throw new KeystoreError(
+        'The OS wrapped the key with a published key',
+        'os_protection_unavailable',
+        weakness,
+      );
+    }
+    const data = ciphertext.toString('base64');
     // Never write a key file that cannot be read back: the database would be lost with it.
     const check = await osDecrypt(os, data);
     if (check.result !== hex) {
@@ -236,6 +300,7 @@ async function protectKey(
   throw new KeystoreError(
     'The operating system cannot protect the database key (no credential store available)',
     'os_protection_unavailable',
+    unavailable(assessment),
   );
 }
 
@@ -248,12 +313,20 @@ export async function writeProtectedKeyFile(options: {
   os: OsCredentialProtection;
   allowInsecureDevKey: boolean;
   hex: string;
+  platform?: NodeJS.Platform;
 }): Promise<KeyProtection> {
   if (!KEY_RE.test(options.hex)) {
     throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
   }
-  const usable = await osProtectionUsable(options.os);
-  const keyFile = await protectKey(options.os, usable, options.allowInsecureDevKey, options.hex);
+  const platform = options.platform ?? process.platform;
+  const assessment = await assessOsProtection(options.os, platform);
+  const keyFile = await protectKey(
+    options.os,
+    assessment,
+    options.allowInsecureDevKey,
+    options.hex,
+    platform,
+  );
   atomicWrite(options.file, JSON.stringify(keyFile));
   return keyFile.protection;
 }

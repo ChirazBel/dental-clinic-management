@@ -103,8 +103,9 @@ describe('first start (T2.32)', () => {
     broken.decryptStringAsync = async (b) => {
       calls += 1;
       const r = await decrypt(b);
-      // protectKey's read-back passes; the later read returns another (valid-looking) key.
-      return calls === 1 ? r : { ...r, result: 'cd'.repeat(32) };
+      // The protection probe and protectKey's read-back pass; the later read returns another
+      // (valid-looking) key.
+      return calls <= 2 ? r : { ...r, result: 'cd'.repeat(32) };
     };
     const error = await prepareFirstRun(
       options(dataDir, { access: { os: broken, allowInsecureDevKey: false } }),

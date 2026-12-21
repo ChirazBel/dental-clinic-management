@@ -24,16 +24,21 @@ import {
 // Launch the app directory (not the bundle) so Electron reads package.json for name and version.
 const appDir = join(import.meta.dirname, '..');
 const isLinux = process.platform === 'linux';
-
 /**
- * Launches the built application against an isolated, empty data directory.
- * Windows uses the real OS key protection (DPAPI). On macOS, Playwright's Electron loader adds
- * Chromium's `--use-mock-keychain`, so the E2E app uses a mock Keychain; the real Keychain is
- * covered by the packaged-app test (scripts/smoke-packaged.mjs). Linux CI machines
- * have no keyring, so the explicit development keystore is enabled there; the database is
- * still encrypted.
+ * Whether the E2E app has real OS key protection. Playwright's Electron loader adds Chromium's
+ * `--use-mock-keychain` and `--password-store=basic` to every launch. Windows DPAPI ignores
+ * both. On macOS the mock keychain wraps keys with a published password and on Linux the basic
+ * store is hard-coded: the application refuses both (T2.33, see the test below), so those E2E
+ * runs use the explicit development keystore (the database is still encrypted). The real
+ * Keychain is covered by the packaged-app test (scripts/smoke-packaged.mjs).
  */
-async function launch(dataDir: string): Promise<ElectronApplication> {
+const osProtected = process.platform === 'win32';
+
+/** Launches the built application against an isolated, empty data directory. */
+async function launch(
+  dataDir: string,
+  options: { insecureDevKey?: boolean } = {},
+): Promise<ElectronApplication> {
   // Chromium's network log records every host resolution and outgoing connection made by the
   // browser process, including requests that bypass session.webRequest (spell-check
   // dictionaries, component updates). afterEach asserts that there were none.
@@ -44,7 +49,7 @@ async function launch(dataDir: string): Promise<ElectronApplication> {
     env: {
       ...process.env,
       DCM_DATA_DIR: dataDir,
-      DCM_INSECURE_DEV_KEYSTORE: isLinux ? '1' : '0',
+      DCM_INSECURE_DEV_KEYSTORE: (options.insecureDevKey ?? !osProtected) ? '1' : '0',
       ELECTRON_RENDERER_URL: '',
     },
   });
@@ -330,7 +335,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   expect(firstRun).not.toContain('first_run_failed');
   expect(
     diagnosticEvents(dataDir).find((e) => e.event === 'first_run_key_verified')?.['code'],
-  ).toBe(isLinux ? 'insecure_dev' : 'fresh_process');
+  ).toBe(osProtected ? 'fresh_process' : 'insecure_dev');
   await window.screenshot({ path: `test-results/setup-fr-${process.platform}.png` });
   const code = await completeSetup(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
@@ -346,15 +351,15 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   };
   await expect(window.getByTestId('app-version')).toHaveText(version);
 
-  // Key protection: the OS credential store (Windows: DPAPI; macOS E2E: Chromium's mock keychain).
+  // Key protection: the OS credential store (Windows: DPAPI); see `osProtected`.
   await expect(window.getByTestId('key-protection')).toHaveAttribute(
     'data-protection',
-    isLinux ? 'insecure-dev' : 'os',
+    osProtected ? 'os' : 'insecure-dev',
   );
   const keyFile = JSON.parse(readFileSync(join(dataDir, 'keystore.json'), 'utf8')) as {
     protection: string;
   };
-  expect(keyFile.protection).toBe(isLinux ? 'insecure-dev' : 'os');
+  expect(keyFile.protection).toBe(osProtected ? 'os' : 'insecure-dev');
 
   // The database file on disk is encrypted.
   const dbFile = join(dataDir, 'clinic.db');
@@ -419,6 +424,29 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await app.close();
 });
 
+test("refuses Playwright's fallback key stores: no key, no database, no window (T2.33)", async () => {
+  // macOS: --use-mock-keychain (published password "mock_password"); Linux: the basic store.
+  // Windows DPAPI is not affected by these switches.
+  test.skip(osProtected, 'DPAPI ignores the mock-keychain and password-store switches');
+  const app = await launch(dataDir, { insecureDevKey: false });
+  const events = () => diagnosticEvents(dataDir).map((e) => `${e.event}:${e['code'] ?? ''}`);
+  await expect
+    .poll(events, { timeout: 60_000 })
+    .toContain('startup_failed:os_protection_unavailable');
+  // The real Electron binary: the key the mock keychain gives is recognised as a published one.
+  expect(events()).toContain(
+    `os_protection_rejected:${isLinux ? 'basic_text_backend' : 'public_key'}`,
+  );
+  expect(events().some((e) => e.startsWith('renderer_ready'))).toBe(false);
+  for (const file of ['keystore.json', 'clinic.db', 'clinic.db.firstrun']) {
+    expect(existsSync(join(dataDir, file)), file).toBe(false);
+  }
+  // The native error box blocks the main process: end it from outside.
+  const closed = app.waitForEvent('close', { timeout: 30_000 });
+  app.process().kill('SIGKILL');
+  await closed;
+});
+
 test('the renderer cannot read local files or leave its origin', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
@@ -469,8 +497,8 @@ test('the renderer cannot read local files or leave its origin', async () => {
 });
 
 test('opens a database whose key file was written with the deprecated synchronous API', async () => {
-  // Only meaningful with OS protection (Windows DPAPI; macOS: the mock keychain under Playwright).
-  test.skip(isLinux, 'Linux CI has no OS credential store');
+  // Only meaningful with OS protection (Windows DPAPI under Playwright; see `osProtected`).
+  test.skip(!osProtected, 'no real OS key store under Playwright on this platform');
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
   await completeSetup(window);
@@ -832,8 +860,8 @@ test('a first start killed before its key is verified never leaves setup on an u
     )
     .toBe(true);
   await killHard(app);
-  // clinic.db exists only once its key was verified (on Linux CI, with the development key, the
-  // first start can finish before the kill lands; on Windows and macOS it is still verifying).
+  // clinic.db exists only once its key was verified (on macOS and Linux, with the development
+  // key, the first start can finish before the kill lands; on Windows it is still verifying).
   if (existsSync(join(dataDir, 'clinic.db'))) {
     expect(diagnosticEvents(dataDir).map((e) => e.event)).toContain('first_run_key_verified');
   }

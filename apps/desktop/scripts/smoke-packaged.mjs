@@ -92,7 +92,9 @@ if (existsSync(dataDir) && readdirSync(dataDir).length > 0)
   fail(`refusing to run: ${dataDir} is not empty (it may hold real data)`);
 
 const expectRefusal = process.platform === 'linux';
-const args = process.platform === 'linux' ? ['--no-sandbox'] : [];
+// No arguments: a packaged build refuses any (T2.33). On Ubuntu 24.04 CI the Chromium sandbox
+// needs unprivileged user namespaces, which the workflow enables instead of `--no-sandbox`.
+const args = [];
 console.log(`Launching ${executable}`);
 // Development switches that a packaged build must ignore. If it honoured them, the key file
 // would appear in the decoy directory or be stored unprotected.

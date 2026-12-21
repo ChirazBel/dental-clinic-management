@@ -59,9 +59,22 @@ export function applyAppHardening(): void {
       ses.webRequest.onBeforeRequest((details, callback) => {
         callback({ cancel: !isAllowedRequestUrl(details.url) });
       });
+      // Spell checking uses the operating system's checker on Windows and macOS (nothing is
+      // downloaded). Elsewhere Chromium's built-in Hunspell checker would download dictionaries
+      // from Google (redirector.gvt1.com/edgedl/chrome/dict/...) at startup: the app makes no
+      // network requests except synchronisation, so it is switched off there.
+      if (!usesOsSpellChecker()) {
+        ses.setSpellCheckerEnabled(false);
+        ses.setSpellCheckerLanguages([]);
+      }
       if (app.isPackaged) Menu.setApplicationMenu(productionMenu());
     })
     .catch(() => undefined);
+}
+
+/** Windows and macOS spell check through the operating system; text fields use it there. */
+export function usesOsSpellChecker(platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' || platform === 'darwin';
 }
 
 /**

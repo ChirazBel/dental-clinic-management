@@ -21,8 +21,13 @@ const isLinux = process.platform === 'linux';
  * still encrypted.
  */
 async function launch(dataDir: string): Promise<ElectronApplication> {
+  // Chromium's network log records every host resolution and outgoing connection made by the
+  // browser process, including requests that bypass session.webRequest (spell-check
+  // dictionaries, component updates). afterEach asserts that there were none.
+  const netLog = `${dataDir}-net-${netLogs.length}.json`;
+  netLogs.push(netLog);
   return electron.launch({
-    args: [...(isLinux ? ['--no-sandbox'] : []), appDir],
+    args: [...(isLinux ? ['--no-sandbox'] : []), `--log-net-log=${netLog}`, appDir],
     env: {
       ...process.env,
       DCM_DATA_DIR: dataDir,
@@ -105,13 +110,30 @@ async function login(window: Page, username: string, password: string): Promise<
 }
 
 let dataDir: string;
+let netLogs: string[] = [];
+
+/**
+ * Hosts the application tried to reach, from a network log (read as text: the file of a run
+ * that did not shut down cleanly is not valid JSON). Synchronisation is not implemented yet,
+ * so the application must not resolve or connect to anything.
+ */
+function networkActivity(netLog: string): string[] {
+  if (!existsSync(netLog)) return [];
+  const text = readFileSync(netLog, 'utf8');
+  return [...text.matchAll(/"(?:host|remote_address)":"([^"]+)"/g)].map((m) => m[1]!);
+}
 
 test.beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), 'dcm-e2e-'));
+  netLogs = [];
 });
 
 test.afterEach(() => {
+  const logs = netLogs;
   rmSync(dataDir, { recursive: true, force: true });
+  const activity = logs.flatMap(networkActivity);
+  for (const log of logs) rmSync(log, { force: true });
+  expect(activity, 'the application made network requests').toEqual([]);
 });
 
 test('first run: setup wizard in French, then an encrypted, offline clinic', async () => {

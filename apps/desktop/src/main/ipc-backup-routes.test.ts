@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { DataProtectionStatus, IpcResult } from '../shared/ipc';
@@ -135,7 +135,12 @@ describe('backup and restore IPC', () => {
     const dest = tempDir();
     h.backup.dialogAnswers.folder = dest;
     const added = await h.value<{ id: string }>(1, C.backupAddDestination, 'Clé USB');
-    expect(added).toMatchObject({ label: 'Clé USB', path: dest, available: true });
+    // Stored as the canonical real path (on macOS the temp folder is under /private/var).
+    expect(added).toMatchObject({
+      label: 'Clé USB',
+      path: realpathSync.native(dest),
+      available: true,
+    });
     // A path can never be passed by the renderer.
     expect(await h.call(1, C.backupAddDestination, dest, 'x')).toEqual(denied('invalid_input'));
 

@@ -42,6 +42,8 @@ import { BackupFormatError, readBackupHeader, type BackupHeader } from './format
 import {
   DB_FILE,
   KEY_FILE,
+  journalPath,
+  JournalError,
   readJournal,
   restoreRoot,
   stagingDir,
@@ -191,7 +193,18 @@ export class RestoreService {
     userId: string | null;
   }): Promise<{ restoreId: string; backupId: string }> {
     const { dataDir } = this.deps;
-    if (readJournal(dataDir)) throw new RestoreError('restore_in_progress');
+    // A corrupt journal (recovery reason `restore_journal_corrupt`) is set aside only from the
+    // recovery screen, and only once the new restore is fully staged: the data and staging
+    // folders it described are left untouched (nothing is deleted).
+    let corruptJournal = false;
+    try {
+      if (readJournal(dataDir)) throw new RestoreError('restore_in_progress');
+    } catch (error) {
+      if (!(error instanceof JournalError) || input.entryPoint !== 'recovery') {
+        throw error instanceof RestoreError ? error : new RestoreError('restore_in_progress');
+      }
+      corruptJournal = true;
+    }
     const restoreId = uuidv7(this.now().getTime());
     const dir = stagingDir(dataDir, restoreId);
     let backupId: string | null = null;
@@ -210,6 +223,12 @@ export class RestoreService {
         await this.prepare(input.file, bmk, dir, header, input.entryPoint);
       } finally {
         bmk.fill(0);
+      }
+      if (corruptJournal) {
+        renameSync(
+          journalPath(dataDir),
+          join(dataDir, `restore-journal-corrupt-${this.now().getTime()}.json`),
+        );
       }
       writeJournal(dataDir, {
         version: 1,

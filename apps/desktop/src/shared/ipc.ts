@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
 
-export { IPC_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
+export { IPC_CHANNELS, RECOVERY_MODE_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
 
 export const ThemePreference = z.enum(['light', 'dark', 'system']);
 export type ThemePreference = z.infer<typeof ThemePreference>;
@@ -178,13 +178,107 @@ export interface DataProtectionStatus {
     createdAt: string | null;
     rotatedAt: string | null;
   };
-  /** Encrypted backups arrive in PR 2b; until then this always reports "not configured". */
-  backup: {
-    available: boolean;
-    configured: boolean;
-    lastSuccessAt: string | null;
-  };
+  backup: BackupHealth;
 }
+
+/** Dashboard summary of encrypted backups (docs/PHASE2_PLAN.md §9a). */
+export interface BackupHealth {
+  available: true;
+  /** ok: recent verified backup; attention: getting old or last attempt failed; critical: none. */
+  state: 'ok' | 'attention' | 'critical';
+  reason:
+    | 'none'
+    | 'recovery_not_configured'
+    | 'no_destination'
+    | 'never'
+    | 'stale'
+    | 'last_failed'
+    | 'destination_unavailable'
+    | 'code_rotated';
+  /** At least one destination is configured. */
+  configured: boolean;
+  lastSuccessAt: string | null;
+  destinations: number;
+  availableDestinations: number;
+  schedule: BackupScheduleView;
+}
+
+export interface BackupScheduleView {
+  enabled: boolean;
+  /** "HH:MM", clinic time zone. */
+  time: string;
+}
+export const BackupScheduleSchema = z
+  .object({ enabled: z.boolean(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
+  .strict();
+
+export interface BackupDestinationView {
+  id: string;
+  label: string;
+  path: string;
+  createdAt: string;
+  available: boolean;
+}
+
+export type BackupRecordStatus = 'running' | 'verified' | 'failed' | 'pruned' | 'missing';
+
+export interface BackupRecordView {
+  id: string;
+  destinationId: string;
+  fileName: string;
+  kind: 'scheduled' | 'manual';
+  startedAt: string;
+  completedAt: string | null;
+  status: BackupRecordStatus;
+  size: number | null;
+  errorCode: string | null;
+  verifiedAt: string | null;
+}
+
+export interface BackupRunResultView {
+  destinationId: string;
+  backupId: string;
+  status: 'verified' | 'failed';
+  errorCode: string | null;
+}
+
+/** A backup file chosen in the native dialog; the path stays in the main process. */
+export interface ChosenBackupFile {
+  handle: string;
+  fileName: string;
+}
+
+export interface BackupFileSummary {
+  backupId: string;
+  createdAt: string;
+  appVersion: string;
+  schemaVersion: string;
+  compatible: boolean;
+  needsRecoveryCode: boolean;
+  sameClinic: boolean | null;
+}
+
+export const FileHandleInput = z.string().regex(/^[0-9a-f]{32}$/);
+/** Recovery code as typed (normalised in the main process), or null when not needed. */
+export const RecoveryCodeInput = z.string().min(1).max(200).nullable();
+
+export type RestoreContext = 'setup' | 'admin' | 'recovery';
+
+export type RecoveryReason =
+  | 'key_unavailable'
+  | 'database_unreadable'
+  | 'integrity_failed'
+  | 'migration_failed'
+  | 'restore_journal_corrupt';
+
+export type AppModeView =
+  | {
+      mode: 'normal';
+      /** Outcome of a restore applied at this start, shown once to the user. */
+      restore: { outcome: 'applied' | 'rolled_back'; backupId: string } | null;
+    }
+  | { mode: 'recovery'; reason: RecoveryReason }
+  | { mode: 'restart_required' };
 
 export interface UserView {
   id: string;
@@ -244,6 +338,33 @@ export interface DcmBridge {
   };
   dataProtection: {
     status(): Promise<IpcResult<DataProtectionStatus>>;
+  };
+  app: {
+    mode(): Promise<IpcResult<AppModeView>>;
+    /** Only after a restore was staged or in recovery mode. */
+    restart(): Promise<IpcResult<null>>;
+  };
+  backup: {
+    destinations(): Promise<IpcResult<BackupDestinationView[]>>;
+    /** Opens the native folder dialog; null when cancelled. */
+    addDestination(label: string | null): Promise<IpcResult<BackupDestinationView | null>>;
+    removeDestination(id: string): Promise<IpcResult<null>>;
+    runNow(): Promise<IpcResult<BackupRunResultView[]>>;
+    history(): Promise<IpcResult<BackupRecordView[]>>;
+    verify(id: string): Promise<IpcResult<'verified' | 'missing' | 'damaged'>>;
+    schedule(): Promise<IpcResult<BackupScheduleView>>;
+    setSchedule(schedule: BackupScheduleView): Promise<IpcResult<BackupScheduleView>>;
+  };
+  restore: {
+    /** Opens the native file dialog; null when cancelled. */
+    chooseFile(context: RestoreContext): Promise<IpcResult<ChosenBackupFile | null>>;
+    inspect(context: RestoreContext, handle: string): Promise<IpcResult<BackupFileSummary>>;
+    /** Prepares the restore; the application must then restart. */
+    start(
+      context: RestoreContext,
+      handle: string,
+      recoveryCode: string | null,
+    ): Promise<IpcResult<{ restartRequired: true }>>;
   };
   clinic: {
     profile(): Promise<IpcResult<ClinicProfile | null>>;

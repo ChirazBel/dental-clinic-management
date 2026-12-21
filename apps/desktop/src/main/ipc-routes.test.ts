@@ -1,8 +1,7 @@
-import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { IpcResult, SessionView } from '../shared/ipc';
 import { IPC_CHANNELS as C } from '../shared/ipc';
-import type { Database } from './db/schema';
+import type { LocalDatabase } from './db/connection';
 import { NULL_DIAGNOSTIC_LOG } from './diagnostics';
 import { createIpcDispatcher } from './ipc-dispatch';
 import { createAccessGuard, ipcRoutes } from './ipc-routes';
@@ -10,7 +9,8 @@ import { configureTrustedOrigins, type IpcSender } from './security/navigation';
 import { verifyAuditChain } from './services/audit';
 import { DeviceContext } from './services/device';
 import { SessionManager } from './services/session-manager';
-import { useTestDatabase } from './test-utils';
+import { testBackupContext } from './test-fixtures/backup-context';
+import { TEST_KEY, useTempDir, useTestDatabase } from './test-utils';
 
 // Synthetic accounts only.
 const ADMIN_PW = 'corail-velo-lampe-29';
@@ -26,14 +26,22 @@ function windowSender(id: number): IpcSender {
   };
 }
 
-async function harness(openDb: () => Promise<{ db: Kysely<Database> }>) {
+async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => string) {
   configureTrustedOrigins({ devServerUrl: null });
-  const { db } = await openDb();
+  const { db, raw } = await openDb();
   const device = await DeviceContext.load(db);
   let now = new Date('2026-12-21T08:00:00Z').getTime();
   const clock = () => new Date(now);
   const sessions = new SessionManager(db, device, clock);
   const guard = createAccessGuard(db, device, sessions, clock);
+  const backup = testBackupContext({
+    db,
+    raw,
+    keyHex: TEST_KEY,
+    device,
+    dataDir: dataDir(),
+    clock,
+  });
   const dispatch = createIpcDispatcher(
     ipcRoutes({
       db,
@@ -43,6 +51,7 @@ async function harness(openDb: () => Promise<{ db: Kysely<Database> }>) {
       sessions,
       guard,
       clock,
+      backup,
     }),
     NULL_DIAGNOSTIC_LOG,
     guard,
@@ -58,7 +67,7 @@ async function harness(openDb: () => Promise<{ db: Kysely<Database> }>) {
   const advance = (ms: number) => {
     now += ms;
   };
-  return { db, sessions, call, value, state, advance };
+  return { db, sessions, call, value, state, advance, backup };
 }
 
 const denied = (code: string) => ({ ok: false, error: { code } });
@@ -86,9 +95,10 @@ async function completeSetup(h: Awaited<ReturnType<typeof harness>>) {
 
 describe('IPC routes with sessions and permissions', () => {
   const openDb = useTestDatabase();
+  const tempDir = useTempDir();
 
   it('runs first-run setup once and closes it afterwards (S4)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     expect(await h.state(1)).toMatchObject({ status: 'setup', setupStep: 'profile', user: null });
     expect(await h.call(1, C.sessionLogin, 'admin.test', ADMIN_PW)).toEqual(
       denied('setup_required'),
@@ -160,7 +170,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('creates exactly one first administrator under concurrent calls (S6)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     await h.value(1, C.setupSaveProfile, { nameFr: 'Cabinet Exemple' });
     const attempt = (win: number, username: string) =>
       h.call(win, C.setupCreateAdministrator, {
@@ -178,7 +188,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('lets an administrator lift a login lock (S3)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     await completeSetup(h);
     const { id } = await h.value<{ id: string }>(1, C.usersCreate, {
       username: 'accueil.test',
@@ -205,7 +215,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('enforces roles in the main process and audits refusals (S5, S6)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     await completeSetup(h);
     const { id: receptionId } = await h.value<{ id: string }>(1, C.usersCreate, {
       username: 'accueil.test',
@@ -261,7 +271,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('requires a recent password confirmation for sensitive changes (S7)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     await completeSetup(h);
     const { id } = await h.value<{ id: string }>(1, C.usersCreate, {
       username: 'assist.test',
@@ -295,7 +305,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('locks after 5 minutes of inactivity and expires after 12 hours (S8)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     await completeSetup(h);
     await h.sessions.tick(4 * 60_000);
     expect((await h.state(1)).status).toBe('active');
@@ -332,7 +342,7 @@ describe('IPC routes with sessions and permissions', () => {
   });
 
   it('lets the owner reset an administrator password with the recovery code (S13)', async () => {
-    const h = await harness(openDb);
+    const h = await harness(openDb, tempDir);
     const issued = await completeSetup(h);
     await h.value(1, C.sessionLogout);
     expect(

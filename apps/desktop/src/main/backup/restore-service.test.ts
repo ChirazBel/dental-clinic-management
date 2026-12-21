@@ -622,4 +622,31 @@ describe('restore', () => {
       expect(existsSync(join(dataDir, 'restore'))).toBe(false);
     });
   });
+
+  it('restores from the recovery screen over a corrupt journal, keeping its evidence', async () => {
+    const a = await installation();
+    const file = await backupOf(a);
+    const target = newComputer();
+    mkdirSync(join(target, 'restore'), { recursive: true });
+    writeFileSync(join(target, 'restore', 'journal.json'), '{not json');
+    await expect(
+      service(target, null).stage({
+        file,
+        recoveryCode: a.recoveryCode,
+        entryPoint: 'setup',
+        userId: null,
+      }),
+    ).rejects.toMatchObject({ code: 'restore_in_progress' });
+    await service(target, null).stage({
+      file,
+      recoveryCode: a.recoveryCode,
+      entryPoint: 'recovery',
+      userId: null,
+    });
+    expect(readdirSync(target).some((f) => f.startsWith('restore-journal-corrupt-'))).toBe(true);
+    expect(
+      (await applyPendingRestore(target, { verify: () => verifyInstallation(target, access) }))
+        .outcome,
+    ).toBe('applied');
+  }, 30_000);
 });

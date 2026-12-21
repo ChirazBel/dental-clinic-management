@@ -4,8 +4,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Architecture, foundation, development environment | 🟡 PR open, awaiting review |
-| 2 | Authentication, RBAC, per-user preferences, backups, settings | ⬜ |
+| 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 plan under review ([docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md)) |
 | 3 | Patients, documents, appointments | ⬜ |
 | 4 | Dental records and odontogram | ⬜ |
 | 5 | Invoices, payments, finance | ⬜ |
@@ -16,7 +16,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 
 Clinic validation checkpoints (with synthetic data) after Phases 3, 4 and 5.
 
-## Phase 1 — Foundation 🟡
+## Phase 1 — Foundation ✅
 Delivered:
 - Specification set: requirements, architecture, database schema, synchronisation, security/threat model, i18n, open questions, roadmap, backlog.
 - Monorepo, strict TypeScript, ESLint, Prettier, Vitest, Playwright, GitHub Actions (Linux/Windows/macOS) and release workflow.
@@ -27,7 +27,8 @@ Delivered:
 
 Exit criteria: PR approved and merged by the owner; CI green on all three OSes (met: Windows x64, macOS arm64, Linux — unit, E2E with real OS key protection, packaged-app launch). Pre-merge architecture review completed; findings fixed or tracked in TASKS.md.
 
-## Phase 2 — Security foundation and administration basics
+## Phase 2 — Security foundation and administration basics 🟡
+Technical plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (awaiting review; implementation not started).
 User accounts (Argon2id), login/lock screen, sessions and inactivity lock, RBAC enforced in IPC layer, default role matrix (Q-L6), first-run setup wizard (clinic profile, first administrator, recovery passphrase), per-user language/theme, encrypted backup and verified restore, database integrity check at startup, administration screens for users/roles, audit log viewer with chain verification, Dependabot.
 Exit: no screen reachable without login; backup→restore round trip tested on CI on all OSes.
 

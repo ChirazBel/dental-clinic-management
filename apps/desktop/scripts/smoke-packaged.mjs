@@ -45,6 +45,12 @@ const releaseDir = join(appDir, 'release', version);
 
 function fail(message) {
   console.error(`SMOKE TEST FAILED: ${message}`);
+  // The diagnostic log holds event names and codes only (no data), safe to print.
+  console.error(
+    `Diagnostic events:\n${diagnosticEvents()
+      .map((e) => JSON.stringify(e))
+      .join('\n')}`,
+  );
   process.exit(1);
 }
 
@@ -193,6 +199,22 @@ try {
     console.log(
       `OK: packaged app started, OS-protected key, encrypted database, renderer connected, Argon2id known-answer test passed (${expectedPlatform}).`,
     );
+
+    // Clean restart (POSIX: SIGTERM makes Chromium shut down normally; Windows has no graceful
+    // signal, so this step runs on macOS only): the second start must open the same key.
+    if (process.platform !== 'win32') {
+      const exited = new Promise((r) => child.once('exit', r));
+      child.kill('SIGTERM');
+      await exited;
+      await sleep(3000);
+      const before = diagnosticEvents().length;
+      deadline = Date.now() + 90_000;
+      start();
+      const check = await waitForEvent('integrity_checked', before);
+      if (check.code !== 'quick') fail(`after a clean shutdown the check was ${check.code}`);
+      await waitForEvent('renderer_ready', before);
+      console.log('OK: clean restart opened the existing key and database (quick check).');
+    }
 
     // Unclean shutdown: the next start must run a full integrity check, then start normally.
     await kill();

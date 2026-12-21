@@ -85,41 +85,40 @@ async function setupReady(window: Page): Promise<void> {
 }
 
 /**
- * Kills the application without any shutdown (a crash or power cut), then leaves Windows a few
- * seconds to end Chromium's helper processes and release the data files, as the packaged-app
- * test does.
+ * Kills the application without any shutdown (a crash or power cut). The main process kills
+ * itself (TerminateProcess on Windows, SIGKILL elsewhere): on the Windows runner,
+ * `app.process().kill()` reported an exit while the Electron main process kept running. Then
+ * waits for the connection to close and leaves a few seconds for Chromium's helper processes
+ * to release the data files, as the packaged-app test does.
  */
 async function killHard(app: ElectronApplication): Promise<void> {
-  const exited = new Promise((resolve) => app.process().once('exit', resolve));
-  app.process().kill('SIGKILL');
-  await exited;
+  const closed = app.waitForEvent('close', { timeout: 30_000 });
+  await app.evaluate(() => {
+    setTimeout(() => process.kill(process.pid, 'SIGKILL'), 50);
+  });
+  await closed;
   await new Promise((resolve) => setTimeout(resolve, 3000));
 }
 
 /**
- * Relaunch after a hard kill. On the Windows runner a launch right after a kill has been seen to
- * exit before the app logs anything (exit code 0 or 1, i.e. before `app_started`). Each such
- * attempt is reported with the Electron processes still alive and the app's diagnostic events
- * (codes only), then retried; at most three attempts.
+ * Relaunch after a hard kill. If the launch fails, reports the Electron processes still alive
+ * and the app's diagnostic events (codes only) before failing.
  */
 async function relaunchAfterKill(dir: string): Promise<ElectronApplication> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await launch(dir);
-    } catch (error) {
-      const alive =
-        process.platform === 'win32'
-          ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
-              encoding: 'utf8',
-            }).trim()
-          : '';
-      const events = diagnosticEvents(dir).map((e) => `${e.event}:${e['code'] ?? ''}`);
-      console.warn(
-        `relaunch attempt ${attempt} failed (${String(error).split('\n')[0]}); electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
-      );
-      if (attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-    }
+  try {
+    return await launch(dir);
+  } catch (error) {
+    const alive =
+      process.platform === 'win32'
+        ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
+            encoding: 'utf8',
+          }).trim()
+        : '';
+    const events = diagnosticEvents(dir).map((e) => `${e.event}:${e['code'] ?? ''}`);
+    throw new Error(
+      `relaunch failed; electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
+      { cause: error },
+    );
   }
 }
 
@@ -819,12 +818,18 @@ test('a receptionist cannot run, list or restore backups, even by calling the br
 
 test('a first start killed before its key is verified never leaves setup on an unreadable database', async () => {
   test.setTimeout(300_000);
-  // 1. Kill the first start as soon as it begins (before the OS can persist the key on Windows).
+  // 1. Kill the first start once its key file exists. On Windows, wait for a failed check:
+  //    the key file exists but Chromium has not yet written its key to `Local State`.
   let app = await launch(dataDir);
+  const names = () => diagnosticEvents(dataDir).map((e) => e.event);
   await expect
-    .poll(() => diagnosticEvents(dataDir).some((e) => e.event === 'first_run_started'), {
-      timeout: 60_000,
-    })
+    .poll(
+      () =>
+        names().includes('first_run_key_verified') ||
+        (existsSync(join(dataDir, 'keystore.json')) &&
+          (process.platform !== 'win32' || names().includes('first_run_check_failed'))),
+      { timeout: 60_000 },
+    )
     .toBe(true);
   await killHard(app);
   // clinic.db exists only once its key was verified (on Linux CI, with the development key, the

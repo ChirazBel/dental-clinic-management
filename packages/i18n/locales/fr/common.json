@@ -131,7 +131,8 @@
       "file_not_found": "Choisissez de nouveau le fichier.",
       "restart_required": "Redémarrez l'application pour terminer la restauration.",
       "restart_not_required": "Aucun redémarrage n'est nécessaire.",
-      "recovery_mode": "L'application est en mode récupération : restaurez une sauvegarde."
+      "recovery_mode": "L'application est en mode récupération : restaurez une sauvegarde.",
+      "first_run_pending": "Premier démarrage en cours : la clé de chiffrement n'est pas encore vérifiée."
     }
   },
   "admin": {
@@ -403,5 +404,22 @@
     },
     "whatToDo": "Restaurez la dernière sauvegarde avec le code de récupération du cabinet. Si vous n'avez ni sauvegarde ni code, ne réinstallez pas l'application et contactez le support : les fichiers actuels sont conservés.",
     "restore": "Restaurer une sauvegarde"
+  },
+  "firstRun": {
+    "preparingTitle": "Sécurisation de la clé de chiffrement",
+    "preparingBody": "Premier démarrage : l'application enregistre la clé de chiffrement de la base de données auprès du système et vérifie qu'elle peut être relue. Cela peut prendre jusqu'à une minute. La configuration s'affichera ensuite automatiquement.",
+    "failedTitle": "Configuration impossible pour le moment",
+    "failedDescription": "La clé de chiffrement de cet ordinateur n'a pas pu être vérifiée. La configuration reste bloquée pour éviter une base de données illisible.",
+    "reasons": {
+      "key_not_persisted": "Le système n'a pas enregistré la clé de chiffrement de façon durable : elle ne pourrait pas être relue au prochain démarrage.",
+      "key_verification_failed": "La clé de chiffrement enregistrée n'a pas permis d'ouvrir la base de données lors de la vérification."
+    },
+    "whatToDo": "Que faire :",
+    "stepRestart": "Cliquez sur « Réessayer » : l'application redémarre et recommence la vérification.",
+    "stepAccount": "Windows : ouvrez une session avec votre propre compte Windows (pas un profil temporaire) et vérifiez que le disque n'est pas plein.",
+    "stepKeychain": "macOS : si le système demande l'accès au trousseau, choisissez « Toujours autoriser ».",
+    "stepSupport": "Si le problème persiste, contactez le support en indiquant le code affiché ci-dessus. Ne réinstallez pas l'application et ne supprimez aucun fichier.",
+    "nothingLost": "Aucune donnée n'a encore été saisie : rien n'est perdu.",
+    "retry": "Réessayer"
   }
 }

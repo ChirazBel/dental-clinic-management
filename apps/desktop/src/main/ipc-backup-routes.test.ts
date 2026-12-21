@@ -10,7 +10,13 @@ import { readJournal } from './backup/restore-journal';
 import { openDatabase } from './db/connection';
 import { NULL_DIAGNOSTIC_LOG } from './diagnostics';
 import { createIpcDispatcher, type AccessGuard } from './ipc-dispatch';
-import { AppModeState, FileHandles, recoveryModeRoutes, restartGate } from './ipc-backup-routes';
+import {
+  AppModeState,
+  FileHandles,
+  firstRunRoutes,
+  recoveryModeRoutes,
+  restartGate,
+} from './ipc-backup-routes';
 import { createAccessGuard, ipcRoutes } from './ipc-routes';
 import { configureTrustedOrigins, type IpcSender } from './security/navigation';
 import { writeProtectedKeyFile } from './security/keystore';
@@ -360,4 +366,42 @@ describe('backup and restore IPC', () => {
     expect(await call(C.appRestart)).toEqual({ ok: true, value: null });
     expect(restarts).toBe(1);
   }, 30_000);
+
+  it('first start (T2.32): only the mode, restart and defaults answer until the key is verified', async () => {
+    configureTrustedOrigins({ devServerUrl: null });
+    const mode = new AppModeState({ mode: 'preparing' });
+    let restarts = 0;
+    const routes = firstRunRoutes({ mode, restart: () => (restarts += 1) });
+    expect(Object.keys(routes).sort()).toEqual([...new Set(Object.values(C))].sort());
+    const guard: AccessGuard = {
+      setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
+      current: () => Promise.resolve(null),
+      hasSession: () => false,
+      denied: () => Promise.resolve(),
+    };
+    const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard);
+    const call = (channel: string, ...args: unknown[]) => dispatch(channel, sender(1), args);
+    for (const channel of [
+      C.systemStatus,
+      C.setupSaveProfile,
+      C.setupCreateAdministrator,
+      C.setupComplete,
+      C.sessionState,
+      C.usersList,
+      C.backupRunNow,
+      C.setupRestoreStart,
+      C.dataProtectionStatus,
+    ]) {
+      expect(await call(channel)).toEqual(denied('first_run_pending'));
+    }
+    expect(await call(C.appMode)).toEqual({ ok: true, value: { mode: 'preparing' } });
+    expect((await call(C.preferencesGet)) as IpcResult<unknown>).toMatchObject({ ok: true });
+    mode.set({ mode: 'first_run_failed', reason: 'key_not_persisted' });
+    expect(await call(C.appMode)).toEqual({
+      ok: true,
+      value: { mode: 'first_run_failed', reason: 'key_not_persisted' },
+    });
+    expect(await call(C.appRestart)).toEqual({ ok: true, value: null });
+    expect(restarts).toBe(1);
+  });
 });

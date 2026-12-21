@@ -131,7 +131,8 @@
       "file_not_found": "Choose the file again.",
       "restart_required": "Restart the application to finish the restore.",
       "restart_not_required": "No restart is needed.",
-      "recovery_mode": "The application is in recovery mode: restore a backup."
+      "recovery_mode": "The application is in recovery mode: restore a backup.",
+      "first_run_pending": "First start in progress: the encryption key is not verified yet."
     }
   },
   "admin": {
@@ -403,5 +404,22 @@
     },
     "whatToDo": "Restore the latest backup with the clinic recovery code. If you have neither a backup nor the code, do not reinstall the application and contact support: the current files are kept.",
     "restore": "Restore a backup"
+  },
+  "firstRun": {
+    "preparingTitle": "Securing the encryption key",
+    "preparingBody": "First start: the application is saving the database encryption key with the operating system and checking that it can be read back. This can take up to a minute. Setup will then open automatically.",
+    "failedTitle": "Setup is not possible yet",
+    "failedDescription": "This computer's encryption key could not be verified. Setup stays blocked so that the database cannot become unreadable.",
+    "reasons": {
+      "key_not_persisted": "The operating system did not save the encryption key durably: it could not be read back at the next start.",
+      "key_verification_failed": "The saved encryption key could not open the database during the check."
+    },
+    "whatToDo": "What to do:",
+    "stepRestart": "Click “Try again”: the application restarts and repeats the check.",
+    "stepAccount": "Windows: sign in with your own Windows account (not a temporary profile) and check that the disk is not full.",
+    "stepKeychain": "macOS: if the system asks for keychain access, choose “Always Allow”.",
+    "stepSupport": "If the problem persists, contact support and give the code shown above. Do not reinstall the application or delete any file.",
+    "nothingLost": "No data has been entered yet: nothing is lost.",
+    "retry": "Try again"
   }
 }

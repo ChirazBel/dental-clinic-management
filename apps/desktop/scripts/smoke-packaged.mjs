@@ -11,6 +11,9 @@
  *  - the native Argon2id module for this OS and CPU architecture loads from the packaged
  *    archive and passes its known-answer test with the production parameters;
  *  - Electron fuses (including grantFileProtocolExtraPrivileges=false) do not prevent startup;
+ *  - a first start killed before its key is verified (on Windows, before Chromium has written
+ *    the key into `Local State`) leaves no clinic.db; the next start completes the first start
+ *    and only then creates the database (T2.32), with the key already on disk;
  *  - after the app is killed (unclean shutdown), the next start runs a full integrity check;
  *  - with a damaged database file, the app opens its recovery screen instead of crashing
  *    (the renderer connects in recovery mode).
@@ -146,15 +149,14 @@ let deadline = Date.now() + 90_000;
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
-/** Waits for a diagnostic event logged after the first `skip` events. */
+/** Waits for a diagnostic event logged after the first `skip` events (with its `index`). */
 async function waitForEvent(name, skip) {
   for (;;) {
-    const found = diagnosticEvents()
-      .slice(skip)
-      .find((e) => e.event === name);
-    if (found) return found;
+    const events = diagnosticEvents();
+    const index = events.findIndex((e, i) => i >= skip && e.event === name);
+    if (index >= 0) return { ...events[index], index };
     if (exitCode !== null) fail(`app exited with code ${exitCode} before ${name}:\n${output}`);
-    if (Date.now() > deadline) fail(`no ${name} within 90 s:\n${output}`);
+    if (Date.now() > deadline) fail(`no ${name} in time:\n${output}`);
     await sleep(500);
   }
 }
@@ -171,15 +173,51 @@ try {
       fail(`expected os_protection_unavailable, got ${JSON.stringify(failure)}:\n${output}`);
     console.log('OK: packaged build refuses to run without OS key protection.');
   } else {
-    while (!hasEvent('renderer_ready')) {
-      if (exitCode !== null) fail(`app exited with code ${exitCode}:\n${output}`);
-      if (Date.now() > deadline) fail(`renderer did not connect within 90 s:\n${output}`);
-      await sleep(500);
-    }
+    // 1. First start killed as soon as it begins: the key may exist, clinic.db must not.
+    await waitForEvent('first_run_started', 0);
+    const localStateFile = join(dataDir, 'Local State');
+    const keyOnDisk = () => {
+      try {
+        return readFileSync(localStateFile, 'utf8').includes('"encrypted_key"');
+      } catch {
+        return false;
+      }
+    };
+    await kill();
+    const persistedAtKill = keyOnDisk();
+    if (existsSync(join(dataDir, 'clinic.db')) && !hasEvent('first_run_key_verified'))
+      fail('clinic.db exists although its key was never verified');
+    console.log(
+      `OK: first start killed during key verification; clinic.db ${existsSync(join(dataDir, 'clinic.db')) ? 'created after verification' : 'not created'}` +
+        (process.platform === 'win32' ? `; key in Local State at kill: ${persistedAtKill}` : '') +
+        '.',
+    );
+
+    // 2. Next start: the first start completes, then setup (renderer connected to normal mode).
+    const firstSkip = diagnosticEvents().length;
+    deadline = Date.now() + 180_000;
+    start();
+    const verified = await waitForEvent('first_run_key_verified', firstSkip);
+    const verifiedAfter = Date.now() - launchedAt;
+    if (verified.code !== 'fresh_process') fail(`key verified by ${verified.code}`);
+    // Windows: the gate held until Chromium had written the key to disk.
+    if (process.platform === 'win32' && !keyOnDisk())
+      fail('the key was reported verified before Local State held it');
+    const setAside = diagnosticEvents()
+      .slice(firstSkip)
+      .some((e) => e.event === 'first_run_key_set_aside');
+    if (process.platform === 'win32' && !persistedAtKill && !setAside)
+      fail('the unreadable key of the killed first start was not replaced');
+    if (hasEvent('first_run_failed')) fail('the first start failed');
+    const opened = await waitForEvent('database_opened', firstSkip);
+    await waitForEvent('renderer_ready', opened.index + 1);
+    console.log(
+      `OK: next start verified the key from a new process ${verifiedAfter} ms after launch` +
+        ` (unreadable key set aside: ${setAside}), then created the database.`,
+    );
     if (existsSync(decoyDir)) fail('packaged build honoured DCM_DATA_DIR');
     const keyFile = JSON.parse(readFileSync(join(dataDir, 'keystore.json'), 'utf8'));
     if (keyFile.protection !== 'os') fail(`key protection is ${keyFile.protection}, expected os`);
-    const opened = diagnosticEvents().find((e) => e.event === 'database_opened');
     if (opened?.keyProtection !== 'os')
       fail(`unexpected database_opened: ${JSON.stringify(opened)}`);
     if (hasEvent('ipc_rejected')) fail('the app rejected its own renderer');
@@ -218,29 +256,8 @@ try {
       console.log('OK: clean restart opened the existing key and database (quick check).');
     }
 
-    // Windows: Electron's safeStorage key is DPAPI-wrapped in Chromium's `Local State` file,
-    // which Chromium writes some seconds after the key is created. A crash before that write
-    // loses the key (see SECURITY_REVIEW §5). Wait for it, and report how long it took.
-    if (process.platform === 'win32') {
-      const localState = join(dataDir, 'Local State');
-      const started = Date.now();
-      const persisted = () => {
-        try {
-          return readFileSync(localState, 'utf8').includes('"encrypted_key"');
-        } catch {
-          return false;
-        }
-      };
-      while (!persisted()) {
-        if (Date.now() - started > 120_000)
-          fail('the OS-protected key was not written to Local State within 120 s');
-        await sleep(500);
-      }
-      console.log(
-        `OK: Local State holds the OS-protected key (${Date.now() - launchedAt} ms after launch).`,
-      );
-    }
-
+    // No waiting for Windows' `Local State` any more: the first start already proved the key is
+    // on disk (T2.32). The next kill is right after startup.
     // Unclean shutdown: the next start must run a full integrity check, then start normally.
     await kill();
     let skip = diagnosticEvents().length;

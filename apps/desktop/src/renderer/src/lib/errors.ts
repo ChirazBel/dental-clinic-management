@@ -60,6 +60,7 @@ const KNOWN = new Set([
   'file_not_found',
   'restart_required',
   'recovery_mode',
+  'first_run_pending',
   'restart_not_required',
 ]);
 

@@ -12,6 +12,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Startup integrity checks (quick at every start, full weekly and after an unclean shutdown) and a recovery screen when the data cannot be opened.
 - Dashboard "Data protection" card shows the real backup state (ok / attention / critical) with the reason.
 - Setup wizard: restore an existing backup instead of creating a clinic; choose the first backup folder and make the first verified backup at the end of setup.
+- First start: the setup wizard appears only once the database encryption key has been saved by Windows or macOS and read back by a separate process (the screen shows "securing the encryption key" meanwhile, about 12 s on Windows). If the key cannot be shown to be saved within two minutes, setup stays blocked with an explanation and a Retry button. A first start interrupted by a crash or power cut no longer leaves a database the next start cannot open (T2.32).
 - Migration `0003_backup`; all new strings in French, Arabic and English; cross-OS backup/restore CI jobs; E2E and packaged-app tests for backup, restore and recovery mode.
 
 ### Added — Phase 2 PR 2a: authentication, permissions and clinic setup

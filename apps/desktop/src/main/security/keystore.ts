@@ -83,7 +83,8 @@ export interface KeystoreOptions {
   existingDatabaseFile?: string;
 }
 
-async function osProtectionUsable(os: OsCredentialProtection): Promise<boolean> {
+/** True when the OS can really protect a key (not Linux's hard-coded `basic_text` fallback). */
+export async function osProtectionUsable(os: OsCredentialProtection): Promise<boolean> {
   if (!(await os.isAsyncEncryptionAvailable())) return false;
   // On Linux without a keyring Electron falls back to a hard-coded password: not real protection.
   const backend = os.getSelectedStorageBackend?.();
@@ -127,42 +128,80 @@ async function rewrapKey(os: OsCredentialProtection, file: string, hex: string):
   }
 }
 
+/** Reads and decrypts an existing key file. Never creates or rewrites anything. */
+async function readKeyFile(
+  file: string,
+  os: OsCredentialProtection,
+  allowInsecureDevKey: boolean,
+  usable: boolean,
+): Promise<{ hex: string; protection: KeyProtection; shouldReEncrypt: boolean }> {
+  let parsed: KeyFile;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8')) as KeyFile;
+  } catch {
+    throw new KeystoreError('Key file is not valid JSON', 'corrupt_key_file');
+  }
+  if (parsed.version !== 1 || typeof parsed.data !== 'string') {
+    throw new KeystoreError('Unsupported key file', 'corrupt_key_file');
+  }
+  let hex: string;
+  let shouldReEncrypt = false;
+  if (parsed.protection === 'os') {
+    if (!usable) {
+      throw new KeystoreError(
+        'Key is OS-protected but OS protection is unavailable',
+        'os_protection_unavailable',
+      );
+    }
+    ({ result: hex, shouldReEncrypt } = await osDecrypt(os, parsed.data));
+  } else if (parsed.protection === 'insecure-dev') {
+    if (!allowInsecureDevKey) {
+      throw new KeystoreError('Refusing an unprotected development key', 'protection_mismatch');
+    }
+    hex = parsed.data;
+  } else {
+    throw new KeystoreError('Unknown key protection', 'corrupt_key_file');
+  }
+  if (!KEY_RE.test(hex)) throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
+  return { hex, protection: parsed.protection, shouldReEncrypt };
+}
+
+/**
+ * Reads the key of an existing key file without ever creating, re-encrypting or rewriting it
+ * (used by the first-run key verification, which runs in a separate process).
+ */
+export async function readDatabaseKey(options: {
+  file: string;
+  os: OsCredentialProtection;
+  allowInsecureDevKey: boolean;
+}): Promise<{ hex: string; protection: KeyProtection }> {
+  if (!existsSync(options.file)) {
+    throw new KeystoreError('The key file is missing', 'key_missing_for_existing_database');
+  }
+  const usable = await osProtectionUsable(options.os);
+  const { hex, protection } = await readKeyFile(
+    options.file,
+    options.os,
+    options.allowInsecureDevKey,
+    usable,
+  );
+  return { hex, protection };
+}
+
 export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise<DatabaseKey> {
   const { file, os, allowInsecureDevKey } = options;
   const usable = await osProtectionUsable(os);
 
   if (existsSync(file)) {
-    let parsed: KeyFile;
-    try {
-      parsed = JSON.parse(readFileSync(file, 'utf8')) as KeyFile;
-    } catch {
-      throw new KeystoreError('Key file is not valid JSON', 'corrupt_key_file');
-    }
-    if (parsed.version !== 1 || typeof parsed.data !== 'string') {
-      throw new KeystoreError('Unsupported key file', 'corrupt_key_file');
-    }
-    let hex: string;
-    let shouldReEncrypt = false;
-    if (parsed.protection === 'os') {
-      if (!usable) {
-        throw new KeystoreError(
-          'Key is OS-protected but OS protection is unavailable',
-          'os_protection_unavailable',
-        );
-      }
-      ({ result: hex, shouldReEncrypt } = await osDecrypt(os, parsed.data));
-    } else if (parsed.protection === 'insecure-dev') {
-      if (!allowInsecureDevKey) {
-        throw new KeystoreError('Refusing an unprotected development key', 'protection_mismatch');
-      }
-      hex = parsed.data;
-    } else {
-      throw new KeystoreError('Unknown key protection', 'corrupt_key_file');
-    }
-    if (!KEY_RE.test(hex)) throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
+    const { hex, protection, shouldReEncrypt } = await readKeyFile(
+      file,
+      os,
+      allowInsecureDevKey,
+      usable,
+    );
     let rewrap: DatabaseKey['rewrap'] = 'none';
     if (shouldReEncrypt) rewrap = (await rewrapKey(os, file, hex)) ? 'done' : 'failed';
-    return { hex, protection: parsed.protection, rewrap };
+    return { hex, protection, rewrap };
   }
 
   if (options.existingDatabaseFile && existsSync(options.existingDatabaseFile)) {

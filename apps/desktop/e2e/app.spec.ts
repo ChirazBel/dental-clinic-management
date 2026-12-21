@@ -64,6 +64,15 @@ async function visibleWindow(app: ElectronApplication): Promise<Page> {
   return window;
 }
 
+/**
+ * A new installation offers setup only once its database key is saved by the OS and verified
+ * from a new process (T2.32). On Windows that takes as long as Chromium needs to write
+ * `Local State` (about 12 s on CI).
+ */
+async function setupReady(window: Page): Promise<void> {
+  await expect(window.getByTestId('setup-start-new')).toBeVisible({ timeout: 150_000 });
+}
+
 /** Lifecycle events from the diagnostic log the app writes in its data directory. */
 function diagnosticEvents(dir: string): { event: string; [field: string]: string }[] {
   const file = join(dir, 'logs', 'diagnostics.log');
@@ -87,6 +96,7 @@ async function completeSetup(
   language: 'fr' | 'ar' = 'fr',
   beforeDashboard?: () => Promise<void>,
 ): Promise<string> {
+  await setupReady(window);
   if (language === 'ar') {
     await window.getByRole('radio', { name: 'العربية' }).click();
     await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -257,7 +267,21 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   const window = await visibleWindow(app);
   await expect(window.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(window.locator('html')).toHaveAttribute('dir', 'ltr');
+  await setupReady(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Bienvenue');
+  // T2.32: setup appeared only after the key was verified, and clinic.db only after that.
+  const firstRun = diagnosticEvents(dataDir).map((e) => e.event);
+  expect(firstRun.indexOf('first_run_started')).toBeGreaterThanOrEqual(0);
+  expect(firstRun.indexOf('first_run_started')).toBeLessThan(
+    firstRun.indexOf('first_run_key_verified'),
+  );
+  expect(firstRun.indexOf('first_run_key_verified')).toBeLessThan(
+    firstRun.indexOf('database_opened'),
+  );
+  expect(firstRun).not.toContain('first_run_failed');
+  expect(
+    diagnosticEvents(dataDir).find((e) => e.event === 'first_run_key_verified')?.['code'],
+  ).toBe(isLinux ? 'insecure_dev' : 'fresh_process');
   await window.screenshot({ path: `test-results/setup-fr-${process.platform}.png` });
   const code = await completeSetup(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
@@ -349,6 +373,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
 test('the renderer cannot read local files or leave its origin', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
+  await setupReady(window);
   const keyFileUrl = pathToFileURL(join(dataDir, 'keystore.json')).href;
 
   // Reading a local file (here: the key file) through file:// is refused.
@@ -424,6 +449,7 @@ test('opens a database whose key file was written with the deprecated synchronou
 test('refuses navigation and new windows', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
+  await setupReady(window);
   const before = window.url();
   await window.evaluate(() => {
     (globalThis as unknown as { location: { href: string } }).location.href =
@@ -738,5 +764,55 @@ test('a receptionist cannot run, list or restore backups, even by calling the br
     // The anonymous setup restore closes for good once the clinic is set up.
     { ok: false, error: { code: 'setup_complete' } },
   ]);
+  await app.close();
+});
+
+test('a first start killed before its key is verified never leaves setup on an unreadable database', async () => {
+  test.setTimeout(300_000);
+  // 1. Kill the first start as soon as it begins (before the OS can persist the key on Windows).
+  let app = await launch(dataDir);
+  await expect
+    .poll(() => diagnosticEvents(dataDir).some((e) => e.event === 'first_run_started'), {
+      timeout: 60_000,
+    })
+    .toBe(true);
+  const killed = new Promise((resolve) => app.process().once('exit', resolve));
+  app.process().kill('SIGKILL');
+  await killed;
+  // clinic.db exists only once its key was verified (on Linux CI, with the development key, the
+  // first start can finish before the kill lands; on Windows and macOS it is still verifying).
+  if (existsSync(join(dataDir, 'clinic.db'))) {
+    expect(diagnosticEvents(dataDir).map((e) => e.event)).toContain('first_run_key_verified');
+  }
+
+  // 2. The next start completes the first start (reusing or replacing the key), then setup.
+  let skip = diagnosticEvents(dataDir).length;
+  app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+  expect(diagnosticEvents(dataDir).map((e) => e.event)).toContain('first_run_key_verified');
+  const events = diagnosticEvents(dataDir).slice(skip);
+  expect(events.map((e) => e.event)).not.toContain('first_run_failed');
+  expect(events.map((e) => e.event)).not.toContain('recovery_mode_entered');
+
+  // 3. Kill again (no clean shutdown, so nothing is flushed at quit): the key that setup used was
+  //    already on disk, so the next start opens the database and offers the login screen.
+  const killedAgain = new Promise((resolve) => app.process().once('exit', resolve));
+  app.process().kill('SIGKILL');
+  await killedAgain;
+  skip = diagnosticEvents(dataDir).length;
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Connexion', {
+    timeout: 60_000,
+  });
+  await login(window, ADMIN.username, ADMIN.password);
+  await expect(window.getByTestId('current-user')).toHaveText(ADMIN.displayName);
+  const after = diagnosticEvents(dataDir).slice(skip);
+  expect(after.find((e) => e.event === 'integrity_checked')?.['code']).toBe('full');
+  expect(after.map((e) => e.event)).not.toContain('recovery_mode_entered');
+  expect(after.map((e) => e.event)).not.toContain('first_run_started');
+  await stubDialogs(app, null);
   await app.close();
 });

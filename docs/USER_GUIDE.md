@@ -8,6 +8,8 @@
 
 Au premier lancement, l'application crée sur l'ordinateur une base de données locale **chiffrée**. La clé de chiffrement est générée automatiquement et protégée par le système d'exploitation (Windows ou macOS) : la base ne peut pas être lue si elle est copiée sur un autre ordinateur ou un autre compte.
 
+Avant d'afficher l'assistant de configuration, l'application vérifie que le système a bien enregistré cette clé et qu'elle peut être relue : l'écran « Sécurisation de la clé de chiffrement » s'affiche pendant quelques secondes (jusqu'à environ 15 secondes sous Windows). Si la vérification échoue, la configuration reste bloquée et un message explique quoi faire : cliquer sur « Réessayer », ouvrir une session avec son propre compte Windows et vérifier l'espace disque, ou, sous macOS, autoriser l'accès au trousseau. Aucune donnée n'a encore été saisie à ce stade : rien n'est perdu. Si l'ordinateur s'éteint pendant ce premier démarrage, il suffit de relancer l'application.
+
 L'application fonctionne **sans connexion Internet**. Le bandeau en bas de la fenêtre le rappelle : « Mode hors ligne : toutes les fonctions locales restent disponibles ».
 
 ## 2. Écran principal

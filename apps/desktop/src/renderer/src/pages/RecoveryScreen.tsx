@@ -11,7 +11,11 @@ import { AuthLayout } from './auth/AuthLayout';
  * restore is staged. No account, session or data is available here: only restoring from a
  * backup with the recovery code of the clinic, and restarting.
  */
-export function RecoveryScreen({ mode }: { mode: Exclude<AppModeView, { mode: 'normal' }> }) {
+export function RecoveryScreen({
+  mode,
+}: {
+  mode: Extract<AppModeView, { mode: 'recovery' } | { mode: 'restart_required' }>;
+}) {
   const { t } = useTranslation();
   if (mode.mode === 'restart_required') {
     return (

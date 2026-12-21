@@ -45,6 +45,10 @@ export class AppModeState {
   get(): AppModeView {
     return this.current;
   }
+  /** Mode changes of a first start (preparing → first_run_failed). */
+  set(next: AppModeView): void {
+    this.current = next;
+  }
   markRestartRequired(): void {
     this.current = { mode: 'restart_required' };
     for (const listener of this.listeners) listener();
@@ -233,6 +237,27 @@ export function backupRoutes(ctx: BackupIpcContext): IpcRoutes {
  * accounts and no sessions. Restoring needs the recovery code of the backup (the
  * authorisation), whose attempts are throttled in memory.
  */
+/**
+ * Routes of a first start before the database exists (T2.32): the mode, a restart and the
+ * workstation defaults. Every other channel answers `first_run_pending`.
+ */
+export function firstRunRoutes(ctx: Pick<BackupIpcContext, 'mode' | 'restart'>): IpcRoutes {
+  const pub: Access = { kind: 'public' };
+  const unavailable: IpcRoutes = Object.fromEntries(
+    Object.values(C).map((channel) => [
+      channel,
+      route<unknown[], never>(pub, z.array(z.unknown()), () =>
+        Promise.reject(new DomainError('first_run_pending')),
+      ),
+    ]),
+  );
+  return {
+    ...unavailable,
+    ...appRoutes(ctx),
+    [C.preferencesGet]: route(pub, none, () => Promise.resolve(DEFAULT_PREFERENCES)),
+  };
+}
+
 export function recoveryModeRoutes(
   ctx: Pick<BackupIpcContext, 'restore' | 'dialogs' | 'mode' | 'restart' | 'files'>,
 ): IpcRoutes {

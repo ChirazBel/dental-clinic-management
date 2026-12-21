@@ -35,6 +35,11 @@ export const DIAGNOSTIC_EVENTS = [
   'backup_completed',
   'backup_failed',
   'backup_schedule_failed',
+  'first_run_started',
+  'first_run_key_set_aside',
+  'first_run_check_failed',
+  'first_run_key_verified',
+  'first_run_failed',
 ] as const;
 export type DiagnosticEvent = (typeof DIAGNOSTIC_EVENTS)[number];
 

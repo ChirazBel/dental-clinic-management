@@ -278,7 +278,13 @@ export type AppModeView =
       restore: { outcome: 'applied' | 'rolled_back'; backupId: string } | null;
     }
   | { mode: 'recovery'; reason: RecoveryReason }
-  | { mode: 'restart_required' };
+  | { mode: 'restart_required' }
+  /** New installation: the database key is being saved and verified (T2.32). */
+  | { mode: 'preparing' }
+  /** New installation whose key could not be shown to be saved: setup stays blocked. */
+  | { mode: 'first_run_failed'; reason: FirstRunFailureReason };
+
+export type FirstRunFailureReason = 'key_not_persisted' | 'key_verification_failed';
 
 export interface UserView {
   id: string;

@@ -1,6 +1,14 @@
 import { join } from 'node:path';
 import { createI18n } from '@dcm/i18n';
-import { app, BrowserWindow, dialog, powerMonitor, safeStorage, webContents } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  powerMonitor,
+  safeStorage,
+  webContents,
+} from 'electron';
 import type { RecoveryReason } from '../shared/ipc';
 import { BackupService } from './backup/backup-service';
 import { verifyInstallation } from './backup/installation';
@@ -14,10 +22,18 @@ import {
   NULL_DIAGNOSTIC_LOG,
   type DiagnosticLog,
 } from './diagnostics';
+import { FirstRunError, isFirstRun, prepareFirstRun, removeFirstRunLeftovers } from './first-run';
+import {
+  checkKeyInFreshProcess,
+  isKeyCheckProcess,
+  runKeyCheckProcess,
+  stopKeyChecks,
+} from './first-run-process';
 import { registerIpcHandlers } from './ipc';
 import {
   AppModeState,
   FileHandles,
+  firstRunRoutes,
   recoveryModeRoutes,
   restartGate,
   type NativeDialogs,
@@ -25,7 +41,7 @@ import {
 import type { AccessGuard } from './ipc-dispatch';
 import { createAccessGuard, ipcRoutes } from './ipc-routes';
 import { applyAppHardening, registerAppScheme, serveRendererFiles } from './security/hardening';
-import { loadOrCreateDatabaseKey } from './security/keystore';
+import { KeystoreError, loadOrCreateDatabaseKey, osProtectionUsable } from './security/keystore';
 import { argon2SelfTest } from './security/passwords';
 import { configureTrustedOrigins } from './security/navigation';
 import { appendAudit } from './services/audit';
@@ -35,8 +51,12 @@ import { SessionManager } from './services/session-manager';
 import { beginRun, checkStartupIntegrity, endRun, recoveryReasonFor } from './startup-checks';
 import { createMainWindow, rendererPaths } from './window';
 
+const keyCheckProcess = isKeyCheckProcess(process.argv);
+
 // One running instance per user: two instances writing the same database is never allowed.
-if (!app.requestSingleInstanceLock()) {
+// The first-run key check process (T2.32) is not an instance: it opens no window and no
+// database for writing, and it exits within seconds.
+if (!keyCheckProcess && !app.requestSingleInstanceLock()) {
   app.quit();
 }
 
@@ -49,11 +69,18 @@ const dataDir = resolveDataDir({
   appName: app.getName(),
   override: process.env['DCM_DATA_DIR'],
 });
-app.setPath('userData', dataDir);
-app.setPath('sessionData', dataDir);
+const allowInsecureDevKey = !app.isPackaged && process.env['DCM_INSECURE_DEV_KEYSTORE'] === '1';
+const keyAccess = { os: safeStorage, allowInsecureDevKey };
 
-registerAppScheme();
-applyAppHardening();
+if (keyCheckProcess) {
+  runKeyCheckProcess({ app, safeStorage, dataDir, allowInsecureDevKey });
+} else {
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', dataDir);
+  registerAppScheme();
+  applyAppHardening();
+  runApplication();
+}
 
 let database: LocalDatabase | null = null;
 let log: DiagnosticLog = NULL_DIAGNOSTIC_LOG;
@@ -68,8 +95,9 @@ const BACKUP_TICK_MS = 60_000;
 /** A backup older than this triggers the "back up before quitting?" question. */
 const QUIT_PROMPT_AFTER_MS = 24 * 3600_000;
 
-const allowInsecureDevKey = !app.isPackaged && process.env['DCM_INSECURE_DEV_KEYSTORE'] === '1';
-const keyAccess = { os: safeStorage, allowInsecureDevKey };
+/** How long a new installation waits for its key to be readable from a new process. */
+const FIRST_RUN_KEY_TIMEOUT_MS = 120_000;
+const FIRST_RUN_RETRY_MS = 2_000;
 
 /** Native dialogs opened by the main process: the renderer never supplies a path. */
 const dialogs: NativeDialogs = {
@@ -115,6 +143,7 @@ async function startNormally(files: FileHandles): Promise<void> {
   if (restored.outcome === 'rolled_back') log.record('restore_rolled_back');
   if (restored.outcome === 'finalized') log.record('restore_finalized');
 
+  removeFirstRunLeftovers(dataDir);
   const unclean = beginRun(dataDir);
   const databaseFile = join(dataDir, DB_FILE);
   const key = await loadOrCreateDatabaseKey({
@@ -244,12 +273,7 @@ function startRecoveryMode(reason: RecoveryReason, files: FileHandles): void {
   log.record('recovery_mode_entered', { code: reason });
   mode = new AppModeState({ mode: 'recovery', reason });
   mode.onRestartRequired(() => log.record('restore_staged', { code: 'ok' }));
-  const guard: AccessGuard = {
-    setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
-    current: () => Promise.resolve(null),
-    hasSession: () => false,
-    denied: () => Promise.resolve(),
-  };
+  const guard = NO_SESSION_GUARD;
   registerIpcHandlers(
     {
       routes: recoveryModeRoutes({
@@ -283,6 +307,18 @@ async function bootstrap(): Promise<void> {
   serveRendererFiles(paths.rendererDir);
 
   const files = new FileHandles();
+  const open = () =>
+    createMainWindow({ preloadPath: paths.preloadPath, rendererUrl: devServerUrl || null });
+  let windowOpen = false;
+
+  // A new installation: the window shows "securing the encryption key" while the key is
+  // verified; setup only becomes available once it is (T2.32).
+  if (isFirstRun(dataDir)) {
+    windowOpen = true;
+    const ready = await runFirstRun(open);
+    if (!ready) return;
+  }
+
   try {
     await startNormally(files);
   } catch (error) {
@@ -296,7 +332,71 @@ async function bootstrap(): Promise<void> {
     sessions = null;
     startRecoveryMode(reason, files);
   }
+  startPasswordHashingSelfTest();
+  if (!windowOpen) open();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) open();
+  });
+}
 
+/**
+ * First start: serves only the "preparing" state while the database key is created, saved by
+ * the operating system and verified from a new process. Returns true once `clinic.db` exists;
+ * false when setup must stay blocked (the window then shows the error and a retry button).
+ */
+async function runFirstRun(openWindow: () => void): Promise<boolean> {
+  log.record('first_run_started');
+  // Without OS protection nothing is created and no window opens: the usual fatal error.
+  if (!keyAccess.allowInsecureDevKey && !(await osProtectionUsable(safeStorage))) {
+    throw new KeystoreError('No OS key protection', 'os_protection_unavailable');
+  }
+  const preparing = new AppModeState({ mode: 'preparing' });
+  const routes = firstRunRoutes({ mode: preparing, restart });
+  registerIpcHandlers({ routes, guard: NO_SESSION_GUARD }, log);
+  openWindow();
+  startPasswordHashingSelfTest();
+  try {
+    const result = await prepareFirstRun({
+      dataDir,
+      access: keyAccess,
+      checkInFreshProcess: () => checkKeyInFreshProcess(app, dataDir),
+      timeoutMs: FIRST_RUN_KEY_TIMEOUT_MS,
+      retryIntervalMs: FIRST_RUN_RETRY_MS,
+      onEvent: (event, code) =>
+        log.record(
+          event === 'key_set_aside' ? 'first_run_key_set_aside' : 'first_run_check_failed',
+          {
+            code,
+          },
+        ),
+    });
+    log.record('first_run_key_verified', { code: result.verifiedBy });
+  } catch (error) {
+    if (!(error instanceof FirstRunError)) {
+      // Not about this first start (e.g. no OS key protection): the usual fatal error.
+      throw error;
+    }
+    log.record('first_run_failed', { code: error.code });
+    preparing.set({ mode: 'first_run_failed', reason: error.code });
+    return false;
+  }
+  // The renderer keeps asking for the mode until the normal routes answer.
+  for (const channel of Object.keys(routes)) ipcMain.removeHandler(channel);
+  return true;
+}
+
+/** Access guard of the modes without a database: no session, no account, no setup. */
+const NO_SESSION_GUARD: AccessGuard = {
+  setupState: () => Promise.resolve({ hasUsers: false, complete: false }),
+  current: () => Promise.resolve(null),
+  hasSession: () => false,
+  denied: () => Promise.resolve(),
+};
+
+let passwordSelfTestStarted = false;
+function startPasswordHashingSelfTest(): void {
+  if (passwordSelfTestStarted) return;
+  passwordSelfTestStarted = true;
   // Known-answer test of the native Argon2id module (off the main thread, does not delay the
   // window). Recorded in the diagnostic log so a broken packaged binary is visible to support
   // and to the packaged-app launch test.
@@ -308,94 +408,90 @@ async function bootstrap(): Promise<void> {
       }),
     )
     .catch((error: unknown) => log.record('password_hashing_failed', { code: errorCode(error) }));
-
-  const open = () =>
-    createMainWindow({ preloadPath: paths.preloadPath, rendererUrl: devServerUrl || null });
-  open();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) open();
-  });
 }
 
-app.on('second-instance', () => {
-  const [window] = BrowserWindow.getAllWindows();
-  if (window) {
-    if (window.isMinimized()) window.restore();
-    window.focus();
-  }
-});
-
-app
-  .whenReady()
-  .then(bootstrap)
-  .catch((error: unknown) => {
-    // Startup failures are shown to the user and recorded as a code only: no message, no
-    // stack trace (a driver message could quote SQL), no patient data.
-    const code = errorCode(error);
-    log.record('startup_failed', { code });
-    console.error(`[startup] failed: ${code}`);
-    dialog.showErrorBox(
-      'Démarrage impossible / تعذّر التشغيل / Startup failed',
-      `La base de données locale n'a pas pu être ouverte.\nتعذّر فتح قاعدة البيانات المحلية.\nThe local database could not be opened.\n\n(${code})`,
-    );
-    app.exit(1);
+function runApplication(): void {
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window) {
+      if (window.isMinimized()) window.restore();
+      window.focus();
+    }
   });
 
-app.on('window-all-closed', () => {
-  app.quit();
-});
+  app
+    .whenReady()
+    .then(bootstrap)
+    .catch((error: unknown) => {
+      // Startup failures are shown to the user and recorded as a code only: no message, no
+      // stack trace (a driver message could quote SQL), no patient data.
+      const code = errorCode(error);
+      log.record('startup_failed', { code });
+      console.error(`[startup] failed: ${code}`);
+      dialog.showErrorBox(
+        'Démarrage impossible / تعذّر التشغيل / Startup failed',
+        `La base de données locale n'a pas pu être ouverte.\nتعذّر فتح قاعدة البيانات المحلية.\nThe local database could not be opened.\n\n(${code})`,
+      );
+      app.exit(1);
+    });
 
-/**
- * Before quitting, offer a backup when the last verified one is older than 24 hours and a
- * backup can run (native dialog, in the workstation language).
- */
-let quitChecked = false;
-app.on('before-quit', (event) => {
-  if (quitChecked || !backups || !database || mode?.get().mode !== 'normal') return;
-  event.preventDefault();
-  quitChecked = true;
-  const service = backups;
-  const db = database.db;
-  void (async () => {
-    try {
-      const overview = await service.overview();
-      const last = overview.lastVerifiedAt ? Date.parse(overview.lastVerifiedAt) : 0;
-      if (
-        !overview.running &&
-        Date.now() - last > QUIT_PROMPT_AFTER_MS &&
-        (await service.canRun())
-      ) {
-        const i18n = await createI18n((await getPreferences(db)).language);
-        const choice = await dialog.showMessageBox({
-          type: 'question',
-          buttons: [i18n.t('backups.quitPrompt.backUp'), i18n.t('backups.quitPrompt.skip')],
-          defaultId: 0,
-          cancelId: 1,
-          title: i18n.t('backups.quitPrompt.title'),
-          message: i18n.t('backups.quitPrompt.message'),
-        });
-        if (choice.response === 0) {
-          const results = await service.run({ kind: 'manual', userId: null });
-          for (const r of results) {
-            log.record(r.status === 'verified' ? 'backup_completed' : 'backup_failed', {
-              code: r.errorCode ?? 'ok',
-            });
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+
+  /**
+   * Before quitting, offer a backup when the last verified one is older than 24 hours and a
+   * backup can run (native dialog, in the workstation language).
+   */
+  let quitChecked = false;
+  app.on('before-quit', (event) => {
+    if (quitChecked || !backups || !database || mode?.get().mode !== 'normal') return;
+    event.preventDefault();
+    quitChecked = true;
+    const service = backups;
+    const db = database.db;
+    void (async () => {
+      try {
+        const overview = await service.overview();
+        const last = overview.lastVerifiedAt ? Date.parse(overview.lastVerifiedAt) : 0;
+        if (
+          !overview.running &&
+          Date.now() - last > QUIT_PROMPT_AFTER_MS &&
+          (await service.canRun())
+        ) {
+          const i18n = await createI18n((await getPreferences(db)).language);
+          const choice = await dialog.showMessageBox({
+            type: 'question',
+            buttons: [i18n.t('backups.quitPrompt.backUp'), i18n.t('backups.quitPrompt.skip')],
+            defaultId: 0,
+            cancelId: 1,
+            title: i18n.t('backups.quitPrompt.title'),
+            message: i18n.t('backups.quitPrompt.message'),
+          });
+          if (choice.response === 0) {
+            const results = await service.run({ kind: 'manual', userId: null });
+            for (const r of results) {
+              log.record(r.status === 'verified' ? 'backup_completed' : 'backup_failed', {
+                code: r.errorCode ?? 'ok',
+              });
+            }
           }
         }
+      } catch (error) {
+        log.record('backup_failed', { code: errorCode(error) });
       }
-    } catch (error) {
-      log.record('backup_failed', { code: errorCode(error) });
-    }
-    app.quit();
-  })();
-});
+      app.quit();
+    })();
+  });
 
-app.on('will-quit', () => {
-  endRun(dataDir);
-  if (database) {
-    // better-sqlite3 closes synchronously under the hood; checkpoint the WAL first.
-    database.raw.pragma('wal_checkpoint(TRUNCATE)');
-    database.raw.close();
-    database = null;
-  }
-});
+  app.on('will-quit', () => {
+    stopKeyChecks();
+    endRun(dataDir);
+    if (database) {
+      // better-sqlite3 closes synchronously under the hood; checkpoint the WAL first.
+      database.raw.pragma('wal_checkpoint(TRUNCATE)');
+      database.raw.close();
+      database = null;
+    }
+  });
+}

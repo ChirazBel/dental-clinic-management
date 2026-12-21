@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/connection';
 import { verifyAuditChain } from '../services/audit';
 import { DeviceContext } from '../services/device';
+import { killedAt } from '../test-fixtures/kill-self';
 import { TEST_KEY, useTempDir } from '../test-utils';
 import { BackupService } from './backup-service';
 
@@ -24,9 +25,8 @@ describe('S18: backup interrupted by a crash', () => {
         { encoding: 'utf8', timeout: 120_000 },
       );
       expect(child.stdout).toContain('ready');
-      // Killed before completing (the stage was reached).
-      expect(child.stdout).not.toContain('completed');
-      expect(child.signal).toBe('SIGKILL');
+      // Killed at the requested stage, before completing.
+      expect(killedAt(child, stage), child.stdout + child.stderr).toBe(true);
       // Nothing with the final name exists: only a partial file at most.
       expect(readdirSync(dest).filter((f) => f.endsWith('.dcmbackup'))).toEqual([]);
 

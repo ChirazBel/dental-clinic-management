@@ -6,6 +6,7 @@
 import { verifyInstallation } from '../backup/installation';
 import { applyPendingRestore } from '../backup/restore-journal';
 import { fakeOs } from './fake-os';
+import { killSelf } from './kill-self';
 
 const [dataDir, state, fail] = process.argv.slice(2) as [string, string, string | undefined];
 await applyPendingRestore(dataDir, {
@@ -14,7 +15,7 @@ await applyPendingRestore(dataDir, {
       ? Promise.resolve(false)
       : verifyInstallation(dataDir, { os: fakeOs(), allowInsecureDevKey: false }),
   afterStep: (s) => {
-    if (s === state) process.kill(process.pid, 'SIGKILL');
+    if (s === state) killSelf(s);
   },
 });
 process.stdout.write('completed\n');

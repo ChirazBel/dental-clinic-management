@@ -8,6 +8,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { BackupService } from '../backup/backup-service';
 import { createClinicFixture } from './clinic-fixture';
+import { killSelf } from './kill-self';
 
 const [dataDir, destDir, keyHex, stage] = process.argv.slice(2) as [string, string, string, string];
 const fixture = await createClinicFixture(dataDir, keyHex);
@@ -41,7 +42,7 @@ function reached(): boolean {
   return false;
 }
 const timer = setInterval(() => {
-  if (reached()) process.kill(process.pid, 'SIGKILL');
+  if (reached()) killSelf(stage);
 }, 1);
 await service.run({ kind: 'manual', userId: null });
 clearInterval(timer);

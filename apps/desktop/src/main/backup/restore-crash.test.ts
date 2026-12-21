@@ -7,6 +7,7 @@ import { openDatabase, type LocalDatabase } from '../db/connection';
 import { loadOrCreateDatabaseKey, writeProtectedKeyFile } from '../security/keystore';
 import { verifyAuditChain } from '../services/audit';
 import { createClinicFixture } from '../test-fixtures/clinic-fixture';
+import { killedAt } from '../test-fixtures/kill-self';
 import { fakeOs, useTempDir } from '../test-utils';
 import { BackupService } from './backup-service';
 import { verifyInstallation } from './installation';
@@ -80,8 +81,7 @@ describe('S17: restore interrupted by a process kill', () => {
       ['--import', 'tsx', killer, dataDir, state, ...(fail ? ['fail'] : [])],
       { encoding: 'utf8', timeout: 60_000 },
     );
-    expect(child.signal).toBe('SIGKILL');
-    expect(child.stdout).not.toContain('completed');
+    expect(killedAt(child, state), child.stdout + child.stderr).toBe(true);
   }
 
   it.each(['moving_out', 'moving_in', 'verifying', 'done'])(

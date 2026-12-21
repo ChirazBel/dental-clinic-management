@@ -183,8 +183,12 @@ export const migration0002Security: Migration = {
       .addColumn('acknowledged_at', 'text')
       .addColumn('retired_at', 'text')
       .execute();
+    // At most one active (acknowledged) key, and at most one pending key: a new code stays
+    // pending, and the previous one stays valid, until the new one is confirmed.
     await sql`create unique index recovery_key_active_idx on recovery_key ((1))
-      where retired_at is null`.execute(db);
+      where retired_at is null and acknowledged_at is not null`.execute(db);
+    await sql`create unique index recovery_key_pending_idx on recovery_key ((1))
+      where retired_at is null and acknowledged_at is null`.execute(db);
   },
 
   async down() {

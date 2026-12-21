@@ -181,7 +181,7 @@
     "title": "Recovery code",
     "explain": "The recovery code lets you restore backups on another computer and reset an administrator’s password if no administrator can log in any more.",
     "custody": "The clinic owner must keep it somewhere safe outside the computer: on paper, in a safe or a locked drawer.",
-    "rotationNote": "A new code replaces the old one. Backups already made stay protected by the old code: keep it as long as you keep those backups.",
+    "rotationNote": "A new code replaces the old one once you have confirmed it; until then the old code stays valid. Backups already made stay protected by the old code: keep it as long as you keep those backups.",
     "generate": "Generate the recovery code",
     "generateNew": "Generate a new recovery code",
     "writeDown": "Copy this code by hand, without mistakes, and store it somewhere safe:",

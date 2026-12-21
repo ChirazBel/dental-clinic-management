@@ -181,7 +181,7 @@
     "title": "Code de récupération",
     "explain": "Le code de récupération permet de restaurer les sauvegardes sur un autre ordinateur et de réinitialiser le mot de passe d'un administrateur si plus aucun administrateur ne peut se connecter.",
     "custody": "Le titulaire du cabinet doit le conserver en lieu sûr, en dehors de l'ordinateur : sur papier, dans un coffre ou un tiroir fermé à clé.",
-    "rotationNote": "Un nouveau code remplace l'ancien. Les sauvegardes déjà réalisées restent protégées par l'ancien code : conservez-le aussi longtemps que ces sauvegardes.",
+    "rotationNote": "Un nouveau code remplace l'ancien dès que vous l'avez confirmé ; d'ici là, l'ancien code reste valable. Les sauvegardes déjà réalisées restent protégées par l'ancien code : conservez-le aussi longtemps que ces sauvegardes.",
     "generate": "Générer le code de récupération",
     "generateNew": "Générer un nouveau code de récupération",
     "writeDown": "Recopiez ce code à la main, sans erreur, et rangez-le en lieu sûr :",

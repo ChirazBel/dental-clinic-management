@@ -199,11 +199,12 @@ async function backUpNow(window: Page, folder: string): Promise<string> {
   await window.evaluate(() => {
     (globalThis as unknown as { location: { hash: string } }).location.hash = '#/backups';
   });
+  const before = new Set(readdirSync(folder));
   await window.getByTestId('backup-now').click();
   await expect(window.getByTestId('backup-result')).toHaveAttribute('data-status', 'verified', {
     timeout: 60_000,
   });
-  const files = readdirSync(folder).filter((f) => f.endsWith('.dcmbackup'));
+  const files = readdirSync(folder).filter((f) => f.endsWith('.dcmbackup') && !before.has(f));
   expect(files).toHaveLength(1);
   expect(readdirSync(folder).filter((f) => f.endsWith('.partial'))).toEqual([]);
   return join(folder, files[0]!);
@@ -577,6 +578,12 @@ test('backs up through the UI and restores on a new installation with the recove
   const code = await completeSetup(window, 'fr', async () => {
     await window.getByTestId('setup-choose-backup-folder').click();
     await expect(window.getByTestId('setup-backup-folder')).toBeVisible();
+    // The first backup is made and verified before the clinic is used.
+    await expect(window.getByTestId('setup-backup-result')).toHaveAttribute(
+      'data-status',
+      'verified',
+      { timeout: 60_000 },
+    );
   });
   const sourceDevice = await window.getByTestId('device-id').textContent();
   const backupFile = await backUpNow(window, backupFolder);
@@ -631,6 +638,12 @@ test('a damaged database opens the recovery screen, which restores the last back
   const code = await completeSetup(window, 'fr', async () => {
     await window.getByTestId('setup-choose-backup-folder').click();
     await expect(window.getByTestId('setup-backup-folder')).toBeVisible();
+    // The first backup is made and verified before the clinic is used.
+    await expect(window.getByTestId('setup-backup-result')).toHaveAttribute(
+      'data-status',
+      'verified',
+      { timeout: 60_000 },
+    );
   });
   const backupFile = await backUpNow(window, backupFolder);
   await app.close();

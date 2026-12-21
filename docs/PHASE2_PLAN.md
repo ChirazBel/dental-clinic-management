@@ -630,3 +630,27 @@ All are added to the pinned authorization matrix test.
 | Startup integrity and recovery mode | integration tests; E2E (corrupted database → recovery screen → restore); packaged-app launch test on Windows/macOS (recovery mode and journal swap in the packaged build) |
 | UI, permissions, fr/ar/en | component tests, authorization matrix, catalogue parity, E2E (backup + restore through the UI, Arabic) |
 | Cross-OS (S14) | CI: each OS creates a backup; every OS restores every other OS's backup (Node integration with the real native modules) and one foreign backup through the Electron UI |
+
+### 17.7 As built (PR 2b) and deviations from this plan
+- **Built as planned:** container v1, key hierarchy, snapshot + re-key, verify-before-success, `.partial` handling, schedule with catch-up and 1-hour retry, GFS retention 7/4/12 (scheduled backups only), restore with local BMK or recovery code, anchor check, migrations in staging, new device id, journal swap with rollback, startup integrity checks, recovery mode, Backups page, three restore entry points, data-protection card states, quit prompt after 24 h without a verified backup.
+- **Setup step 5** is the "done" step of the wizard: choosing the first backup folder immediately runs and verifies the first backup (optional; the dashboard stays red until a backup exists).
+- **Recovery mode** answers every normal channel with `recovery_mode` (structured error) rather than leaving channels unregistered.
+- **Packaged-app test:** covers recovery mode (damaged database) and the full check after an unclean shutdown on Windows and macOS. The journal swap is **not** exercised in the packaged build: staging a restore there would need UI automation of the packaged app. It is covered by the E2E restore flows (built app, real DPAPI/Keychain on the Windows and macOS runners) and by SIGKILL tests at every journal state.
+- **Cross-OS (S14):** Node integration with the real native modules (`scripts/cross-os-backup.ts`): each OS creates a verified backup; each OS restores the Windows, macOS and Linux backups. The Electron UI restore in E2E uses a backup from another installation on the same OS (a second data folder), not from another OS.
+- **Intel macOS** is not in the cross-OS matrix (Argon2 binary issue T2.31, a release blocker handled separately).
+
+### 17.8 Evidence (test files; counts at commit time)
+| Requirement | Tests |
+|---|---|
+| S10 tamper, S11 wrong code, S12 no plaintext | `backup/format.test.ts` (14), `backup-service.test.ts`, `restore-service.test.ts`, E2E backup bytes |
+| Verify before success, retention, schedule, destinations | `backup-service.test.ts` (18 + 1 skipped as root: read-only folder), `schedule.test.ts` (4), `backup-verify-failure.test.ts` (1) |
+| S18 interrupted backup | `backup-crash.test.ts` (3: SIGKILL during snapshot, write, verification) |
+| S13 another computer, S15 schema, S16 anchors, S17 in-process | `restore-service.test.ts` (17) |
+| S17 interrupted restore | `restore-crash.test.ts` (6: SIGKILL after each journal state, and during rollback) |
+| Startup integrity, recovery reasons | `startup-checks.test.ts` (4), E2E damaged database, packaged-app test |
+| IPC: no secret in responses, permissions, gate, recovery routes | `ipc-backup-routes.test.ts` (5), `ipc-authorization.test.ts` (16 new channels pinned) |
+| Dashboard health thresholds | `backup/health.test.ts` |
+| UI (fr/ar/en, roles, restore wizard, recovery screen, setup restore) | `backup-ui.test.tsx` (13), `App.test.tsx`, i18n parity |
+| End to end | `e2e/app.spec.ts`: backup through the UI and restore on a new installation (Arabic setup restore); damaged database → recovery screen → restore → previous files removed at the next start; receptionist refused every backup/restore channel |
+| S14 cross-OS | CI jobs `backup-create` and `backup-restore` (Windows, macOS, Linux) |
+

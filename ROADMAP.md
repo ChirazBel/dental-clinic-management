@@ -29,8 +29,8 @@ Exit criteria: PR approved and merged by the owner; CI green on all three OSes (
 
 ## Phase 2 — Security foundation and administration basics 🟡
 Plan approved 2026-12-21: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md). Delivered in three pull requests:
-- **PR 2a** 🟡 in review — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
-- **PR 2b** ⬜ — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip.
+- **PR 2a** ✅ merged — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
+- **PR 2b** 🟡 in review — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip.
 - **PR 2c** ⬜ — Audit log viewer, clinic profile and security settings, Dependabot, user and recovery guides.
 
 Exit: no screen or data channel reachable without login; permission matrix tested exhaustively; backup → restore round trip tested on CI across Windows, macOS and Linux. Real patient data stays disabled (legal gate, SECURITY_REVIEW.md §6).

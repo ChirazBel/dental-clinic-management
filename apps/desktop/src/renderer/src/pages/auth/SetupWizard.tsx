@@ -2,7 +2,7 @@ import { LANGUAGES, SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { ArchiveRestore, CheckCircle2, FolderPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ClinicProfileInput } from '../../../../shared/ipc';
+import type { BackupRunResultView, ClinicProfileInput } from '../../../../shared/ipc';
 import { newPasswordReady, NewPasswordFields } from '../../components/PasswordFields';
 import { RecoveryCodePanel } from '../../components/RecoveryCodePanel';
 import { RestoreWizard } from '../../components/RestoreWizard';
@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/button';
 import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
 import { SegmentedControl } from '../../components/ui/segmented-control';
 import { call } from '../../lib/bridge';
-import { errorMessage } from '../../lib/errors';
+import { codeMessage, errorMessage } from '../../lib/errors';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { AuthLayout } from './AuthLayout';
@@ -120,10 +120,14 @@ export function SetupWizard() {
   }
 }
 
-/** Done step: offer to choose the first backup folder right away (optional, can be done later). */
+/**
+ * Done step (T2.26): choose the first backup folder and make the first verified backup right
+ * away. Optional here (the dashboard keeps flagging it), but offered before the clinic is used.
+ */
 function BackupFolderChoice() {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [result, setResult] = useState<BackupRunResultView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const choose = async () => {
@@ -131,7 +135,10 @@ function BackupFolderChoice() {
     setError(null);
     try {
       const destination = await call(window.dcm.backup.addDestination(null));
-      if (destination) setChosen(destination.label);
+      if (!destination) return;
+      setChosen(destination.label);
+      const results = await call(window.dcm.backup.runNow());
+      setResult(results.find((r) => r.destinationId === destination.id) ?? null);
     } catch (e) {
       setError(errorMessage(t, e));
     } finally {
@@ -160,6 +167,20 @@ function BackupFolderChoice() {
           <FolderPlus aria-hidden="true" />
           {t('setup.chooseBackupFolder')}
         </Button>
+      )}
+      {busy && chosen && <p className="text-sm text-muted-foreground">{t('backups.running')}</p>}
+      {chosen && result && (
+        <p
+          data-testid="setup-backup-result"
+          data-status={result.status}
+          className={
+            result.status === 'verified' ? 'text-sm text-success' : 'text-sm text-destructive'
+          }
+        >
+          {result.status === 'verified'
+            ? t('backups.runSucceeded', { label: chosen })
+            : t('backups.runFailed', { label: chosen, reason: codeMessage(t, result.errorCode) })}
+        </p>
       )}
       {error && <FormAlert>{error}</FormAlert>}
     </div>

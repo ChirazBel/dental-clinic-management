@@ -56,15 +56,15 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
 - [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21). Proposed solution and test strategy: docs/MACOS_INTEL.md
 
-### PR 2b — Encrypted backup, restore and recovery
-- [ ] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18
-- [ ] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17
-- [ ] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore
-- [ ] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30)
-- [ ] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (resolved by the key hierarchy; verified by S13/S14)
-- [ ] T2.25 P0 Cross-OS CI round trip: Windows → macOS, macOS → Windows, and Linux (S14)
-- [ ] T2.11 P1 Startup integrity check (`quick_check`; weekly `integrity_check`) and recovery screen offering restore
-- [ ] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator
+### PR 2b — Encrypted backup, restore and recovery (branch `claude/phase2b-backup-restore`)
+- [x] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18 (`format.test.ts`, `backup-service.test.ts`, `backup-crash.test.ts`, E2E)
+- [x] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17 (`restore-service.test.ts`, `restore-crash.test.ts`, E2E)
+- [x] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore (S16)
+- [x] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30; S13 unit, E2E)
+- [ ] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (resolved by the key hierarchy; S13 passes; to tick when S14 and the Windows/macOS E2E restore pass on CI)
+- [ ] T2.25 P0 Cross-OS CI round trip: Windows → macOS, macOS → Windows, and Linux (S14) — implemented (`scripts/cross-os-backup.ts`, CI `backup-create`/`backup-restore`); Linux→Linux verified locally; to tick when the CI matrix passes
+- [x] T2.11 P1 Startup integrity check (`quick_check`; weekly and after unclean shutdown `integrity_check`) and recovery screen offering restore (`startup-checks.test.ts`, E2E, packaged-app test)
+- [x] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator (`backup-ui.test.tsx`, `health.test.ts`, E2E)
 
 ### PR 2c — Administration and documentation
 - [ ] T2.10 P1 Audit log viewer with filters and chain verification

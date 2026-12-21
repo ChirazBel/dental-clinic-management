@@ -27,6 +27,14 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.18 P0 Review: per-device audit chains, anchor verification, crash (SIGKILL) and WAL encryption tests
 - [x] T1.19 P1 Review: launch test of the packaged app on Windows/macOS/Linux; E2E flake fixed, retries disabled
 - [x] T1.20 P1 Review: repository hygiene test (no DB/key/backup files tracked)
+- [x] T1.22 P0 Review 2: renderer served from `app://renderer/` (traversal-safe handler, CSP header); `grantFileProtocolExtraPrivileges` fuse disabled; every `file://` URL untrusted and blocked (was T9.10)
+- [x] T1.23 P0 Review 2: strict database key validation (type, exactly 64 lower-case hex digits), driver errors replaced, SQLCipher activity checked, key kept out of errors, logs and IPC; tests
+- [x] T1.24 P1 Review 2: test-only stdout marker removed; typed local diagnostic log (codes only, redacted, rotated) used by the packaged launch test
+- [x] T1.25 P1 Review 2: keystore on the asynchronous safeStorage API; legacy key files still open (E2E on Windows/macOS), OS-requested re-encryption verified before atomic replace (was T2.15)
+- [x] T1.26 P0 Review 2: IPC authorisation by origin: top-level frame of an app window on a trusted URL; unknown channels and extra arguments rejected; tests for unauthorised senders
+- [x] T1.27 P2 Review 2: Chromium session data follows the data directory (dev/test runs no longer write caches into the production path)
+- [ ] T1.28 P2 Investigate a one-off outbound connection attempt to `redirector.gvt1.com` seen on the first unpackaged Linux launch in a fresh container (not reproducible on re-runs; blocked by the sandbox proxy). Confirm no Chromium component reaches the network on Windows/macOS packaged builds
+- [ ] T1.29 P2 Chromium still creates an empty directory at the default (production) profile path in development runs, before the app redirects its data directory
 
 ## Phase 2 — Security foundation and administration basics
 
@@ -44,9 +52,9 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [ ] T2.12 P1 Toast/notification and form validation components (shadcn) with translated zod error messages
 - [ ] T2.13 P2 Dependabot / `npm audit` CI job with allow-list for dev-only advisories
 - [ ] T2.14 P2 Renderer bundle analysis and code-splitting per module
-- [ ] T2.15 P1 Migrate keystore to the async safeStorage API (sync API deprecated in Electron 45)
 - [ ] T2.16 P1 Record audit-chain anchors in every backup manifest and verify them on restore
 - [ ] T2.17 P0 Restore onto another computer issues a new device identity (SECURITY_REVIEW T30); test
+- [ ] T2.18 P1 Backup/restore design accounts for Chromium's `Local State` file in the data directory, which on Windows holds the DPAPI-wrapped OS encryption key used by safeStorage (to verify on Windows)
 
 ## Phase 3 — Patients and appointments
 
@@ -112,4 +120,4 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [ ] T9.7 P0 Go-live checklist including legal gate
 - [ ] T9.8 P0 Native Tunisian Arabic review of all strings and documents
 - [ ] T9.9 P1 Packaged-app E2E with a test-only build flavour (fuses block Playwright on production builds)
-- [ ] T9.10 P2 Serve the renderer from a custom `app://` protocol and disable the grantFileProtocolExtraPrivileges fuse
+- [x] T9.10 P2 Moved to Phase 1 review 2 (T1.22)

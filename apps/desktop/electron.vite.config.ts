@@ -2,23 +2,9 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
+import { CONTENT_SECURITY_POLICY } from './src/shared/csp';
 
-/**
- * Strict Content-Security-Policy for production builds. Not applied in development because
- * the Vite dev server relies on inline scripts for hot reloading.
- */
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ');
-
+/** Production builds carry the strict Content-Security-Policy as a <meta> tag as well. */
 function contentSecurityPolicy(): Plugin {
   return {
     name: 'dcm-csp',

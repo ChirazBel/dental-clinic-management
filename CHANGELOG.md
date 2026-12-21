@@ -22,3 +22,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Audit log chains are per device (multi-computer ready); anchors detect truncation; crash-recovery and WAL-encryption tests.
 - Flaky E2E screenshot fixed; CI retries disabled; E2E asserts OS key protection, on-disk encryption and CSP.
 - Repository hygiene test prevents committing databases, keys or backups.
+
+### Security — Phase 1 second pre-merge review
+- The renderer is served from a dedicated `app://renderer/` origin instead of `file://`; the request handler serves only files inside the renderer build (no traversal, GET/HEAD only, `nosniff`, CSP also sent as a header). The `grantFileProtocolExtraPrivileges` Electron fuse is now disabled, and no `file://` URL is trusted or loadable by web contents.
+- Database key validation is strict at runtime (string of exactly 64 lower-case hex digits); driver errors around keying are replaced so no message can carry the key; the connection verifies that SQLCipher is active; wrong-key errors no longer carry the driver error as `cause`.
+- IPC authorisation by origin now also requires the top-level frame of an application window; unknown channels (including prototype names) and unexpected or extra arguments are rejected before any handler runs. Authentication remains Phase 2.
+- The test-only `[dcm] renderer connected` line on stdout is removed. A local diagnostic log (`logs/diagnostics.log` in the data directory) records lifecycle events as codes only (values that are not short identifiers, or look like key material, are redacted; 1 MiB rotation). The packaged launch test reads it.
+- The keystore uses Electron's asynchronous `safeStorage` API (the synchronous API is deprecated). Key files written by earlier builds keep working: same file format, and an E2E test on Windows and macOS opens a database whose key file was written with the synchronous API. When the OS asks for re-encryption, the new key file is verified by decryption before it atomically replaces the old one; on failure the old file is kept.
+- Startup failures are logged as an error code only.
+- Chromium's session data (caches, `Local State`) is stored in the application's data directory, so development and test runs no longer write caches into the production directory.
+
+No breaking change: the key file format (version 1), database format and migrations are unchanged. The renderer's origin changed from `file://` to `app://renderer`; the renderer keeps no browser storage, so nothing is lost.

@@ -1,5 +1,32 @@
-import { app, Menu, session, type MenuItemConstructorOptions } from 'electron';
+import { readFile } from 'node:fs/promises';
+import { app, Menu, protocol, session, type MenuItemConstructorOptions } from 'electron';
+import { APP_SCHEME, resolveAppAsset } from './app-protocol';
 import { isTrustedRendererUrl, isAllowedRequestUrl } from './navigation';
+
+/**
+ * Must run before the app is ready. `standard` + `secure` give app://renderer a real origin
+ * (so 'self' in the CSP and ES modules work) and a secure context. No other privilege is
+ * granted: no CORS, no fetch from other schemes, no service workers, no CSP bypass.
+ */
+export function registerAppScheme(): void {
+  protocol.registerSchemesAsPrivileged([
+    { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  ]);
+}
+
+/** Serves the renderer build directory on app://renderer/. Call once the app is ready. */
+export function serveRendererFiles(rendererDir: string): void {
+  session.defaultSession.protocol.handle(APP_SCHEME, async (request) => {
+    const resolved = resolveAppAsset(rendererDir, request.url, request.method);
+    if (!resolved.ok) return new Response(null, { status: resolved.status });
+    try {
+      const body = request.method === 'HEAD' ? null : await readFile(resolved.file);
+      return new Response(body, { status: 200, headers: resolved.headers });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  });
+}
 
 /**
  * Process-wide Electron hardening, following the Electron security checklist:

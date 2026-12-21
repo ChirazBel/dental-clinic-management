@@ -7,7 +7,8 @@ import type { Database } from './schema';
 export class DatabaseOpenError extends Error {
   constructor(
     message: string,
-    readonly code: 'wrong_key_or_corrupt' | 'migration_failed',
+    readonly code:
+      'invalid_key' | 'encryption_unavailable' | 'wrong_key_or_corrupt' | 'migration_failed',
     options?: { cause?: unknown },
   ) {
     super(message, options);
@@ -28,7 +29,13 @@ export interface LocalDatabase {
   close(): Promise<void>;
 }
 
+/** Exactly 256 bits as 64 lower-case hexadecimal characters: the only form ever accepted. */
 const KEY_RE = /^[0-9a-f]{64}$/;
+
+/** Runtime check (callers may be untyped): a string of exactly 64 lower-case hex digits. */
+export function isValidDatabaseKey(key: unknown): key is string {
+  return typeof key === 'string' && KEY_RE.test(key);
+}
 
 /**
  * Opens (and creates if needed) the encrypted local database, applies pending migrations
@@ -36,25 +43,39 @@ const KEY_RE = /^[0-9a-f]{64}$/;
  */
 export async function openDatabase(options: OpenDatabaseOptions): Promise<LocalDatabase> {
   const inMemory = options.file === ':memory:';
-  if (!inMemory && (options.keyHex === null || !KEY_RE.test(options.keyHex))) {
-    throw new TypeError('An encryption key is required for an on-disk database');
+  if (!inMemory && options.file.trim() === '') {
+    // SQLite would silently create an unencrypted temporary database.
+    throw new TypeError('A database file path is required');
+  }
+  if (!inMemory && !isValidDatabaseKey(options.keyHex)) {
+    // The message never includes the rejected value.
+    throw new DatabaseOpenError('A valid 256-bit encryption key is required', 'invalid_key');
   }
 
   const raw = new Sqlite(options.file);
   try {
     if (!inMemory) {
       // SQLCipher v4 format; the raw key skips the password KDF since it is already random.
-      raw.pragma(`cipher='sqlcipher'`);
-      raw.pragma('legacy=4');
-      raw.pragma(`key="x'${options.keyHex}'"`);
+      // The key was validated above as 64 hex digits, so it cannot break out of the SQL
+      // literal. Errors raised here are replaced so that no driver message can carry it.
+      try {
+        raw.pragma(`cipher='sqlcipher'`);
+        raw.pragma('legacy=4');
+        raw.pragma(`key="x'${options.keyHex as string}'"`);
+      } catch {
+        throw new DatabaseOpenError('The encryption extension rejected the key', 'invalid_key');
+      }
+      if (raw.pragma('cipher', { simple: true }) !== 'sqlcipher') {
+        throw new DatabaseOpenError('SQLCipher encryption is not active', 'encryption_unavailable');
+      }
     }
     try {
       raw.prepare('select count(*) from sqlite_master').get();
-    } catch (cause) {
+    } catch {
+      // No `cause`: the driver error is not needed and is kept out of logs entirely.
       throw new DatabaseOpenError(
         'Cannot read database: wrong key or corrupt file',
         'wrong_key_or_corrupt',
-        { cause },
       );
     }
     raw.pragma('journal_mode = WAL');

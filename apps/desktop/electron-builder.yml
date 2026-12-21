@@ -22,6 +22,9 @@ electronFuses:
   enableCookieEncryption: true
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+  # The renderer is served from app://renderer/ (src/main/security/app-protocol.ts), so pages
+  # loaded from file:// need no privileges beyond those of an ordinary browser.
+  grantFileProtocolExtraPrivileges: false
 asarUnpack:
   - '**/*.node'
 win:

@@ -30,7 +30,7 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 | T4 | Unauthorised staff member views clinical data | I/E | Individual accounts, RBAC enforced in main process (not UI only), least privilege default matrix (Q-L6) | P2 |
 | T5 | Unattended unlocked workstation | S/I | Inactivity auto-lock, quick re-auth, session expiry | P2 |
 | T6 | Password guessing | S | Argon2id (memory-hard), lockout with backoff, password policy | P2 |
-| T7 | XSS / injected content in renderer escalates to OS | E | contextIsolation, sandbox, no nodeIntegration, strict CSP, typed IPC whitelist, sender URL check, zod validation, React escaping | **Done (P1)** |
+| T7 | XSS / injected content in renderer escalates to OS | E | contextIsolation, sandbox, no nodeIntegration, strict CSP (meta + header), renderer on its own `app://renderer` origin, typed IPC whitelist, sender check (top-level frame of an app window on the trusted origin), strict argument schemas, React escaping | **Done (P1, review 2)** |
 | T8 | Renderer navigated to remote content / new windows / external sites | E/I | Navigation, redirects, webviews blocked; `window.open` denied outright (no hand-off to the system browser); every http(s) request from web contents cancelled in the main process; permissions denied | **Done (P1, review)** |
 | T9 | SQL injection | T/I | Kysely parameterised queries only; no string-built SQL with user input | **Done (pattern), reviewed per PR** |
 | T10 | Silent overwrite of clinical/financial data via sync | T | Conflict policies (append-only/manual-review/field-merge), no LWW for clinical/financial data, enforced by schema and contract tests | Contract done (P1); engine P6 |
@@ -54,6 +54,8 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 | T30 | A database restored or copied onto a second computer keeps the first computer's device id, so two devices sync under one identity | T | Restore procedure must issue a new device identity and register it; sync server rejects a device id seen from two installations | P2 (restore), P6 (server) |
 | T31 | A workstation whose clock is far ahead produces timestamps other devices reject (HLC drift limit), blocking its sync | D | Server compares device time at each sync and alerts; local warning; documented recovery | P6 |
 | T25 | Sensitive data remains after deletion | I | `secure_delete=ON`; retention module with documented destruction (Q-L2) | Pragma done; module P7 |
+| T32 | Renderer or a local HTML file reads local files (key file, database) through `file://` | I | Renderer served from `app://renderer` with a handler confined to the renderer build; `grantFileProtocolExtraPrivileges` fuse disabled; every `file://` request from web contents cancelled; no `file://` URL is trusted for navigation or IPC | **Done (P1, review 2)**; E2E proves the key file cannot be fetched |
+| T33 | Database key leaks through error messages, logs or IPC | I | Key validated as 64 hex digits before use; driver errors replaced; no error `cause`; startup failures logged as codes; diagnostic log redacts non-identifiers and key-like values; IPC context carries only the protection mode | **Done (P1, review 2)**, tested |
 | T26 | Dev/test environments contain real patient data | I | Synthetic data only; tests create temp DBs; `.gitignore` excludes DBs/keys; development key mode impossible in packaged builds | **Done (P1)** |
 
 ## 4. Controls implemented in Phase 1 (verifiable)
@@ -62,7 +64,10 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 - OS-protected key, refusal without OS protection, no downgrade to dev key: `security/keystore.test.ts`; packaged build refusal verified manually on Linux without keyring.
 - Tamper-evident audit log: `services/audit.test.ts`.
 - Transactional outbox atomicity, append-only enforcement, no values in audit: `services/change-recorder.test.ts`.
-- IPC input validation: `services/preferences.test.ts`; trusted-origin checks: `security/navigation.test.ts`.
+- IPC input validation: `services/preferences.test.ts`; trusted-origin and sender checks: `security/navigation.test.ts`; unauthorised senders, unknown channels, extra arguments, error redaction: `ipc-dispatch.test.ts`.
+- `app://` handler confinement: `security/app-protocol.test.ts`; renderer cannot fetch the key file or traverse out of its directory: `e2e/app.spec.ts`.
+- Key validation and no key in errors: `db/connection.test.ts`, `security/keystore.test.ts`, `services/system-status.test.ts`; diagnostic log redaction: `diagnostics.test.ts`.
+- Async safeStorage migration: legacy key file, OS re-encryption, failed re-encryption, unreadable ciphertext (`security/keystore.test.ts`); real legacy key file on Windows/macOS (`e2e/app.spec.ts`).
 - Renderer isolation (no `require`/`process`, only the bridge): `e2e/app.spec.ts`.
 - Sync server TLS requirement and body limit: `apps/sync-server/src/app.test.ts`.
 
@@ -72,9 +77,10 @@ No authentication yet (Phase 2) — the Phase 1 build must not be used with real
 
 Additional findings of the Phase 1 pre-merge review that remain open:
 
-- `safeStorage.isEncryptionAvailable()` and the synchronous encrypt/decrypt calls are deprecated in Electron 45 in favour of async equivalents. They work today; migrate before the next Electron upgrade (TASKS T2.15).
-- The renderer is loaded from `file://`, which keeps Chromium's extra file-protocol privileges (the `grantFileProtocolExtraPrivileges` fuse stays on). Serving the renderer from a custom `app://` protocol would allow turning it off (T9.10).
-- IPC handlers have no authorisation yet: any code in the renderer may call any channel. Acceptable while the only channels are read-only status and display preferences; Phase 2 adds per-channel permissions before any patient data channel exists (T2.5).
+- Resolved in review 2: the keystore uses the asynchronous `safeStorage` API (T1.25); the renderer is served from `app://` and the `grantFileProtocolExtraPrivileges` fuse is disabled (T1.22); the stdout test marker is replaced by the diagnostic log (T1.24).
+- IPC is authorised by origin and frame only (T1.26), not per user: any code running in the trusted renderer may call any channel. Acceptable while the only channels are system status and display preferences; Phase 2 adds per-channel permissions before any patient data channel exists (T2.5).
+- On Windows, the OS encryption key that safeStorage uses is held (DPAPI-wrapped) in Chromium's `Local State` file in the data directory. Backup and restore must account for it (T2.18, to verify).
+- One outbound connection attempt to `redirector.gvt1.com` was observed on the first unpackaged Linux launch in a fresh container, not reproducible afterwards (T1.28).
 - Audit anchors exist as a verification mechanism but are not yet stored anywhere outside the database (T2.16, T6.10).
 
 ## 6. Tunisian legal framework — questions for counsel

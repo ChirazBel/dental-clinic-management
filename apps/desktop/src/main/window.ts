@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, nativeTheme } from 'electron';
+import { APP_ENTRY_URL } from './security/app-protocol';
 
 export function createMainWindow(options: {
   preloadPath: string;
+  /** Development server URL; null to load the built renderer from app://renderer/. */
   rendererUrl: string | null;
-  rendererFile: string;
 }): BrowserWindow {
   const window = new BrowserWindow({
     width: 1360,
@@ -30,18 +31,13 @@ export function createMainWindow(options: {
 
   window.once('ready-to-show', () => window.show());
 
-  if (options.rendererUrl) {
-    void window.loadURL(options.rendererUrl);
-  } else {
-    void window.loadFile(options.rendererFile);
-  }
+  void window.loadURL(options.rendererUrl ?? APP_ENTRY_URL);
   return window;
 }
 
 export function rendererPaths(outMainDir: string) {
   return {
     preloadPath: join(outMainDir, '../preload/index.cjs'),
-    rendererFile: join(outMainDir, '../renderer/index.html'),
     rendererDir: join(outMainDir, '../renderer'),
   };
 }

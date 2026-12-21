@@ -14,11 +14,18 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** The subset of Electron's safeStorage used here, injectable for tests. */
+/**
+ * The subset of Electron's safeStorage used here, injectable for tests.
+ *
+ * Only the asynchronous API is used. The synchronous encryptString/decryptString functions
+ * are deprecated since Electron 45; Electron documents that data written by the synchronous
+ * encryptString can be read by decryptStringAsync, so key files created by earlier builds
+ * keep working (verified by the E2E test on Windows and macOS).
+ */
 export interface OsCredentialProtection {
-  isEncryptionAvailable(): boolean;
-  encryptString(plainText: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(plainText: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{ shouldReEncrypt: boolean; result: string }>;
   /** Linux only in Electron; returns e.g. 'basic_text' when no real secret store exists. */
   getSelectedStorageBackend?: () => string;
 }
@@ -26,9 +33,14 @@ export interface OsCredentialProtection {
 export type KeyProtection = 'os' | 'insecure-dev';
 
 export interface DatabaseKey {
-  /** 64 hexadecimal characters (256 bits). */
+  /** 64 hexadecimal characters (256 bits). Never logged, never sent to the renderer. */
   hex: string;
   protection: KeyProtection;
+  /**
+   * Outcome of a re-encryption requested by the OS (key rotation or a stronger protection
+   * level). 'failed' is not fatal: the previous, still valid key file is kept.
+   */
+  rewrap: 'none' | 'done' | 'failed';
 }
 
 export class KeystoreError extends Error {
@@ -38,7 +50,8 @@ export class KeystoreError extends Error {
       | 'os_protection_unavailable'
       | 'corrupt_key_file'
       | 'protection_mismatch'
-      | 'key_missing_for_existing_database',
+      | 'key_missing_for_existing_database'
+      | 'os_decrypt_failed',
   ) {
     super(message);
     this.name = 'KeystoreError';
@@ -70,8 +83,8 @@ export interface KeystoreOptions {
   existingDatabaseFile?: string;
 }
 
-function osProtectionUsable(os: OsCredentialProtection): boolean {
-  if (!os.isEncryptionAvailable()) return false;
+async function osProtectionUsable(os: OsCredentialProtection): Promise<boolean> {
+  if (!(await os.isAsyncEncryptionAvailable())) return false;
   // On Linux without a keyring Electron falls back to a hard-coded password: not real protection.
   const backend = os.getSelectedStorageBackend?.();
   return backend === undefined || backend !== 'basic_text';
@@ -84,9 +97,39 @@ function atomicWrite(file: string, content: string): void {
   renameSync(tmp, file);
 }
 
-export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
+/** Decrypts with the OS; any failure becomes a code without the underlying message. */
+async function osDecrypt(
+  os: OsCredentialProtection,
+  data: string,
+): Promise<{ shouldReEncrypt: boolean; result: string }> {
+  try {
+    return await os.decryptStringAsync(Buffer.from(data, 'base64'));
+  } catch {
+    throw new KeystoreError('The OS could not decrypt the key file', 'os_decrypt_failed');
+  }
+}
+
+/**
+ * Re-encrypts the key when the OS asks for it. The new ciphertext is decrypted again and
+ * compared before the file is replaced, and the replacement is atomic, so a failure at any
+ * point leaves the previous, working key file in place.
+ */
+async function rewrapKey(os: OsCredentialProtection, file: string, hex: string): Promise<boolean> {
+  try {
+    const data = (await os.encryptStringAsync(hex)).toString('base64');
+    const check = await os.decryptStringAsync(Buffer.from(data, 'base64'));
+    if (check.result !== hex) return false;
+    const keyFile: KeyFile = { version: 1, protection: 'os', data };
+    atomicWrite(file, JSON.stringify(keyFile));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise<DatabaseKey> {
   const { file, os, allowInsecureDevKey } = options;
-  const usable = osProtectionUsable(os);
+  const usable = await osProtectionUsable(os);
 
   if (existsSync(file)) {
     let parsed: KeyFile;
@@ -99,6 +142,7 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
       throw new KeystoreError('Unsupported key file', 'corrupt_key_file');
     }
     let hex: string;
+    let shouldReEncrypt = false;
     if (parsed.protection === 'os') {
       if (!usable) {
         throw new KeystoreError(
@@ -106,7 +150,7 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
           'os_protection_unavailable',
         );
       }
-      hex = os.decryptString(Buffer.from(parsed.data, 'base64'));
+      ({ result: hex, shouldReEncrypt } = await osDecrypt(os, parsed.data));
     } else if (parsed.protection === 'insecure-dev') {
       if (!allowInsecureDevKey) {
         throw new KeystoreError('Refusing an unprotected development key', 'protection_mismatch');
@@ -116,7 +160,9 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
       throw new KeystoreError('Unknown key protection', 'corrupt_key_file');
     }
     if (!KEY_RE.test(hex)) throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
-    return { hex, protection: parsed.protection };
+    let rewrap: DatabaseKey['rewrap'] = 'none';
+    if (shouldReEncrypt) rewrap = (await rewrapKey(os, file, hex)) ? 'done' : 'failed';
+    return { hex, protection: parsed.protection, rewrap };
   }
 
   if (options.existingDatabaseFile && existsSync(options.existingDatabaseFile)) {
@@ -129,7 +175,13 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
   const hex = randomBytes(32).toString('hex');
   let keyFile: KeyFile;
   if (usable) {
-    keyFile = { version: 1, protection: 'os', data: os.encryptString(hex).toString('base64') };
+    const data = (await os.encryptStringAsync(hex)).toString('base64');
+    // Never write a key file that cannot be read back: the database would be lost with it.
+    const check = await osDecrypt(os, data);
+    if (check.result !== hex) {
+      throw new KeystoreError('The OS returned an unreadable key file', 'os_decrypt_failed');
+    }
+    keyFile = { version: 1, protection: 'os', data };
   } else if (allowInsecureDevKey) {
     keyFile = { version: 1, protection: 'insecure-dev', data: hex };
   } else {
@@ -139,5 +191,5 @@ export function loadOrCreateDatabaseKey(options: KeystoreOptions): DatabaseKey {
     );
   }
   atomicWrite(file, JSON.stringify(keyFile));
-  return { hex, protection: keyFile.protection };
+  return { hex, protection: keyFile.protection, rewrap: 'none' };
 }

@@ -54,12 +54,13 @@ Workspace packages are consumed as TypeScript source and bundled by Vite/electro
 Rules:
 
 1. The renderer never imports Node, Electron, the database or `src/main` (enforced by ESLint `no-restricted-imports`).
-2. Every IPC call goes through `src/shared/ipc.ts`; the main process validates arguments with zod and checks the sender frame URL (`security/navigation.ts`).
+2. Every IPC call goes through `src/shared/ipc.ts`. The main process (`ipc-dispatch.ts`) accepts only registered channels, only from the top-level frame of an application window on a trusted URL (`security/navigation.ts`), and only with arguments that match the channel's zod tuple exactly.
 3. Errors cross the bridge as stable codes (`IpcResult`), never as stack traces or data.
 4. Navigation, new windows (including hand-off to the system browser), webviews and permission requests are denied (`security/hardening.ts`).
-5. Web contents cannot make network requests: the main process cancels every request that is not a local application file (`isAllowedRequestUrl`), behind the CSP. Only the main-process sync client (Phase 6) may use the network. Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
-6. Installed builds: no DevTools, no View menu, Electron fuses set at package time (no RunAsNode, no `NODE_OPTIONS`, no `--inspect`, asar-only with integrity validation).
-7. Data directory: installed builds use the OS user-data directory; development and test builds can never use it (`data-dir.ts`).
+5. The renderer is served from its own origin `app://renderer/` (`security/app-protocol.ts`), never from `file://`. Web contents cannot make network requests or read local files: the main process cancels every request that is not on that origin (`isAllowedRequestUrl`), behind the CSP. Only the main-process sync client (Phase 6) may use the network. Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
+6. Installed builds: no DevTools, no View menu, Electron fuses set at package time (no RunAsNode, no `NODE_OPTIONS`, no `--inspect`, asar-only with integrity validation, no extra `file://` privileges).
+7. Data directory: installed builds use the OS user-data directory; development and test builds can never use it (`data-dir.ts`). Chromium's session data follows it.
+8. Diagnostics: a local log of lifecycle events with codes only (`diagnostics.ts`, `logs/diagnostics.log`); no telemetry.
 
 ## 4. Layering inside the main process
 
@@ -81,7 +82,7 @@ Rules:
 - **SQLite** via `better-sqlite3-multiple-ciphers` (SQLite 3.54 with SQLCipher-compatible encryption). N-API prebuilt binaries for Windows/macOS x64+arm64 work in both Node.js (tests) and Electron (app), so no native rebuild per Electron version.
 - **Kysely** for type-safe SQL, with migrations bundled into the app (no filesystem discovery).
 - Pragmas: WAL journal, `synchronous=FULL` (power-cut durability), `foreign_keys=ON`, `secure_delete=ON`, busy timeout 5 s.
-- **Key management:** a random 256-bit key per installation, stored in `keystore.json` encrypted with Electron `safeStorage` (DPAPI on Windows, Keychain on macOS). If the OS cannot protect the key, the packaged app refuses to start. A plaintext development key is possible only in unpackaged builds with `DCM_INSECURE_DEV_KEYSTORE=1` (Linux CI).
+- **Key management:** a random 256-bit key per installation, stored in `keystore.json` encrypted with Electron's asynchronous `safeStorage` API (DPAPI on Windows, Keychain on macOS). Key files from the deprecated synchronous API remain readable; OS-requested re-encryption is verified before an atomic replace. If the OS cannot protect the key, the packaged app refuses to start. A plaintext development key is possible only in unpackaged builds with `DCM_INSECURE_DEV_KEYSTORE=1` (Linux CI).
 - Details: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
 
 ## 6. Synchronisation
@@ -94,7 +95,7 @@ i18next with JSON catalogues per language; French is the source of truth for key
 
 ## 8. UI
 
-React 19, React Router (hash routing for `file://`), Tailwind CSS v4 with shadcn/ui conventions (components copied into `src/renderer/src/components/ui`, design tokens as CSS variables, light/dark), lucide icons, Inter + IBM Plex Sans Arabic bundled locally (no font CDN).
+React 19, React Router (hash routing; the built renderer is served from `app://renderer/`), Tailwind CSS v4 with shadcn/ui conventions (components copied into `src/renderer/src/components/ui`, design tokens as CSS variables, light/dark), lucide icons, Inter + IBM Plex Sans Arabic bundled locally (no font CDN).
 
 ## 9. Testing strategy
 

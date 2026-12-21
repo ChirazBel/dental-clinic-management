@@ -35,7 +35,7 @@ export const BACKUP_EXTENSION = '.dcmbackup';
 const TAG_LENGTH = 16;
 const MAX_HEADER_LENGTH = 64 * 1024;
 const MAX_MANIFEST_LENGTH = 1024 * 1024;
-const MANIFEST_PART = 'manifest.json';
+export const MANIFEST_PART = 'manifest.json';
 
 export type BackupFormatErrorCode =
   /** Not a backup of this application (wrong magic) or unreadable. */

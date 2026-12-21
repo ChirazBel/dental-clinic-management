@@ -173,7 +173,17 @@ export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise
   }
 
   const hex = randomBytes(32).toString('hex');
-  let keyFile: KeyFile;
+  const keyFile = await protectKey(os, usable, allowInsecureDevKey, hex);
+  atomicWrite(file, JSON.stringify(keyFile));
+  return { hex, protection: keyFile.protection, rewrap: 'none' };
+}
+
+async function protectKey(
+  os: OsCredentialProtection,
+  usable: boolean,
+  allowInsecureDevKey: boolean,
+  hex: string,
+): Promise<KeyFile> {
   if (usable) {
     const data = (await os.encryptStringAsync(hex)).toString('base64');
     // Never write a key file that cannot be read back: the database would be lost with it.
@@ -181,15 +191,30 @@ export async function loadOrCreateDatabaseKey(options: KeystoreOptions): Promise
     if (check.result !== hex) {
       throw new KeystoreError('The OS returned an unreadable key file', 'os_decrypt_failed');
     }
-    keyFile = { version: 1, protection: 'os', data };
-  } else if (allowInsecureDevKey) {
-    keyFile = { version: 1, protection: 'insecure-dev', data: hex };
-  } else {
-    throw new KeystoreError(
-      'The operating system cannot protect the database key (no credential store available)',
-      'os_protection_unavailable',
-    );
+    return { version: 1, protection: 'os', data };
   }
-  atomicWrite(file, JSON.stringify(keyFile));
-  return { hex, protection: keyFile.protection, rewrap: 'none' };
+  if (allowInsecureDevKey) return { version: 1, protection: 'insecure-dev', data: hex };
+  throw new KeystoreError(
+    'The operating system cannot protect the database key (no credential store available)',
+    'os_protection_unavailable',
+  );
+}
+
+/**
+ * Writes a key file for a given key (a restored database gets a new key, staged next to it
+ * until the restore journal swaps both in). Same protection rules as a new installation.
+ */
+export async function writeProtectedKeyFile(options: {
+  file: string;
+  os: OsCredentialProtection;
+  allowInsecureDevKey: boolean;
+  hex: string;
+}): Promise<KeyProtection> {
+  if (!KEY_RE.test(options.hex)) {
+    throw new KeystoreError('Key has an invalid format', 'corrupt_key_file');
+  }
+  const usable = await osProtectionUsable(options.os);
+  const keyFile = await protectKey(options.os, usable, options.allowInsecureDevKey, options.hex);
+  atomicWrite(options.file, JSON.stringify(keyFile));
+  return keyFile.protection;
 }

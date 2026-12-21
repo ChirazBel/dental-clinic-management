@@ -31,3 +31,5 @@ export function useTestDatabase(): () => Promise<LocalDatabase> {
     return db;
   };
 }
+
+export { fakeOs } from './test-fixtures/fake-os';

@@ -637,6 +637,7 @@ All are added to the pinned authorization matrix test.
 - **Recovery mode** answers every normal channel with `recovery_mode` (structured error) rather than leaving channels unregistered.
 - **Packaged-app test:** covers recovery mode (damaged database) and the full check after an unclean shutdown on Windows and macOS. The journal swap is **not** exercised in the packaged build: staging a restore there would need UI automation of the packaged app. It is covered by the E2E restore flows (built app, real DPAPI/Keychain on the Windows and macOS runners) and by SIGKILL tests at every journal state.
 - **Cross-OS (S14):** Node integration with the real native modules (`scripts/cross-os-backup.ts`): each OS creates a verified backup; each OS restores the Windows, macOS and Linux backups. The Electron UI restore in E2E uses a backup from another installation on the same OS (a second data folder), not from another OS.
+- **CI findings fixed in PR #3:** macOS temp paths are symlinks (test compared unresolved paths); Windows reports a self-kill as exit code 1, not SIGKILL (crash-test assertion); the unsigned macOS test build cannot reread its Keychain item (CI now ad-hoc signs it; release signing T9.2); Windows persists the safeStorage key to `Local State` about 12 s after the first launch (test waits for it; product risk T2.32).
 - **Intel macOS** is not in the cross-OS matrix (Argon2 binary issue T2.31, a release blocker handled separately).
 
 ### 17.8 Evidence (test files; counts at commit time)

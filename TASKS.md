@@ -61,10 +61,12 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17 (`restore-service.test.ts`, `restore-crash.test.ts`, E2E)
 - [x] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore (S16)
 - [x] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30; S13 unit, E2E)
-- [ ] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (resolved by the key hierarchy; S13 passes; to tick when S14 and the Windows/macOS E2E restore pass on CI)
-- [ ] T2.25 P0 Cross-OS CI round trip: Windows → macOS, macOS → Windows, and Linux (S14) — implemented (`scripts/cross-os-backup.ts`, CI `backup-create`/`backup-restore`); Linux→Linux verified locally; to tick when the CI matrix passes
+- [x] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (key hierarchy; evidence: S13 unit, S14 CI matrix with a fake OS store, and the E2E restore on Windows (DPAPI) and macOS (Keychain), all green on PR #3 at `109dcb7`)
+- [x] T2.25 P0 Cross-OS CI round trip (S14): `scripts/cross-os-backup.ts`, CI `backup-create`/`backup-restore`; all 9 pairs (Windows x64, macOS arm64, Linux x64 → each of them) green on PR #3 at `109dcb7`
 - [x] T2.11 P1 Startup integrity check (`quick_check`; weekly and after unclean shutdown `integrity_check`) and recovery screen offering restore (`startup-checks.test.ts`, E2E, packaged-app test)
 - [x] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator (`backup-ui.test.tsx`, `health.test.ts`, E2E)
+
+- [ ] T2.32 P1 Windows first launch: Chromium writes the DPAPI-wrapped safeStorage key to `Local State` about 12 s after it is created (measured on CI). A crash or power cut in that window leaves a key file the next start cannot decrypt: the app opens the recovery screen (nothing deleted), but a brand-new installation has no backup to restore. Proposed mitigation, **needs the owner's decision** because it relaxes the Phase 1 rule "never create a new key when a database exists" (T29): treat an unreadable key as recoverable only while no setup was ever completed (a data-free `setup-complete` marker next to the database), moving the unreadable files aside rather than deleting them. Alternative: delay the first-run wizard until `Local State` holds the key
 
 ### PR 2c — Administration and documentation
 - [ ] T2.10 P1 Audit log viewer with filters and chain verification

@@ -26,7 +26,9 @@ const isLinux = process.platform === 'linux';
 
 /**
  * Launches the built application against an isolated, empty data directory.
- * Windows and macOS use the real OS key protection (DPAPI / Keychain). Linux CI machines
+ * Windows uses the real OS key protection (DPAPI). On macOS, Playwright's Electron loader adds
+ * Chromium's `--use-mock-keychain`, so the E2E app uses a mock Keychain; the real Keychain is
+ * covered by the packaged-app test (scripts/smoke-packaged.mjs). Linux CI machines
  * have no keyring, so the explicit development keystore is enabled there; the database is
  * still encrypted.
  */
@@ -317,7 +319,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   };
   await expect(window.getByTestId('app-version')).toHaveText(version);
 
-  // Key protection: the real OS credential store on Windows and macOS.
+  // Key protection: the OS credential store (Windows: DPAPI; macOS E2E: Chromium's mock keychain).
   await expect(window.getByTestId('key-protection')).toHaveAttribute(
     'data-protection',
     isLinux ? 'insecure-dev' : 'os',
@@ -440,7 +442,7 @@ test('the renderer cannot read local files or leave its origin', async () => {
 });
 
 test('opens a database whose key file was written with the deprecated synchronous API', async () => {
-  // Only meaningful with real OS protection (Windows DPAPI, macOS Keychain).
+  // Only meaningful with OS protection (Windows DPAPI; macOS: the mock keychain under Playwright).
   test.skip(isLinux, 'Linux CI has no OS credential store');
   let app = await launch(dataDir);
   let window = await visibleWindow(app);

@@ -105,7 +105,14 @@ export async function checkKeyInFreshProcess(
     const localState = join(dataDir, LOCAL_STATE);
     if (existsSync(localState)) copyFileSync(localState, join(profile, LOCAL_STATE));
     const flag = `${KEY_CHECK_FLAG}=${profile}`;
-    const args = app.isPackaged ? [flag] : [app.getAppPath(), flag];
+    // The check must read the same key store as this process. Chromium switches that select
+    // the store (set by an automated-test launcher, e.g. Playwright's mock keychain) are passed
+    // on unchanged; a normal launch has none, and nothing else is passed.
+    const store: string[] = [];
+    if (app.commandLine.hasSwitch('use-mock-keychain')) store.push('--use-mock-keychain');
+    const passwordStore = app.commandLine.getSwitchValue('password-store');
+    if (passwordStore) store.push(`--password-store=${passwordStore}`);
+    const args = app.isPackaged ? [...store, flag] : [...store, app.getAppPath(), flag];
     const env = { ...process.env };
     delete env['ELECTRON_RENDERER_URL'];
     return await new Promise<KeyCheckResult>((resolve) => {

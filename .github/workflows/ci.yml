@@ -47,7 +47,8 @@ jobs:
 
   e2e:
     name: Electron end-to-end (${{ matrix.os }})
-    # Windows and macOS runs use the real OS key protection (DPAPI / Keychain).
+    # Windows runs use the real OS key protection (DPAPI). Playwright launches Electron on macOS
+    # with Chromium's mock keychain; the real Keychain is covered by the packaged-app test.
     strategy:
       fail-fast: false
       matrix:

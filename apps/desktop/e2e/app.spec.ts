@@ -83,6 +83,9 @@ async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promis
   await nameInputs.nth(1).fill('عيادة الاختبار');
   await window.locator('main form button[type="submit"]').click();
 
+  // Each step waits for the next screen before acting: clicking "the last button" too early
+  // would press the previous step's button again.
+  await expect(window.locator('input[type="password"]')).toHaveCount(2, { timeout: 20_000 });
   const fields = window.locator('main form input');
   await fields.nth(0).fill(ADMIN.displayName);
   await fields.nth(1).fill(ADMIN.username);
@@ -90,12 +93,25 @@ async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promis
   await window.locator('input[type="password"]').nth(1).fill(ADMIN.password);
   await window.locator('main form button[type="submit"]').click();
 
+  await expect(window.locator('main form')).toHaveCount(0, { timeout: 20_000 });
   await window.locator('main button').last().click(); // "Generate the recovery code"
+  await expect(window.getByTestId('recovery-code'))
+    .toBeVisible({ timeout: 20_000 })
+    .catch(async (error: unknown) => {
+      // Report what the screen shows (synthetic data only) when the code does not appear.
+      throw new Error(
+        `recovery code not shown; screen: ${await window.locator('main').innerText()}`,
+        {
+          cause: error,
+        },
+      );
+    });
   const code = (await window.getByTestId('recovery-code').textContent())!.trim();
   const checks = window.locator('input[type="checkbox"]');
   await checks.nth(0).check();
   await checks.nth(1).check();
   await window.locator('main button').last().click(); // "Continue"
+  await expect(window.locator('main form label').nth(1)).toBeVisible();
   const labels = await window.locator('main form label').allTextContents();
   const groups = code.split('-');
   const inputs = window.locator('main form input');
@@ -104,6 +120,7 @@ async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promis
     await inputs.nth(i).fill(groups[n - 1]!);
   }
   await window.locator('main form button[type="submit"]').click();
+  await expect(window.locator('main form')).toHaveCount(0, { timeout: 20_000 });
   await window.locator('main button').last().click(); // "Open the dashboard"
   await expect(window.getByRole('navigation')).toBeVisible();
   return code;

@@ -1,3 +1,4 @@
+import { findSecretMaterial } from '@dcm/shared';
 import { describe, expect, it } from 'vitest';
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/schema';
@@ -270,6 +271,47 @@ describe('accounts', () => {
     const reception = await perms(db, receptionId);
     expect(reception.filter((p) => p.startsWith('clinical.'))).toEqual([]);
     expect(reception).toContain('finance.payment.record');
+  });
+
+  it('never queues a password hash for synchronisation, whatever the credential operation (T6.7)', async () => {
+    const { db } = await openDb();
+    const { device, adminId, dentistId } = await seed(db);
+    const now = new Date('2026-12-21T11:00:00Z');
+    await withCtx(db, device, dentistId, (ctx) =>
+      changeOwnPassword(ctx, dentistId, DENTIST_PW, 'figuier-soleil-2027'),
+    );
+    await withCtx(db, device, adminId, (ctx) =>
+      resetPassword(ctx, dentistId, 'temporaire-2026-xy'),
+    );
+    expect(await authenticate(db, device, 'dr.test', 'temporaire-2026-xy', now)).toMatchObject({
+      ok: true,
+    });
+    const outbox = await db.selectFrom('sync_outbox').selectAll().execute();
+    // Accounts, roles and the like are queued; credentials never are.
+    expect(outbox.some((e) => e.entity_type === 'user_account')).toBe(true);
+    expect(outbox.filter((e) => e.entity_type === 'user_credential')).toEqual([]);
+    const dump = JSON.stringify(outbox);
+    expect(dump).not.toMatch(/\$argon2/);
+    expect(dump).not.toContain('password_hash');
+    for (const e of outbox) expect(findSecretMaterial(JSON.parse(e.payload))).toBeNull();
+    // The credential changes are still versioned and audited locally.
+    const credentialAudit = await db
+      .selectFrom('audit_log')
+      .select('action')
+      .where('entity_type', '=', 'user_credential')
+      .execute();
+    expect(credentialAudit.map((a) => a.action).sort()).toEqual([
+      'user_credential.create',
+      'user_credential.create',
+      'user_credential.update',
+      'user_credential.update',
+    ]);
+    const cred = await db
+      .selectFrom('user_credential')
+      .select('version')
+      .where('user_id', '=', dentistId)
+      .executeTakeFirstOrThrow();
+    expect(cred.version).toBe(3);
   });
 
   it('resets, changes and forces password changes', async () => {

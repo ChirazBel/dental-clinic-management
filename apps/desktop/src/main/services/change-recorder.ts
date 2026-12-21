@@ -4,10 +4,14 @@
  * Every repository that modifies a synchronised table calls recordChange inside the same
  * transaction as the modification. This guarantees the transactional-outbox property: a
  * change is committed if and only if its sync event and audit entry are committed too.
+ *
+ * Local-only entity types (LOCAL_ONLY_ENTITIES, e.g. password hashes) are versioned and audited
+ * the same way, but nothing is queued in the outbox: no event for them exists to be sent.
  */
 import {
   SYNC_PROTOCOL_VERSION,
   SyncEventSchema,
+  isSynchronised,
   uuidv7,
   type EntityType,
   type SyncEvent,
@@ -30,16 +34,38 @@ export interface ChangeInput {
   changedFields?: string[];
 }
 
+export interface RecordedChange {
+  eventId: string;
+  hlc: string;
+  /** False for local-only entity types: nothing was written to the outbox. */
+  queued: boolean;
+}
+
 export async function recordChange(
   trx: Transaction<Database>,
   device: DeviceContext,
   input: ChangeInput,
   now: Date = new Date(),
-): Promise<SyncEvent> {
+): Promise<RecordedChange> {
   const hlc = await device.nextHlc(trx);
-  const event = SyncEventSchema.parse({
+  const eventId = uuidv7(now.getTime());
+  if (!isSynchronised(input.entityType)) {
+    await appendAudit(
+      trx,
+      { deviceId: device.deviceId, hlc, now },
+      {
+        action: `${input.entityType}.${input.operation}`,
+        userId: input.userId,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        details: { eventId, fields: input.changedFields ?? [], synchronised: false },
+      },
+    );
+    return { eventId, hlc, queued: false };
+  }
+  const event: SyncEvent = SyncEventSchema.parse({
     protocolVersion: SYNC_PROTOCOL_VERSION,
-    eventId: uuidv7(now.getTime()),
+    eventId,
     deviceId: device.deviceId,
     userId: input.userId,
     entityType: input.entityType,
@@ -82,5 +108,5 @@ export async function recordChange(
     },
   );
 
-  return event;
+  return { eventId, hlc, queued: true };
 }

@@ -31,6 +31,7 @@ export const IPC_CHANNELS = {
   usersSetStatus: 'users:set-status',
   usersResetPassword: 'users:reset-password',
   usersRename: 'users:rename',
+  usersUnlock: 'users:unlock',
   roleOptionsList: 'role-options:list',
   roleOptionsSet: 'role-options:set',
 } as const;

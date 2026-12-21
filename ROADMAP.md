@@ -5,7 +5,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
-| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 plan approved; PR 2a in progress |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 PR 2a in review; PR 2b, 2c to do |
 | 3 | Patients, documents, appointments | ⬜ |
 | 4 | Dental records and odontogram | ⬜ |
 | 5 | Invoices, payments, finance | ⬜ |
@@ -29,7 +29,7 @@ Exit criteria: PR approved and merged by the owner; CI green on all three OSes (
 
 ## Phase 2 — Security foundation and administration basics 🟡
 Plan approved 2026-12-21: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md). Delivered in three pull requests:
-- **PR 2a** 🟡 — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
+- **PR 2a** 🟡 in review — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
 - **PR 2b** ⬜ — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip.
 - **PR 2c** ⬜ — Audit log viewer, clinic profile and security settings, Dependabot, user and recovery guides.
 

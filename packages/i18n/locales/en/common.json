@@ -236,7 +236,8 @@
     "resetPassword": "Reset password",
     "disable": "Disable",
     "enable": "Enable",
-    "selfAdminNote": "You cannot remove your own administrator role: another administrator must do it."
+    "selfAdminNote": "You cannot remove your own administrator role: another administrator must do it.",
+    "unlock": "Unlock"
   },
   "roles": {
     "dentist": "Dentist",

@@ -236,7 +236,8 @@
     "resetPassword": "Réinitialiser le mot de passe",
     "disable": "Désactiver",
     "enable": "Réactiver",
-    "selfAdminNote": "Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire."
+    "selfAdminNote": "Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire.",
+    "unlock": "Débloquer"
   },
   "roles": {
     "dentist": "Dentiste",

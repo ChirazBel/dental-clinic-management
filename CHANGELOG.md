@@ -4,6 +4,18 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 2 PR 2a: authentication, permissions and clinic setup
+- First-run setup wizard (language, clinic profile, first administrator with optional dentist role, recovery code with custody warnings and typed confirmation). Setup can never be re-run once an account exists.
+- Individual user accounts with Argon2id password hashing (`@node-rs/argon2`), 12-character policy accepting Arabic and accented text, common-password list, login throttling with doubling lock durations, administrator unlock.
+- Four roles — dentist, dental assistant, receptionist, administrator — with the approved permission matrix in `@dcm/shared`; configurable clinical options for the dental assistant (medical history, dental chart, clinical notes); administrator rights separate from clinical rights.
+- Permission enforcement on every IPC call in the main process (session state, permission, re-authentication within 5 minutes for sensitive actions); refused checks recorded in the audit log; generated authorization-matrix test.
+- Sessions bound to the window in the main process; lock after 5 minutes of inactivity, on the OS lock screen and on sleep; 12-hour maximum; lock screen with "switch user"; forced password change after an administrator reset.
+- Administrator recovery with the recovery code from the login screen when no administrator can log in.
+- Administration page: users (create, roles, display name, disable/enable, reset password, unlock), assistant options, clinic profile, recovery-code rotation.
+- Per-user language and theme, with the workstation default on setup, login and lock screens.
+- Dashboard "Data protection" card for every user: recovery-code status and backup status (red until encrypted backups arrive in PR 2b).
+- Migration `0002_security`; all new strings in French, Arabic and English.
+
 ### Added — Phase 1 foundation
 - Specification set: requirements, architecture, database schema, synchronisation design, security review and threat model, internationalisation guide, open questions and risks, roadmap and backlog.
 - npm workspaces monorepo with strict TypeScript, ESLint, Prettier and Vitest projects.

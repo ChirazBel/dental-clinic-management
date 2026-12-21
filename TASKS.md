@@ -33,7 +33,7 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.25 P1 Review 2: keystore on the asynchronous safeStorage API; legacy key files still open (E2E on Windows/macOS), OS-requested re-encryption verified before atomic replace (was T2.15)
 - [x] T1.26 P0 Review 2: IPC authorisation by origin: top-level frame of an app window on a trusted URL; unknown channels and extra arguments rejected; tests for unauthorised senders
 - [x] T1.27 P2 Review 2: Chromium session data follows the data directory (dev/test runs no longer write caches into the production path)
-- [ ] T1.28 P2 Investigate a one-off outbound connection attempt to `redirector.gvt1.com` seen on the first unpackaged Linux launch in a fresh container (not reproducible on re-runs; blocked by the sandbox proxy). Confirm no Chromium component reaches the network on Windows/macOS packaged builds
+- [ ] T1.28 P1 Investigate outbound connection attempts to `redirector.gvt1.com` by Chromium: seen on the first unpackaged Linux launch in Phase 1, and again during the PR 2a E2E runs (7 attempts in 6 launches; blocked by the development container's proxy). Confirm no Chromium component reaches the network on Windows/macOS packaged builds
 - [ ] T1.29 P2 Chromium still creates an empty directory at the default (production) profile path in development runs, before the app redirects its data directory
 
 ## Phase 2 — Security foundation and administration basics
@@ -41,19 +41,20 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Synthetic data only; real patient data stays disabled until the security and legal review.
 
 ### PR 2a — Authentication, permissions and clinic setup (branch `claude/phase2a-auth-setup`)
-- [ ] T2.1 P0 Migration `0002_security`: clinic, clinic_profile, user_account, user_credential, user_role, user_preference, role_option, login_throttle, auth_session, recovery_key
-- [ ] T2.2 P0 Argon2id hashing (`@node-rs/argon2`), NFC normalisation, password policy (12+ chars, Arabic/accented allowed, common-password list), throttling with persistent backoff; tests S1–S3
-- [ ] T2.5 P0 Permission catalogue and four roles (dentist, dental assistant, receptionist, administrator) in `@dcm/shared`; dispatcher enforcement (session state, permission, re-auth), deny by default; generated matrix tests S4–S5b
-- [ ] T2.6 P0 Approved permission matrix documented (PHASE2_PLAN §3.4, SECURITY_REVIEW); Q-L6 legal confirmation still open
-- [ ] T2.19 P0 Dental assistant clinical options (history/chart/notes write) configurable by an administrator; allow-list enforced; audited
-- [ ] T2.4 P0 Login, logout, sessions, 5-min idle lock (OS idle time, OS lock/suspend), 12-h maximum session, re-authentication for sensitive actions, lock screen without page content; tests S7–S8
-- [ ] T2.3 P0 First-run wizard: language, clinic profile, first administrator (+ dentist role option), recovery code with custody warning and acknowledgement, backup master key; setup cannot be re-run; tests S6, S20
-- [ ] T2.20 P0 Administrator recovery with the recovery code (all administrators locked out); audited
-- [ ] T2.8 P1 Per-user language/theme; workstation default on setup/login screens; test S19
-- [ ] T2.9 P1 Users administration screen: create, roles, disable/enable, reset password, unlock; last-administrator and self-demotion invariants
-- [ ] T2.21 P0 Dashboard data-protection card (recovery indicator; backup indicator red until PR 2b); visible to all users, actions for administrators; test S21
-- [ ] T2.22 P0 Complete fr / ar (RTL) / en translations for all Phase 2 screens, errors and audit labels
-- [ ] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
+- [x] T2.1 P0 Migration `0002_security`: clinic, clinic_profile, user_account, user_credential, user_role, user_preference, role_option, login_throttle, auth_session, recovery_key
+- [x] T2.2 P0 Argon2id hashing (`@node-rs/argon2`), NFC normalisation, password policy (12+ chars, Arabic/accented allowed, common-password list), throttling with persistent backoff; tests S1–S3
+- [x] T2.5 P0 Permission catalogue and four roles (dentist, dental assistant, receptionist, administrator) in `@dcm/shared`; dispatcher enforcement (session state, permission, re-auth), deny by default; generated matrix tests S4–S5b
+- [x] T2.6 P0 Approved permission matrix documented (PHASE2_PLAN §3.4, SECURITY_REVIEW); generated test S4 pins it. Q-L6 legal confirmation still open (blocks go-live, not this PR)
+- [x] T2.19 P0 Dental assistant clinical options (history/chart/notes write) configurable by an administrator; allow-list enforced; audited
+- [x] T2.4 P0 Login, logout, sessions, 5-min idle lock (OS idle time, OS lock/suspend), 12-h maximum session, re-authentication for sensitive actions, lock screen without page content; tests S7–S8
+- [x] T2.3 P0 First-run wizard: language, clinic profile, first administrator (+ dentist role option), recovery code with custody warning and acknowledgement, backup master key; setup cannot be re-run; tests S6, S20 (backup step 5 is T2.26)
+- [x] T2.20 P0 Administrator recovery with the recovery code (all administrators locked out); audited
+- [x] T2.8 P1 Per-user language/theme; workstation default on setup/login screens; test S19
+- [x] T2.9 P1 Users administration screen: create, roles, disable/enable, reset password, unlock; last-administrator and self-demotion invariants
+- [x] T2.21 P0 Dashboard data-protection card (recovery indicator; backup indicator red until PR 2b); visible to all users, actions for administrators; test S21
+- [x] T2.22 P0 Complete fr / ar (RTL) / en translations for all Phase 2 screens and errors (audit action labels move to the audit viewer, T2.10)
+- [x] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
+- [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21)
 
 ### PR 2b — Encrypted backup, restore and recovery
 - [ ] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18

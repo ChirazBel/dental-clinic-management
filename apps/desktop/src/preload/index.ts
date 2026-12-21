@@ -47,6 +47,7 @@ const bridge: DcmBridge = {
     resetPassword: (userId, temporary) =>
       ipcRenderer.invoke(C.usersResetPassword, userId, temporary),
     rename: (userId, name) => ipcRenderer.invoke(C.usersRename, userId, name),
+    unlock: (userId) => ipcRenderer.invoke(C.usersUnlock, userId),
   },
   roleOptions: {
     list: () => ipcRenderer.invoke(C.roleOptionsList),

@@ -371,14 +371,14 @@ export async function changeOwnPassword(
   await setPassword(ctx, userId, newPassword, false);
 }
 
-export async function listUsers(db: Kysely<Database>): Promise<UserSummary[]> {
+export async function listUsers(db: Kysely<Database>, at: Date): Promise<UserSummary[]> {
   const users = await db
     .selectFrom('user_account')
     .select(['id', 'username', 'display_name', 'status', 'must_change_password'])
     .orderBy('display_name')
     .execute();
   const throttles = await db.selectFrom('login_throttle').selectAll().execute();
-  const now = new Date().toISOString();
+  const now = at.toISOString();
   const result: UserSummary[] = [];
   for (const u of users) {
     const throttle = throttles.find((t) => t.username_key === u.username);
@@ -490,6 +490,27 @@ export async function lockedUntil(
     .where('username_key', '=', key)
     .executeTakeFirst();
   return row?.locked_until && row.locked_until > now.toISOString() ? row.locked_until : null;
+}
+
+/** An administrator lifts a login lock. Audited with the account id only. */
+export async function unlockUser(ctx: WriteContext, userId: string): Promise<void> {
+  const user = await ctx.trx
+    .selectFrom('user_account')
+    .select('username')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  if (!user) throw new AccountError('user_not_found');
+  await clearThrottle(ctx.trx, user.username);
+  await appendAudit(
+    ctx.trx,
+    { deviceId: ctx.device.deviceId, hlc: await ctx.device.nextHlc(ctx.trx), now: ctx.now },
+    {
+      action: 'auth.unlocked_by_admin',
+      userId: ctx.userId,
+      entityType: 'user_account',
+      entityId: userId,
+    },
+  );
 }
 
 export type LoginResult =

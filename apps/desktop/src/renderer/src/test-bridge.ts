@@ -98,6 +98,7 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       setStatus: vi.fn(unexpected),
       resetPassword: vi.fn(unexpected),
       rename: vi.fn(unexpected),
+      unlock: vi.fn(unexpected),
     },
     roleOptions: { list: vi.fn(() => ok([])), set: vi.fn(unexpected) },
     emitChanged: () => listener?.(),

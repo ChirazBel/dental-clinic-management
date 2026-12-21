@@ -53,6 +53,57 @@ function diagnosticEvents(dir: string): { event: string; [field: string]: string
     .map((line) => JSON.parse(line) as { event: string });
 }
 
+// Synthetic accounts only.
+const ADMIN = { username: 'admin.e2e', displayName: 'Admin E2E', password: 'corail-velo-lampe-29' };
+
+/**
+ * Runs the first-run wizard through the UI (language → clinic → administrator → recovery code)
+ * and returns the recovery code that was displayed. Works in any interface language: it relies
+ * on test ids, input types and positions, not on translated labels.
+ */
+async function completeSetup(window: Page, language: 'fr' | 'ar' = 'fr'): Promise<string> {
+  if (language === 'ar') {
+    await window.getByRole('radio', { name: 'العربية' }).click();
+    await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  }
+  await window.locator('main button').last().click(); // "Set up a new clinic"
+  const nameInputs = window.locator('main form input');
+  await nameInputs.nth(0).fill('Cabinet E2E');
+  await nameInputs.nth(1).fill('عيادة الاختبار');
+  await window.locator('main form button[type="submit"]').click();
+
+  const fields = window.locator('main form input');
+  await fields.nth(0).fill(ADMIN.displayName);
+  await fields.nth(1).fill(ADMIN.username);
+  await window.locator('input[type="password"]').nth(0).fill(ADMIN.password);
+  await window.locator('input[type="password"]').nth(1).fill(ADMIN.password);
+  await window.locator('main form button[type="submit"]').click();
+
+  await window.locator('main button').last().click(); // "Generate the recovery code"
+  const code = (await window.getByTestId('recovery-code').textContent())!.trim();
+  const checks = window.locator('input[type="checkbox"]');
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+  await window.locator('main button').last().click(); // "Continue"
+  const labels = await window.locator('main form label').allTextContents();
+  const groups = code.split('-');
+  const inputs = window.locator('main form input');
+  for (let i = 0; i < 2; i++) {
+    const n = Number(/(\d)/.exec(labels[i]!)![1]);
+    await inputs.nth(i).fill(groups[n - 1]!);
+  }
+  await window.locator('main form button[type="submit"]').click();
+  await window.locator('main button').last().click(); // "Open the dashboard"
+  await expect(window.getByRole('navigation')).toBeVisible();
+  return code;
+}
+
+async function login(window: Page, username: string, password: string): Promise<void> {
+  await window.locator('input[autocomplete="username"]').fill(username);
+  await window.locator('input[type="password"]').fill(password);
+  await window.locator('main form button[type="submit"]').click();
+}
+
 let dataDir: string;
 
 test.beforeEach(() => {
@@ -63,15 +114,22 @@ test.afterEach(() => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('starts offline in French with an encrypted local database', async () => {
+test('first run: setup wizard in French, then an encrypted, offline clinic', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
   await expect(window.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(window.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Bienvenue');
+  await window.screenshot({ path: `test-results/setup-fr-${process.platform}.png` });
+  const code = await completeSetup(window);
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+  await expect(window.getByTestId('current-user')).toHaveText(ADMIN.displayName);
+  // Data protection card: recovery code confirmed, no backup yet (PR 2b).
+  await expect(window.getByTestId('recovery-indicator')).toHaveAttribute('data-state', 'ok');
+  await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'attention');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0001_foundation');
+  await expect(status).toContainText('0002_security');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -112,7 +170,17 @@ test('starts offline in French with an encrypted local database', async () => {
   expect(exposed).toEqual({
     require: 'undefined',
     process: 'undefined',
-    bridge: ['preferences', 'system'],
+    bridge: [
+      'clinic',
+      'dataProtection',
+      'preferences',
+      'recovery',
+      'roleOptions',
+      'session',
+      'setup',
+      'system',
+      'users',
+    ],
   });
 
   // The renderer runs on its own origin, not file://, and the CSP is also sent as a header.
@@ -127,6 +195,11 @@ test('starts offline in French with an encrypted local database', async () => {
   const log = readFileSync(join(dataDir, 'logs', 'diagnostics.log'), 'utf8');
   const deviceId = await window.getByTestId('device-id').textContent();
   expect(log).not.toContain(deviceId!);
+  // Neither the password nor the recovery code appears in the log or in clear in the database.
+  expect(log).not.toContain(ADMIN.password);
+  const dbBytes = readFileSync(dbFile).toString('latin1');
+  expect(dbBytes).not.toContain(ADMIN.username);
+  for (const group of code.split('-')) expect(log).not.toContain(group);
 
   await window.screenshot({ path: `test-results/dashboard-fr-${process.platform}.png` });
   await app.close();
@@ -185,6 +258,7 @@ test('opens a database whose key file was written with the deprecated synchronou
   test.skip(isLinux, 'Linux CI has no OS credential store');
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
+  await completeSetup(window);
   const deviceId = await window.getByTestId('device-id').textContent();
   const keyFilePath = join(dataDir, 'keystore.json');
   const keyFile = JSON.parse(readFileSync(keyFilePath, 'utf8')) as { data: string };
@@ -199,6 +273,7 @@ test('opens a database whose key file was written with the deprecated synchronou
 
   app = await launch(dataDir);
   window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
   await expect(window.getByTestId('system-status')).toContainText('Opérationnelle');
   await expect(window.getByTestId('device-id')).toHaveText(deviceId!);
   expect(diagnosticEvents(dataDir).map((e) => e.event)).not.toContain('key_rewrap_failed');
@@ -235,18 +310,13 @@ test('refuses navigation and new windows', async () => {
   await app.close();
 });
 
-test('switches to Arabic RTL live and remembers it after a restart', async () => {
+test('runs setup in Arabic RTL, and the login screen stays Arabic after a restart', async () => {
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
-  const deviceId = await window.getByTestId('device-id').textContent();
-
-  await window.getByRole('link', { name: /Paramètres/ }).click();
-  await window
-    .getByRole('radiogroup', { name: "Langue de l'interface" })
-    .getByRole('radio', { name: 'العربية' })
-    .click();
+  await completeSetup(window, 'ar');
   await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(window.getByRole('heading', { level: 1 })).toHaveText('الإعدادات');
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('لوحة القيادة');
+  const deviceId = await window.getByTestId('device-id').textContent();
 
   // The sidebar must sit on the right in RTL.
   const sidebar = await window.getByRole('navigation').boundingBox();
@@ -254,14 +324,104 @@ test('switches to Arabic RTL live and remembers it after a restart', async () =>
     () => (globalThis as unknown as { innerWidth: number }).innerWidth,
   );
   expect(sidebar!.x).toBeGreaterThan(viewportWidth / 2);
-  await window.screenshot({ path: `test-results/settings-ar-${process.platform}.png` });
+  await window.screenshot({ path: `test-results/dashboard-ar-${process.platform}.png` });
   await app.close();
 
   app = await launch(dataDir);
   window = await visibleWindow(app);
   await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(window.locator('html')).toHaveAttribute('lang', 'ar');
-  await window.getByRole('link', { name: /لوحة القيادة/ }).click();
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('تسجيل الدخول');
+  await window.screenshot({ path: `test-results/login-ar-${process.platform}.png` });
+  await login(window, ADMIN.username, ADMIN.password);
   await expect(window.getByTestId('device-id')).toHaveText(deviceId!);
+  await app.close();
+});
+
+test('locks on the OS lock screen and only the same user can unlock', async () => {
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await completeSetup(window);
+  await expect(window.getByTestId('device-id')).toBeVisible();
+
+  await app.evaluate(({ powerMonitor }) => {
+    powerMonitor.emit('lock-screen');
+  });
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Session verrouillée');
+  await expect(window.getByTestId('device-id')).toHaveCount(0);
+  await expect(window.getByRole('navigation')).toHaveCount(0);
+  // While locked, protected calls are refused by the main process.
+  const locked = await window.evaluate(() =>
+    (
+      globalThis as unknown as { dcm: { dataProtection: { status(): Promise<unknown> } } }
+    ).dcm.dataProtection.status(),
+  );
+  expect(locked).toEqual({ ok: false, error: { code: 'session_locked' } });
+
+  await window.locator('input[type="password"]').fill('pas-le-bon-mot-de-passe');
+  await window.locator('main form button[type="submit"]').click();
+  await expect(window.getByRole('alert')).toContainText('incorrect');
+  await window.locator('input[type="password"]').fill(ADMIN.password);
+  await window.locator('main form button[type="submit"]').click();
+  await expect(window.getByTestId('device-id')).toBeVisible();
+  await app.close();
+});
+
+test('a receptionist cannot reach administration, even by calling the bridge', async () => {
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await completeSetup(window);
+
+  // The administrator creates a receptionist account with a temporary password.
+  await window.getByRole('link', { name: /Administration/ }).click();
+  await window.getByRole('button', { name: 'Ajouter un utilisateur' }).click();
+  const form = window.getByRole('form', { name: 'Ajouter un utilisateur' });
+  await form.getByLabel('Nom affiché').fill('Accueil E2E');
+  await form.getByLabel('Identifiant').fill('accueil.e2e');
+  await form.locator('input[type="password"]').nth(0).fill('temporaire-accueil-1');
+  await form.locator('input[type="password"]').nth(1).fill('temporaire-accueil-1');
+  await form.getByLabel(/Secrétaire/).check();
+  await form.getByRole('button', { name: 'Créer le compte' }).click();
+  await expect(window.getByTestId('user-accueil.e2e')).toBeVisible();
+  await window.getByRole('button', { name: 'Se déconnecter' }).click();
+
+  // First login: the temporary password must be replaced.
+  await login(window, 'accueil.e2e', 'temporaire-accueil-1');
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText(
+    'Choisissez votre mot de passe',
+  );
+  const pw = window.locator('input[type="password"]');
+  await pw.nth(0).fill('temporaire-accueil-1');
+  await pw.nth(1).fill('palmier-orange-port');
+  await pw.nth(2).fill('palmier-orange-port');
+  await window.locator('main form button[type="submit"]').click();
+  await expect(window.getByTestId('current-user')).toHaveText('Accueil E2E');
+
+  await expect(window.getByRole('link', { name: /Administration/ })).toHaveCount(0);
+  const refused = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: {
+          users: { list(): Promise<unknown> };
+          recovery: { issue(): Promise<unknown> };
+        };
+      }
+    ).dcm;
+    return [await dcm.users.list(), await dcm.recovery.issue()];
+  });
+  expect(refused).toEqual([
+    { ok: false, error: { code: 'forbidden' } },
+    { ok: false, error: { code: 'forbidden' } },
+  ]);
+
+  // Per-user language (S19): the receptionist chooses English; the login screen keeps the
+  // workstation language (French); logging in again brings English back.
+  await window.getByRole('radio', { name: 'English' }).click();
+  await expect(window.locator('html')).toHaveAttribute('lang', 'en');
+  await window.getByRole('button', { name: 'Log out' }).click();
+  await expect(window.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Connexion');
+  await login(window, 'accueil.e2e', 'palmier-orange-port');
+  await expect(window.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
   await app.close();
 });

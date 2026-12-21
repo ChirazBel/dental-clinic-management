@@ -71,6 +71,17 @@ Boundaries: renderer ↔ main process (IPC); application ↔ disk (encryption); 
 - Renderer isolation (no `require`/`process`, only the bridge): `e2e/app.spec.ts`.
 - Sync server TLS requirement and body limit: `apps/sync-server/src/app.test.ts`.
 
+## 4b. Controls implemented in Phase 2 PR 2a (verifiable)
+
+- Passwords: Argon2id (m=64 MiB, t=3, p=1), NFC normalisation, 12-character policy accepting Arabic/accented text, common-password list, username/clinic-name and repetition checks: `security/passwords.test.ts`. No plaintext password in tables, outbox or audit; no hash in audit: `services/accounts.test.ts` (S1).
+- Same answer for unknown user, wrong password and disabled user, with a full hash computed in every case; lockout after 5 failures with doubling delays (1, 2, 4 … 30 min) persisted per username, administrator unlock: `services/accounts.test.ts`, `ipc-routes.test.ts` (S2, S3).
+- Permission enforcement in the main process on every call, deny by default; every channel's access pinned and every channel × principal outcome checked against the approved matrix, including locked sessions, multi-role owner and assistant options: `ipc-authorization.test.ts` (S4). Mutation-checked: removing the permission check makes it fail.
+- Role/disable changes take effect on the next call; last-administrator and self-demotion invariants; assistant options limited to the allow-list; receptionist never holds `clinical.*`: `services/accounts.test.ts`, `ipc-routes.test.ts`, `@dcm/shared` permissions tests (S5, S5b).
+- Setup channels refuse once any account exists; concurrent first-administrator creation yields exactly one: `ipc-routes.test.ts` (S6).
+- Idle lock (5 min), OS lock screen and sleep, 12-hour maximum; locked sessions refuse data channels and the lock screen renders nothing of the previous page; re-authentication for role changes, password resets, assistant options and recovery-code rotation: `ipc-routes.test.ts`, `App.test.tsx`, `e2e/app.spec.ts` (S7, S8).
+- Refused permission checks are audited (`auth.denied`, ids and codes only); recovery code never stored, logged or audited; password and recovery code absent from the diagnostic log and the database file bytes: `ipc-routes.test.ts`, `services/recovery.test.ts`, `e2e/app.spec.ts` (S9 partial).
+- Recovery code: 125 bits, per-group check characters, forgiving input (Arabic-Indic digits, O/0, I/L/1); AES-256-GCM key wrap bound to the key id; administrator reset throttled: `security/recovery-code.test.ts`, `services/recovery.test.ts`.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with
@@ -83,14 +94,18 @@ owner on 2026-12-21; legal confirmation (Q-L6) is still required before real dat
 
 ## 5. Known gaps (tracked in TASKS.md)
 
-No authentication yet (Phase 2) — the Phase 1 build must not be used with real data. No backup yet. Installers unsigned. Sync not implemented. Dev-only advisories in electron-builder's dependency tree (`tar`, `glob`, `minimatch`) — build machines only, not shipped.
+Authentication and permissions exist since PR 2a, but real patient data stays disabled until the security and Tunisian legal reviews (Q-L6). No backup yet (PR 2b): until then a disk failure loses all data, which the dashboard shows to every user. Installers unsigned. Sync not implemented. Dev-only advisories in electron-builder's dependency tree (`tar`, `glob`, `minimatch`) — build machines only, not shipped.
 
 Additional findings of the Phase 1 pre-merge review that remain open:
 
 - Resolved in review 2: the keystore uses the asynchronous `safeStorage` API (T1.25); the renderer is served from `app://` and the `grantFileProtocolExtraPrivileges` fuse is disabled (T1.22); the stdout test marker is replaced by the diagnostic log (T1.24).
-- IPC is authorised by origin and frame only (T1.26), not per user: any code running in the trusted renderer may call any channel. Acceptable while the only channels are system status and display preferences; Phase 2 adds per-channel permissions before any patient data channel exists (T2.5).
+- Resolved in PR 2a: IPC is now authorised per session and per permission (T1.26, T2.5).
+- The outbox payload of `user_credential` events contains the password hash (inside the encrypted database). Sync payloads must be encrypted end to end before Phase 6 sends any event (T6.7).
+- A recovery code awaiting its typed confirmation is kept in main-process memory only; restarting the application before confirming requires generating a new code (by design; documented in the UI).
+- macOS release builds produce x64 and arm64 DMGs on an arm64 runner, where npm installs only the host's `@node-rs/argon2` binary: the Intel build would lack it and fail at startup. Must be fixed and verified before any release (T2.31).
+- Audit log labels for the new `auth.*` and `recovery.*` actions are not yet translated: the audit viewer (T2.10) will need them.
 - On Windows, the OS encryption key that safeStorage uses is held (DPAPI-wrapped) in Chromium's `Local State` file in the data directory. Backup and restore must account for it (T2.18, to verify).
-- One outbound connection attempt to `redirector.gvt1.com` was observed on the first unpackaged Linux launch in a fresh container, not reproducible afterwards (T1.28).
+- Outbound connection attempts to `redirector.gvt1.com` by Chromium: first seen on an unpackaged Linux launch in Phase 1; seen again during the PR 2a E2E runs in the development container (7 attempts across 6 launches, all refused by the container's network policy). No application data is involved, but the source must be found and disabled (T1.28).
 - Audit anchors exist as a verification mechanism but are not yet stored anywhere outside the database (T2.16, T6.10).
 
 ## 6. Tunisian legal framework — questions for counsel

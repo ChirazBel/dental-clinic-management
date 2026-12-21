@@ -159,6 +159,51 @@ describe('IPC routes with sessions and permissions', () => {
     expect(await verifyAuditChain(h.db)).toMatchObject({ valid: true });
   });
 
+  it('creates exactly one first administrator under concurrent calls (S6)', async () => {
+    const h = await harness(openDb);
+    await h.value(1, C.setupSaveProfile, { nameFr: 'Cabinet Exemple' });
+    const attempt = (win: number, username: string) =>
+      h.call(win, C.setupCreateAdministrator, {
+        username,
+        displayName: username,
+        password: ADMIN_PW,
+        alsoDentist: false,
+      });
+    const results = await Promise.all([attempt(1, 'premier.admin'), attempt(2, 'second.admin')]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok).map((r) => !r.ok && r.error.code)).toEqual([
+      'setup_complete',
+    ]);
+    expect(await h.db.selectFrom('user_account').select('id').execute()).toHaveLength(1);
+  });
+
+  it('lets an administrator lift a login lock (S3)', async () => {
+    const h = await harness(openDb);
+    await completeSetup(h);
+    const { id } = await h.value<{ id: string }>(1, C.usersCreate, {
+      username: 'accueil.test',
+      displayName: 'Accueil',
+      password: RECEPTION_TEMP,
+      roles: ['receptionist'],
+    });
+    for (let i = 0; i < 5; i++) await h.call(2, C.sessionLogin, 'accueil.test', 'not-the-password');
+    expect(await h.value(2, C.sessionLogin, 'accueil.test', RECEPTION_TEMP)).toMatchObject({
+      code: 'locked',
+    });
+    const users = await h.value<{ username: string; lockedUntil: string | null }[]>(1, C.usersList);
+    expect(users.find((u) => u.username === 'accueil.test')?.lockedUntil).not.toBeNull();
+    await h.value(1, C.usersUnlock, id);
+    expect(await h.value(2, C.sessionLogin, 'accueil.test', RECEPTION_TEMP)).toMatchObject({
+      ok: true,
+    });
+    const audit = await h.db
+      .selectFrom('audit_log')
+      .select('entity_id')
+      .where('action', '=', 'auth.unlocked_by_admin')
+      .execute();
+    expect(audit).toEqual([{ entity_id: id }]);
+  });
+
   it('enforces roles in the main process and audits refusals (S5, S6)', async () => {
     const h = await harness(openDb);
     await completeSetup(h);

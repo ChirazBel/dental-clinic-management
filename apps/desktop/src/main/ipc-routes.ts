@@ -44,6 +44,7 @@ import {
   setRoleOption,
   setRoles,
   setStatus,
+  unlockUser,
   updateDisplayName,
 } from './services/accounts';
 import { appendAudit } from './services/audit';
@@ -325,7 +326,7 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     [IPC_CHANNELS.usersList]: route(
       { kind: 'permission', permission: 'admin.users' },
       none,
-      async (): Promise<UserView[]> => listUsers(db),
+      async (): Promise<UserView[]> => listUsers(db, clock()),
     ),
     [IPC_CHANNELS.usersCreate]: route(
       { kind: 'permission', permission: 'admin.users' },
@@ -367,6 +368,14 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([IdInput, DisplayNameInput]),
       async (call, userId, name) => {
         await write(call, (w) => updateDisplayName(w, userId, name));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.usersUnlock]: route(
+      { kind: 'permission', permission: 'admin.users' },
+      z.tuple([IdInput]),
+      async (call, userId) => {
+        await write(call, (w) => unlockUser(w, userId));
         return null;
       },
     ),

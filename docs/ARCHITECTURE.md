@@ -54,7 +54,8 @@ Workspace packages are consumed as TypeScript source and bundled by Vite/electro
 Rules:
 
 1. The renderer never imports Node, Electron, the database or `src/main` (enforced by ESLint `no-restricted-imports`).
-2. Every IPC call goes through `src/shared/ipc.ts`. The main process (`ipc-dispatch.ts`) accepts only registered channels, only from the top-level frame of an application window on a trusted URL (`security/navigation.ts`), and only with arguments that match the channel's zod tuple exactly.
+2. Every IPC call goes through `src/shared/ipc.ts`. The main process (`ipc-dispatch.ts`) accepts only registered channels, only from the top-level frame of an application window on a trusted URL (`security/navigation.ts`), then checks the session of that window and the route's declared access (public / setup / anonymous / session / permission, optionally with re-authentication within 5 minutes), and only then the arguments against the channel's zod tuple. Every channel's access is pinned by a generated matrix test (`ipc-authorization.test.ts`).
+9. Sessions (Phase 2): login sessions exist only in the main process, bound to the web contents of the window that logged in (`services/session-manager.ts`); the renderer holds no token. Permissions are re-read from the database on every call. The session locks after 5 minutes of system idle time, on the OS lock screen and on sleep, and ends after 12 hours. Passwords are hashed with Argon2id (`security/passwords.ts`); the recovery code wraps the backup master key (`security/recovery-code.ts`).
 3. Errors cross the bridge as stable codes (`IpcResult`), never as stack traces or data.
 4. Navigation, new windows (including hand-off to the system browser), webviews and permission requests are denied (`security/hardening.ts`).
 5. The renderer is served from its own origin `app://renderer/` (`security/app-protocol.ts`), never from `file://`. Web contents cannot make network requests or read local files: the main process cancels every request that is not on that origin (`isAllowedRequestUrl`), behind the CSP. Only the main-process sync client (Phase 6) may use the network. Spell-checking uses only the OS checker (Windows/macOS) so Chromium never downloads dictionaries.
@@ -65,7 +66,7 @@ Rules:
 ## 4. Layering inside the main process
 
 ```
- IPC handlers (ipc.ts)          validate input, authorise (Phase 2), map errors
+ IPC handlers (ipc-routes.ts)   authorise (session, permission, re-auth), validate input, map errors
         │
  Application services           use cases: registerPatient, issueInvoice, recordPayment…
  (services/*)                   one DB transaction per use case
@@ -129,3 +130,5 @@ Tests use synthetic data only.
 | ADR-9 | FDI tooth codes as canonical identifiers | Standard used in Tunisia; display notation is a preference | Storing display labels |
 | ADR-10 | Hash-chained, trigger-protected audit log | Tamper evidence even for someone with the database key | Plain log table |
 | ADR-11 | Central LAN sync server (Fastify + PostgreSQL) rather than peer-to-peer | Simpler security model (one TLS endpoint, device registry), easier backup, deterministic ordering | P2P mDNS sync (complex trust, NAT/firewall issues) |
+| ADR-12 | Argon2id via `@node-rs/argon2` for passwords and the recovery-code KEK | Memory-hard password hashing (OWASP recommendation); N-API prebuilt binaries per platform (no compiler on build machines), loads in Node 22 (tests) and Electron 45 (verified); async on the libuv pool. Node's built-in `crypto.argon2` exists in Electron's Node 24 but not in Node 22 used by tests and tooling | `scrypt` (built in, kept as documented fallback), `bcrypt` (72-byte limit, weaker), `argon2` npm package (node-gyp build) |
+| ADR-13 | Sessions bound to web contents in the main process; permissions in code | No token can leak to or be replayed from the renderer; one authoritative permission catalogue in `@dcm/shared`, matched by a generated test against the approved matrix | Session tokens in renderer storage; permissions stored as editable database rows (deferred: custom roles, T2.30) |

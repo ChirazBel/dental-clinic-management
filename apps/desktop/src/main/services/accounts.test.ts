@@ -88,7 +88,7 @@ describe('accounts', () => {
   it('normalises usernames and refuses duplicates and invalid names', async () => {
     const { db } = await openDb();
     const { device, adminId } = await seed(db);
-    const users = await listUsers(db);
+    const users = await listUsers(db, new Date('2026-12-21T09:00:00Z'));
     expect(users.map((u) => u.username).sort()).toEqual(['admin.test', 'dr.test']);
     expect(JSON.stringify(users)).not.toContain('argon2');
     const make = (username: string) =>

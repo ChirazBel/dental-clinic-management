@@ -288,6 +288,16 @@ function UserRow({ user, onChanged }: { user: UserView; onChanged(): void }) {
             <Button size="sm" variant="outline" onClick={() => setMode('edit')}>
               {t('actions.edit')}
             </Button>
+            {user.lockedUntil && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void run(() => call(window.dcm.users.unlock(user.id)))}
+              >
+                {t('users.unlock')}
+              </Button>
+            )}
             {!isSelf && (
               <Button size="sm" variant="outline" onClick={() => setMode('reset')}>
                 {t('users.resetPassword')}

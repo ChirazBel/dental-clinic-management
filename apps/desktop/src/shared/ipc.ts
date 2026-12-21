@@ -256,6 +256,8 @@ export interface DcmBridge {
     setStatus(userId: string, status: 'active' | 'disabled'): Promise<IpcResult<null>>;
     resetPassword(userId: string, temporaryPassword: string): Promise<IpcResult<null>>;
     rename(userId: string, displayName: string): Promise<IpcResult<null>>;
+    /** Lifts the lock after repeated failed logins. */
+    unlock(userId: string): Promise<IpcResult<null>>;
   };
   roleOptions: {
     list(): Promise<IpcResult<RoleOptionView[]>>;

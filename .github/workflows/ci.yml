@@ -94,6 +94,19 @@ jobs:
         run: npm run package:dir -w @dcm/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # electron-builder skips signing on pull-request builds, and flipping the fuses rewrites
+      # the binary, so the bundle's signature no longer matches it. macOS then cannot identify
+      # the app and refuses it silent access to the Keychain item it created (errSecAuthFailed)
+      # at the next launch. A valid ad-hoc signature gives the test a stable code identity.
+      # Release builds need Developer ID signing and notarisation (Phase 9).
+      - name: Ad-hoc sign the macOS application (test builds only)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for app in apps/desktop/release/*/mac*/*.app; do
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
       # Launches the packaged executable. Windows/macOS: must start with an OS-protected key
       # and an encrypted database. Linux: must refuse to start (no OS key protection).
       - name: Launch packaged application (Linux, virtual display)

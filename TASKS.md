@@ -135,7 +135,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 
 ## Phase 9 — Release
 - [ ] T9.1 P0 Full security review and IPC/sync penetration test
-- [ ] T9.2 P0 Code signing (Windows) and notarisation (macOS) — certificates owned by the clinic (R6)
+- [ ] T9.2 P0 Code signing (Windows) and notarisation (macOS) — certificates owned by the clinic (R6). Evidence from PR 2b CI: an unsigned macOS build (signature broken by the fuse step) cannot reread its own Keychain item at the next launch (`errSecAuthFailed`) and opens the recovery screen; release builds must be signed after the fuses are set, and the packaged-app test must run on the signed build
 - [ ] T9.3 P0 Installers for Windows and macOS from CI; upgrade test from previous version with data
 - [ ] T9.4 P1 Update strategy (offline-friendly, manual or LAN-distributed)
 - [ ] T9.5 P1 Performance and accessibility audits

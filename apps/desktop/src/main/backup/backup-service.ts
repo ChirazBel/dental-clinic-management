@@ -28,8 +28,10 @@ import { KdfParamsSchema, WrappedKeySchema } from '../security/recovery-code';
 import { appendAudit, type AuditInput } from '../services/audit';
 import type { DeviceContext } from '../services/device';
 import { extractBackup } from './extract';
+import { anchorsDigest } from './audit-integrity';
 import {
   BACKUP_EXTENSION,
+  BACKUP_FILE_RE,
   BackupFormatError,
   bufferSource,
   FORMAT_VERSION,
@@ -125,7 +127,6 @@ export interface BackupOverview {
   running: boolean;
 }
 
-const FILE_RE = /^dcm-backup-\d{8}T\d{6}Z-[0-9a-f]{8}\.dcmbackup$/;
 const PARTIAL_RE = /^dcm-backup-\d{8}T\d{6}Z-[0-9a-f]{8}\.dcmbackup\.partial$/;
 const SCHEDULE_KEY = 'backup.schedule';
 const WRITE_TEST_PREFIX = '.dcm-write-test-';
@@ -550,6 +551,8 @@ export class BackupService {
                 key_id: key.key_id,
                 schema_version: snapshot.schemaVersion,
                 audit_valid: snapshot.audit.valid,
+                // Pins this backup's anchors in the hash chain (T2.10; never shown).
+                anchors_sha256: anchorsDigest(snapshot.audit.heads),
               },
             });
           });
@@ -697,7 +700,7 @@ export class BackupService {
       .execute();
     const prune = new Set(backupsToPrune(rows.map((r) => ({ id: r.id, startedAt: r.started_at }))));
     for (const row of rows) {
-      if (!prune.has(row.id) || !FILE_RE.test(row.file_name)) continue;
+      if (!prune.has(row.id) || !BACKUP_FILE_RE.test(row.file_name)) continue;
       try {
         await rm(join(path, row.file_name), { force: true });
       } catch {

@@ -250,6 +250,14 @@ async function startNormally(files: FileHandles): Promise<void> {
         sessions: manager,
         guard,
         backup: { backups, restore, dialogs, mode, restart, files },
+        security: {
+          // A fresh random probe each time the security page asks (never the database key).
+          assessOsProtection: () => assessOsProtection(safeStorage),
+          storageBackend: () =>
+            process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : null,
+          platform: process.platform,
+          packaged: app.isPackaged,
+        },
       }),
       guard,
       gate: restartGate(mode),

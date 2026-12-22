@@ -35,6 +35,11 @@ export const IPC_CHANNELS = {
   roleOptionsList: 'role-options:list',
   roleOptionsSet: 'role-options:set',
 
+  auditList: 'audit:list',
+  auditFilters: 'audit:filters',
+  auditVerify: 'audit:verify',
+  securityStatus: 'security:status',
+
   appMode: 'app:mode',
   appRestart: 'app:restart',
 

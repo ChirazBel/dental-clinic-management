@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
+import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
 
 export { IPC_CHANNELS, RECOVERY_MODE_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
 
@@ -302,6 +303,139 @@ export interface RoleOptionView {
   enabled: boolean;
 }
 
+// --- Audit log viewer (T2.10) --------------------------------------------------------------------
+
+/** A calendar date (Africa/Tunis) typed in a date field: YYYY-MM-DD. */
+export const LocalDateInput = z.iso.date();
+
+export const AuditListQuerySchema = z
+  .object({
+    /** Entries strictly older than this local sequence number (paging). */
+    before: z.number().int().positive().optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    from: LocalDateInput.optional(),
+    to: LocalDateInput.optional(),
+    /** A user id, or 'system' for entries written without a logged-in user. */
+    userId: z.union([z.literal('system'), z.uuid()]).optional(),
+    deviceId: z.uuid().optional(),
+    entityType: z
+      .string()
+      .regex(/^[a-z_]{1,64}$/)
+      .optional(),
+    group: z.enum(AUDIT_ACTION_GROUPS).optional(),
+  })
+  .strict()
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['to'], message: 'date_range' });
+export type AuditListQuery = z.infer<typeof AuditListQuerySchema>;
+
+/**
+ * One audit entry as the viewer receives it: no hash, no link, no HLC and no raw details. Only
+ * allow-listed detail fields with values of the expected shape (shared/audit-actions.ts);
+ * `withheld` counts the others.
+ */
+export interface AuditEntryView {
+  seq: number;
+  occurredAt: string;
+  deviceId: string;
+  user: { id: string; username: string | null; displayName: string | null } | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  details: Record<string, AuditDetailValue>;
+  withheld: number;
+}
+
+export interface AuditListResult {
+  entries: AuditEntryView[];
+  /** Pass as `before` to get the next (older) page; null on the last page. */
+  nextBefore: number | null;
+}
+
+export interface AuditFilterOptions {
+  users: { id: string; username: string; displayName: string }[];
+  devices: string[];
+  currentDeviceId: string;
+}
+
+export type AuditIntegrityStatus = 'intact' | 'intact_unconfirmed' | 'broken';
+
+export type AuditIntegrityProblem =
+  | 'broken_link'
+  | 'hash_mismatch'
+  | 'anchor_missing'
+  | 'anchor_record_invalid'
+  | 'anchor_record_mismatch'
+  | 'backup_record_missing'
+  | 'backup_entry_missing';
+
+/** Result of an explicit verification. Codes, counts and dates only: never a hash. */
+export interface AuditVerificationView {
+  status: AuditIntegrityStatus;
+  problem: AuditIntegrityProblem | null;
+  deviceId: string | null;
+  brokenAt: { seq: number; occurredAt: string | null } | null;
+  unconfirmedReason: 'no_backups' | 'files_unavailable' | null;
+  entries: number;
+  devices: number;
+  anchors: number;
+  files: { checked: number; confirmed: number; unavailable: number; damaged: number };
+  confirmedUpTo: string | null;
+  checkedAt: string;
+}
+
+// --- Security overview (read-only) ----------------------------------------------------------------
+
+export type OsKeyStore =
+  | 'windows_dpapi'
+  | 'macos_keychain'
+  | 'linux_secret_service'
+  | 'linux_kwallet'
+  | 'linux_other'
+  | 'development_file';
+
+/**
+ * The security configuration in force, read from the running application: the fixed policy
+ * constants the code enforces, the database cipher reported by SQLite, a live check of the OS
+ * key protection, and counts. Never a key, a hash, a password or a recovery code.
+ */
+export interface SecurityStatusView {
+  policy: {
+    passwordMinLength: number;
+    passwordMaxLength: number;
+    passwordHashing: {
+      algorithm: 'argon2id';
+      memoryKiB: number;
+      iterations: number;
+      parallelism: number;
+    };
+    lockout: { failedAttempts: number; firstLockMinutes: number; maxLockMinutes: number };
+    idleLockMinutes: number;
+    maxSessionHours: number;
+    reauthWindowMinutes: number;
+  };
+  database: { cipher: string | null };
+  keyProtection: {
+    mode: 'os' | 'insecure-dev';
+    store: OsKeyStore;
+    /** Checked when the page asks: the OS encrypts a random probe now. */
+    check: { usable: true } | { usable: false; reason: string };
+    checkedAt: string;
+  };
+  launchGuard: { enforced: boolean };
+  recovery: DataProtectionStatus['recovery'];
+  accounts: {
+    active: number;
+    administrators: number;
+    locked: number;
+    mustChangePassword: number;
+  };
+  lastAuditVerification: {
+    at: string;
+    result: string;
+    by: { username: string; displayName: string } | null;
+  } | null;
+}
+
 /** Result envelope: errors cross the bridge as stable codes, never as stack traces. */
 export type IpcResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: string; issues?: string[] } };
@@ -389,5 +523,14 @@ export interface DcmBridge {
   roleOptions: {
     list(): Promise<IpcResult<RoleOptionView[]>>;
     set(role: Role, permission: Permission, enabled: boolean): Promise<IpcResult<null>>;
+  };
+  audit: {
+    list(query: AuditListQuery): Promise<IpcResult<AuditListResult>>;
+    filters(): Promise<IpcResult<AuditFilterOptions>>;
+    /** Explicit verification; recorded in the audit log as `audit.verified`. */
+    verify(): Promise<IpcResult<AuditVerificationView>>;
+  };
+  security: {
+    status(): Promise<IpcResult<SecurityStatusView>>;
   };
 }

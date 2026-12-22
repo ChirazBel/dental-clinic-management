@@ -110,6 +110,12 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       unlock: vi.fn(unexpected),
     },
     roleOptions: { list: vi.fn(() => ok([])), set: vi.fn(unexpected) },
+    audit: {
+      list: vi.fn(() => ok({ entries: [], nextBefore: null })),
+      filters: vi.fn(() => ok({ users: [], devices: [], currentDeviceId: STATUS.deviceId })),
+      verify: vi.fn(unexpected),
+    },
+    security: { status: vi.fn(unexpected) },
     app: {
       mode: vi.fn(() => ok({ mode: 'normal', restore: null })),
       restart: vi.fn(() => ok(null)),

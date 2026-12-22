@@ -24,6 +24,7 @@ import { verifyAuditChain } from './services/audit';
 import { DeviceContext } from './services/device';
 import { SessionManager } from './services/session-manager';
 import { testBackupContext } from './test-fixtures/backup-context';
+import { testSecurityProbe } from './test-fixtures/security-probe';
 import { createClinicFixture } from './test-fixtures/clinic-fixture';
 import { fakeOs } from './test-fixtures/fake-os';
 import { useTempDir } from './test-utils';
@@ -74,6 +75,7 @@ describe('backup and restore IPC', () => {
       guard,
       clock,
       backup,
+      security: testSecurityProbe(),
     });
     const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard, {
       gate: restartGate(backup.mode),

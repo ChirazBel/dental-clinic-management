@@ -7,6 +7,7 @@ import { Permission, ROLE_OPTIONS, Role } from '@dcm/shared';
 import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
 import {
+  AuditListQuerySchema,
   ClinicProfileSchema,
   ConfirmationGroupsSchema,
   DisplayNameInput,
@@ -19,12 +20,15 @@ import {
   UiPreferencesPatchSchema,
   UserStatusInput,
   UsernameInput,
+  type AuditFilterOptions,
+  type AuditVerificationView,
   type DataProtectionStatus,
   type LoginOutcome,
   type RoleOptionView,
   type SessionView,
   type UserView,
 } from '../shared/ipc';
+import { recordAuditVerification, verifyAuditIntegrity } from './backup/audit-integrity';
 import { backupHealth } from './backup/health';
 import type { Database } from './db/schema';
 import { backupRoutes, type BackupIpcContext } from './ipc-backup-routes';
@@ -50,6 +54,7 @@ import {
   updateDisplayName,
 } from './services/accounts';
 import { appendAudit } from './services/audit';
+import { auditFilterOptions, listAuditEntries } from './services/audit-review';
 import {
   getClinicProfile,
   getSetupStatus,
@@ -66,6 +71,7 @@ import {
 } from './services/recovery';
 import type { SessionManager } from './services/session-manager';
 import type { WriteContext } from './services/synced-write';
+import { getSecurityStatus, type SecurityProbe } from './services/security-status';
 import { getSystemStatus } from './services/system-status';
 import { getUserPreferences, setUserPreferences } from './services/user-preferences';
 
@@ -82,6 +88,8 @@ export interface IpcContext {
   guard: AccessGuard;
   clock?: () => Date;
   backup: BackupIpcContext;
+  /** Live OS key-protection probe and launch mode, for the read-only security page. */
+  security: SecurityProbe;
 }
 
 /** The access guard backed by the session manager, the setup state and the audit log. */
@@ -162,6 +170,8 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
   }
 
   const none = z.tuple([]);
+  /** One audit verification at a time: it reads backup files from the destinations. */
+  let verifying = false;
 
   return {
     ...backupRoutes(ctx.backup),
@@ -325,6 +335,48 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'admin.settings' },
       z.tuple([ClinicProfileSchema]),
       (call, profile) => write(call, (w) => saveClinicProfile(w, profile)),
+    ),
+
+    // --- Audit log (T2.10) and security overview (read-only) --------------------------------------
+    [IPC_CHANNELS.auditList]: route(
+      { kind: 'permission', permission: 'admin.audit' },
+      z.tuple([AuditListQuerySchema]),
+      (_call, query) => listAuditEntries(db, query),
+    ),
+    [IPC_CHANNELS.auditFilters]: route(
+      { kind: 'permission', permission: 'admin.audit' },
+      none,
+      async (): Promise<AuditFilterOptions> => ({
+        ...(await auditFilterOptions(db)),
+        currentDeviceId: device.deviceId,
+      }),
+    ),
+    [IPC_CHANNELS.auditVerify]: route(
+      { kind: 'permission', permission: 'admin.audit' },
+      none,
+      async (call): Promise<AuditVerificationView> => {
+        if (verifying) throw new DomainError('busy');
+        verifying = true;
+        try {
+          const now = clock();
+          const result = await verifyAuditIntegrity(db, { now });
+          // Only an explicit verification is recorded, never a mere viewing (decision 3).
+          await recordAuditVerification(db, device, call.user!.userId, result, now);
+          return result;
+        } finally {
+          verifying = false;
+        }
+      },
+    ),
+    [IPC_CHANNELS.securityStatus]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      none,
+      () =>
+        getSecurityStatus(db, {
+          keyProtection: ctx.keyProtection,
+          probe: ctx.security,
+          now: clock(),
+        }),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

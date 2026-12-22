@@ -92,6 +92,14 @@ const bridge: DcmBridge = {
     set: (role, permission, enabled) =>
       ipcRenderer.invoke(C.roleOptionsSet, role, permission, enabled),
   },
+  audit: {
+    list: (query) => ipcRenderer.invoke(C.auditList, query),
+    filters: () => ipcRenderer.invoke(C.auditFilters),
+    verify: () => ipcRenderer.invoke(C.auditVerify),
+  },
+  security: {
+    status: () => ipcRenderer.invoke(C.securityStatus),
+  },
 };
 
 contextBridge.exposeInMainWorld('dcm', bridge);

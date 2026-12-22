@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Security — T2.33: launch switches and real OS key protection
+- The installed application refuses to start when it is launched with any command-line argument other than its own internal first-run check (for example from a modified shortcut): Chromium switches could otherwise make the database key be protected by a key published in Chromium's source (`--use-mock-keychain` on macOS, `--password-store=kwallet*` on Linux) or let another program control the window (`--remote-debugging-port`). The refusal happens before any key, database, window or debugging port, with a message in French, Arabic and English.
+- The operating system's key protection is now verified, not trusted by name: the app refuses a store whose encryption any published Chromium key can undo (also a GNOME session with a locked keyring, which reports a real keyring while using the fallback). Applied to the first start, key re-encryption, backup restoration and existing key files.
+- New packaged-app test of hostile launches on Windows (including shortcuts), macOS (including LaunchServices) and Linux (including GNOME keyrings); E2E test of the refusal on the real Electron binary. macOS E2E tests now use the explicit development keystore (Playwright always adds the mock keychain).
+
 ### Added — Phase 2 PR 2b: encrypted backup, restore and recovery
 - Encrypted backups (`.dcmbackup`, format v1): AES-256-GCM in authenticated chunks, a new key for every backup, protected by the clinic recovery code; every byte is tamper-evident. The database snapshot inside is itself encrypted under its own random key.
 - Every backup is read back, decrypted and verified before it is reported as successful; an interrupted backup leaves only a `.partial` file, removed at the next start.

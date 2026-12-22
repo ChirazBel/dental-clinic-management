@@ -40,6 +40,8 @@ export const DIAGNOSTIC_EVENTS = [
   'first_run_check_failed',
   'first_run_key_verified',
   'first_run_failed',
+  'launch_rejected',
+  'os_protection_rejected',
 ] as const;
 export type DiagnosticEvent = (typeof DIAGNOSTIC_EVENTS)[number];
 

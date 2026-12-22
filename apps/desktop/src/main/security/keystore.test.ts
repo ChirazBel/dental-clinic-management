@@ -1,8 +1,20 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { recoveryReasonFor } from '../startup-checks';
+import {
+  chromiumOs,
+  macMockKeychainProvider,
+  posixFallbackProvider,
+  secretProvider,
+} from '../test-fixtures/chromium-os';
 import { fakeOs, useTempDir } from '../test-utils';
-import { KeystoreError, loadOrCreateDatabaseKey, writeProtectedKeyFile } from './keystore';
+import {
+  KeystoreError,
+  loadOrCreateDatabaseKey,
+  readDatabaseKey,
+  writeProtectedKeyFile,
+} from './keystore';
 
 describe('database keystore', () => {
   const tempDir = useTempDir();
@@ -165,8 +177,22 @@ describe('database keystore', () => {
       const file = join(tempDir(), 'keystore.json');
       const broken = fakeOs();
       broken.decryptStringAsync = () => Promise.resolve({ shouldReEncrypt: false, result: 'x' });
+      // The protection probe already fails its round trip (T2.33).
       await expect(
         loadOrCreateDatabaseKey({ file, os: broken, allowInsecureDevKey: false }),
+      ).rejects.toMatchObject({ code: 'os_protection_unavailable', reason: 'roundtrip_failed' });
+      expect(() => readFileSync(file)).toThrow();
+
+      // The probe passes but the key's own read-back does not.
+      const flaky = fakeOs();
+      const decrypt = flaky.decryptStringAsync;
+      let calls = 0;
+      flaky.decryptStringAsync = async (b) => {
+        calls += 1;
+        return calls === 1 ? decrypt(b) : { shouldReEncrypt: false, result: 'x' };
+      };
+      await expect(
+        loadOrCreateDatabaseKey({ file, os: flaky, allowInsecureDevKey: false }),
       ).rejects.toMatchObject({ code: 'os_decrypt_failed' });
       expect(() => readFileSync(file)).toThrow();
     });
@@ -210,5 +236,156 @@ describe('database keystore', () => {
         hex,
       }),
     ).rejects.toMatchObject({ code: 'os_protection_unavailable' });
+  });
+
+  describe('fallback key providers whose key is published (T2.33)', () => {
+    const gnomeLocked = () =>
+      chromiumOs({ providers: [posixFallbackProvider()], backend: 'gnome_libsecret' });
+    const kwalletSwitch = () =>
+      chromiumOs({ providers: [posixFallbackProvider()], backend: 'kwallet6' });
+    const macMock = () => chromiumOs({ providers: [macMockKeychainProvider()] });
+
+    it('first-run key creation writes no key file under any of them', async () => {
+      for (const [os, platform] of [
+        [gnomeLocked(), 'linux'],
+        [kwalletSwitch(), 'linux'],
+        [macMock(), 'darwin'],
+      ] as const) {
+        const file = join(tempDir(), 'keystore.json');
+        // Packaged rules: no unprotected development key is allowed.
+        await expect(
+          loadOrCreateDatabaseKey({ file, os, allowInsecureDevKey: false, platform }),
+        ).rejects.toMatchObject({ code: 'os_protection_unavailable', reason: 'public_key' });
+        expect(existsSync(file)).toBe(false);
+      }
+    });
+
+    it('backup restoration writes no key file under them', async () => {
+      const file = join(tempDir(), 'staged.json');
+      await expect(
+        writeProtectedKeyFile({
+          file,
+          os: macMock(),
+          allowInsecureDevKey: false,
+          hex: 'cd'.repeat(32),
+          platform: 'darwin',
+        }),
+      ).rejects.toMatchObject({ code: 'os_protection_unavailable', reason: 'public_key' });
+      await expect(
+        writeProtectedKeyFile({
+          file,
+          os: gnomeLocked(),
+          allowInsecureDevKey: false,
+          hex: 'cd'.repeat(32),
+          platform: 'linux',
+        }),
+      ).rejects.toMatchObject({ code: 'os_protection_unavailable', reason: 'public_key' });
+      expect(existsSync(file)).toBe(false);
+    });
+
+    it('an existing key is not read through them: a fatal stop, never recovery or restore', async () => {
+      const file = join(tempDir(), 'keystore.json');
+      const strong = secretProvider('v10');
+      await loadOrCreateDatabaseKey({
+        file,
+        os: chromiumOs({ providers: [strong] }),
+        allowInsecureDevKey: false,
+        platform: 'darwin',
+      });
+      const before = readFileSync(file, 'utf8');
+      // The mock keychain could not decrypt the real key anyway; the point is the code.
+      const error = await loadOrCreateDatabaseKey({
+        file,
+        os: chromiumOs({ providers: [macMockKeychainProvider()] }),
+        allowInsecureDevKey: false,
+        platform: 'darwin',
+      }).catch((e: unknown) => e);
+      expect(error).toMatchObject({ code: 'os_protection_unavailable', reason: 'public_key' });
+      expect(recoveryReasonFor(error)).toBeNull();
+      expect(readFileSync(file, 'utf8')).toBe(before);
+    });
+
+    it('a key file already wrapped by a published key is never used, even by a real keyring', async () => {
+      // Written by an earlier launch under the Posix fallback; the keyring is now unlocked and
+      // Chromium's key ring would still decrypt v10.
+      const file = join(tempDir(), 'keystore.json');
+      const hex = 'ab'.repeat(32);
+      const weak = chromiumOs({ providers: [posixFallbackProvider()] });
+      const data = (await weak.encryptStringAsync(hex)).toString('base64');
+      writeFileSync(file, JSON.stringify({ version: 1, protection: 'os', data }));
+      const before = readFileSync(file, 'utf8');
+      const unlocked = chromiumOs({
+        providers: [secretProvider('v11'), posixFallbackProvider()],
+        backend: 'gnome_libsecret',
+      });
+      const error = await loadOrCreateDatabaseKey({
+        file,
+        os: unlocked,
+        allowInsecureDevKey: false,
+        platform: 'linux',
+      }).catch((e: unknown) => e);
+      expect(error).toMatchObject({ code: 'weak_key_protection', reason: 'public_key' });
+      // It has been readable by anyone: recovery (restore with a new key), not a silent rewrap.
+      expect(recoveryReasonFor(error)).toBe('key_unavailable');
+      expect(readFileSync(file, 'utf8')).toBe(before);
+      // The first-run verification process refuses it too.
+      await expect(
+        readDatabaseKey({ file, os: unlocked, allowInsecureDevKey: false, platform: 'linux' }),
+      ).rejects.toMatchObject({ code: 'weak_key_protection' });
+      // The error never carries the key.
+      expect(String((error as Error).message)).not.toContain(hex);
+    });
+
+    it('key re-wrapping never replaces the key file with a weakly wrapped one', async () => {
+      const file = join(tempDir(), 'keystore.json');
+      const v11 = secretProvider('v11');
+      await loadOrCreateDatabaseKey({
+        file,
+        os: chromiumOs({ providers: [v11], backend: 'gnome_libsecret' }),
+        allowInsecureDevKey: false,
+        platform: 'linux',
+      });
+      const before = readFileSync(file, 'utf8');
+      // The OS asks for re-encryption (preferred provider v12); the probe is encrypted by v12,
+      // the key itself by the Posix fallback (the provider changed between the two calls).
+      const os = chromiumOs({
+        providers: [secretProvider('v12'), v11, posixFallbackProvider()],
+        encryptWith: (call) => (call === 0 ? 'v12' : 'v10'),
+        backend: 'gnome_libsecret',
+      });
+      const key = await loadOrCreateDatabaseKey({
+        file,
+        os,
+        allowInsecureDevKey: false,
+        platform: 'linux',
+      });
+      expect(key.rewrap).toBe('failed');
+      expect(readFileSync(file, 'utf8')).toBe(before);
+    });
+
+    it('a provider that turns weak after the probe cannot get a new key file written', async () => {
+      const file = join(tempDir(), 'keystore.json');
+      const os = chromiumOs({
+        providers: [secretProvider('v11'), posixFallbackProvider()],
+        encryptWith: (call) => (call === 0 ? 'v11' : 'v10'),
+        backend: 'gnome_libsecret',
+      });
+      await expect(
+        loadOrCreateDatabaseKey({ file, os, allowInsecureDevKey: false, platform: 'linux' }),
+      ).rejects.toMatchObject({ code: 'os_protection_unavailable', reason: 'public_key' });
+      expect(existsSync(file)).toBe(false);
+    });
+
+    it('development builds fall back only when explicitly allowed, and label the key as such', async () => {
+      const file = join(tempDir(), 'keystore.json');
+      const key = await loadOrCreateDatabaseKey({
+        file,
+        os: macMock(),
+        allowInsecureDevKey: true,
+        platform: 'darwin',
+      });
+      expect(key.protection).toBe('insecure-dev');
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ protection: 'insecure-dev' });
+    });
   });
 });

@@ -23,12 +23,7 @@ import {
   type DiagnosticLog,
 } from './diagnostics';
 import { FirstRunError, isFirstRun, prepareFirstRun, removeFirstRunLeftovers } from './first-run';
-import {
-  checkKeyInFreshProcess,
-  isKeyCheckProcess,
-  runKeyCheckProcess,
-  stopKeyChecks,
-} from './first-run-process';
+import { checkKeyInFreshProcess, runKeyCheckProcess, stopKeyChecks } from './first-run-process';
 import { registerIpcHandlers } from './ipc';
 import {
   AppModeState,
@@ -41,7 +36,15 @@ import {
 import type { AccessGuard } from './ipc-dispatch';
 import { createAccessGuard, ipcRoutes } from './ipc-routes';
 import { applyAppHardening, registerAppScheme, serveRendererFiles } from './security/hardening';
-import { KeystoreError, loadOrCreateDatabaseKey, osProtectionUsable } from './security/keystore';
+import { KeystoreError, loadOrCreateDatabaseKey } from './security/keystore';
+import {
+  decideLaunch,
+  LAUNCH_REFUSED_EXIT_CODE,
+  LAUNCH_REFUSED_MESSAGE,
+  LAUNCH_REFUSED_TITLE,
+  launchRejectionCode,
+} from './security/launch-guard';
+import { assessOsProtection } from './security/os-protection';
 import { argon2SelfTest } from './security/passwords';
 import { configureTrustedOrigins } from './security/navigation';
 import { appendAudit } from './services/audit';
@@ -50,15 +53,6 @@ import { getPreferences } from './services/preferences';
 import { SessionManager } from './services/session-manager';
 import { beginRun, checkStartupIntegrity, endRun, recoveryReasonFor } from './startup-checks';
 import { createMainWindow, rendererPaths } from './window';
-
-const keyCheckProcess = isKeyCheckProcess(process.argv);
-
-// One running instance per user: two instances writing the same database is never allowed.
-// The first-run key check process (T2.32) is not an instance: it opens no window and no
-// database for writing, and it exits within seconds.
-if (!keyCheckProcess && !app.requestSingleInstanceLock()) {
-  app.quit();
-}
 
 // Development and test builds never share the production data directory. Chromium's own
 // session data (HTTP cache, GPU cache, Local State) follows it, so nothing is written to the
@@ -69,11 +63,44 @@ const dataDir = resolveDataDir({
   appName: app.getName(),
   override: process.env['DCM_DATA_DIR'],
 });
+
+// T2.33: a packaged build accepts no command-line input except its own internal argument.
+// This runs before the single-instance lock, any key access and any window, and before
+// Electron starts a remote-debugging handler (after this script, in PreMainMessageLoopRun):
+// app.exit() before the main message loop exists ends the process at once.
+const launch = decideLaunch({
+  argv: process.argv,
+  isPackaged: app.isPackaged,
+  hasSwitch: (name) => app.commandLine.hasSwitch(name),
+});
+if (!launch.allowed) {
+  const code = launchRejectionCode(launch);
+  createDiagnosticLog(join(dataDir, 'logs', 'diagnostics.log'), {
+    mirrorToStderr: !app.isPackaged,
+  }).record('launch_rejected', { code });
+  console.error(`[startup] launch refused: ${code}`);
+  try {
+    dialog.showErrorBox(LAUNCH_REFUSED_TITLE, LAUNCH_REFUSED_MESSAGE);
+  } catch {
+    // No dialog possible: the exit below still happens.
+  }
+  app.exit(LAUNCH_REFUSED_EXIT_CODE);
+}
+const keyCheckProcess = launch.allowed && launch.mode === 'key_check';
+
+// One running instance per user: two instances writing the same database is never allowed.
+// The first-run key check process (T2.32) is not an instance: it opens no window and no
+// database for writing, and it exits within seconds.
+if (launch.allowed && !keyCheckProcess && !app.requestSingleInstanceLock()) {
+  app.quit();
+}
 const allowInsecureDevKey = !app.isPackaged && process.env['DCM_INSECURE_DEV_KEYSTORE'] === '1';
 const keyAccess = { os: safeStorage, allowInsecureDevKey };
 
-if (keyCheckProcess) {
-  runKeyCheckProcess({ app, safeStorage, dataDir, allowInsecureDevKey });
+if (!launch.allowed) {
+  // Refused above; nothing else is set up while the process exits.
+} else if (launch.mode === 'key_check') {
+  runKeyCheckProcess({ app, safeStorage, dataDir, allowInsecureDevKey, profile: launch.profile });
 } else {
   app.setPath('userData', dataDir);
   app.setPath('sessionData', dataDir);
@@ -346,9 +373,17 @@ async function bootstrap(): Promise<void> {
  */
 async function runFirstRun(openWindow: () => void): Promise<boolean> {
   log.record('first_run_started');
-  // Without OS protection nothing is created and no window opens: the usual fatal error.
-  if (!keyAccess.allowInsecureDevKey && !(await osProtectionUsable(safeStorage))) {
-    throw new KeystoreError('No OS key protection', 'os_protection_unavailable');
+  // Without real OS protection (T2.33: not a published fallback key either) nothing is created
+  // and no window opens: the usual fatal error.
+  if (!keyAccess.allowInsecureDevKey) {
+    const protection = await assessOsProtection(safeStorage);
+    if (!protection.usable) {
+      throw new KeystoreError(
+        'No OS key protection',
+        'os_protection_unavailable',
+        protection.reason,
+      );
+    }
   }
   const preparing = new AppModeState({ mode: 'preparing' });
   const routes = firstRunRoutes({ mode: preparing, restart });
@@ -429,6 +464,10 @@ function runApplication(): void {
       // Startup failures are shown to the user and recorded as a code only: no message, no
       // stack trace (a driver message could quote SQL), no patient data.
       const code = errorCode(error);
+      // Why the OS key protection was refused (T2.33): a code such as public_key.
+      if (error instanceof KeystoreError && error.reason) {
+        log.record('os_protection_rejected', { code: error.reason });
+      }
       log.record('startup_failed', { code });
       console.error(`[startup] failed: ${code}`);
       dialog.showErrorBox(

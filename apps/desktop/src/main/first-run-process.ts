@@ -11,10 +11,10 @@
  *   reports the outcome as an exit code. It prints nothing; no key or path leaves it.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, realpathSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { App, SafeStorage } from 'electron';
 import {
   checkPendingDatabase,
@@ -22,8 +22,9 @@ import {
   keyCheckResultFromExitCode,
   type KeyCheckResult,
 } from './first-run';
+import { KEY_CHECK_FLAG, KEY_CHECK_PROFILE_PREFIX } from './security/launch-guard';
 
-export const KEY_CHECK_FLAG = '--dcm-first-run-key-check';
+export { KEY_CHECK_FLAG };
 /** Chromium's per-profile state file, which holds the Windows safeStorage key. */
 const LOCAL_STATE = 'Local State';
 /** One verification attempt never takes longer than this. */
@@ -37,38 +38,19 @@ export function stopKeyChecks(): void {
   running.clear();
 }
 
-export function isKeyCheckProcess(argv: readonly string[]): boolean {
-  return argv.some((a) => a === KEY_CHECK_FLAG || a.startsWith(`${KEY_CHECK_FLAG}=`));
-}
-
-const PROFILE_PREFIX = 'dcm-key-check-';
-
-/** The temporary profile passed by the parent: only a directory it created under tmpdir. */
-function profileFromArgv(argv: readonly string[]): string | null {
-  const arg = argv.find((a) => a.startsWith(`${KEY_CHECK_FLAG}=`));
-  const dir = arg?.slice(KEY_CHECK_FLAG.length + 1) ?? '';
-  const parent = realpathSync(tmpdir());
-  try {
-    const real = realpathSync(dir);
-    const ok =
-      dirname(real) === parent &&
-      basename(real).startsWith(PROFILE_PREFIX) &&
-      statSync(real).isDirectory();
-    return ok ? real : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Runs in the verification process, before `app` is ready. Exits with a result code. */
+/**
+ * Runs in the verification process, before `app` is ready. Exits with a result code.
+ * `profile` is the temporary profile validated by the launch policy (security/launch-guard.ts);
+ * a packaged build never gets here without a valid one.
+ */
 export function runKeyCheckProcess(input: {
   app: App;
   safeStorage: SafeStorage;
   dataDir: string;
   allowInsecureDevKey: boolean;
+  profile: string | null;
 }): void {
-  const { app } = input;
-  const profile = profileFromArgv(process.argv);
+  const { app, profile } = input;
   if (!profile) {
     app.exit(1);
     return;
@@ -100,19 +82,16 @@ export async function checkKeyInFreshProcess(
   /** Diagnostics for an attempt that did not end with a result code (codes only). */
   report: (detail: string) => void = () => undefined,
 ): Promise<KeyCheckResult> {
-  const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
+  const profile = mkdtempSync(join(tmpdir(), KEY_CHECK_PROFILE_PREFIX));
   try {
     const localState = join(dataDir, LOCAL_STATE);
     if (existsSync(localState)) copyFileSync(localState, join(profile, LOCAL_STATE));
+    // The only argument is the internal one (the launch policy refuses anything else in a
+    // packaged build). No key-store switch is ever passed on (T2.33): the check reads the real
+    // OS store, and a parent running with a store that is not real protection never gets
+    // here, since its OS protection is refused before any key is written.
     const flag = `${KEY_CHECK_FLAG}=${profile}`;
-    // The check must read the same key store as this process. Chromium switches that select
-    // the store (set by an automated-test launcher, e.g. Playwright's mock keychain) are passed
-    // on unchanged; a normal launch has none, and nothing else is passed.
-    const store: string[] = [];
-    if (app.commandLine.hasSwitch('use-mock-keychain')) store.push('--use-mock-keychain');
-    const passwordStore = app.commandLine.getSwitchValue('password-store');
-    if (passwordStore) store.push(`--password-store=${passwordStore}`);
-    const args = app.isPackaged ? [...store, flag] : [...store, app.getAppPath(), flag];
+    const args = app.isPackaged ? [flag] : [app.getAppPath(), flag];
     const env = { ...process.env };
     delete env['ELECTRON_RENDERER_URL'];
     return await new Promise<KeyCheckResult>((resolve) => {

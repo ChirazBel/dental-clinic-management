@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppModeView } from '../../shared/ipc';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { ToastProvider } from './components/ui/toast';
 import { AppShell } from './layout/AppShell';
 import { ReauthProvider } from './lib/reauth';
 import { useSession } from './lib/session';
 import { useVisibleNav } from './lib/use-visible-nav';
 import { NAV_ITEMS } from './navigation';
 import { AdministrationPage } from './pages/admin/AdministrationPage';
+import { AuditLogPage } from './pages/AuditLogPage';
 import { BackupsPage } from './pages/BackupsPage';
 import { ForcedPasswordChangePage } from './pages/auth/ChangePassword';
 import { LockScreen } from './pages/auth/LockScreen';
@@ -15,6 +17,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { SetupWizard } from './pages/auth/SetupWizard';
 import { DashboardPage } from './pages/DashboardPage';
 import { PlannedModulePage } from './pages/PlannedModulePage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const IMPLEMENTED: Record<string, () => React.JSX.Element> = {
@@ -22,6 +25,8 @@ const IMPLEMENTED: Record<string, () => React.JSX.Element> = {
   '/settings': SettingsPage,
   '/administration': AdministrationPage,
   '/backups': BackupsPage,
+  '/security': SecurityPage,
+  '/audit': AuditLogPage,
 };
 
 function Routed() {
@@ -67,9 +72,11 @@ function Gate() {
   return (
     // Keyed by user: switching user discards every page state of the previous one.
     <HashRouter key={view.user.id}>
-      <ReauthProvider>
-        <Routed />
-      </ReauthProvider>
+      <ToastProvider>
+        <ReauthProvider>
+          <Routed />
+        </ReauthProvider>
+      </ToastProvider>
     </HashRouter>
   );
 }

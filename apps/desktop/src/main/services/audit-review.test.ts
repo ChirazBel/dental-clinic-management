@@ -11,7 +11,7 @@ import type { LocalDatabase } from '../db/connection';
 import { useTestDatabase } from '../test-utils';
 import { DeviceContext } from './device';
 import { createUser } from './accounts';
-import { appendAudit } from './audit';
+import { appendAudit, type AuditInput } from './audit';
 import { dayRangeUtc, listAuditEntries, sanitizeAuditDetails } from './audit-review';
 
 const DEVICE_A = '01900000-0000-7000-8000-00000000000a';
@@ -26,7 +26,7 @@ async function add(
     deviceId?: string;
     userId?: string | null;
     entityType?: string;
-    details?: Record<string, unknown>;
+    details?: AuditInput['details'];
   },
 ) {
   await local.db.transaction().execute((trx) =>

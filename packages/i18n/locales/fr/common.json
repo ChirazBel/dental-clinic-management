@@ -15,7 +15,9 @@
     "documents": "Documents",
     "administration": "Administration",
     "settings": "Paramètres",
-    "backups": "Sauvegardes"
+    "backups": "Sauvegardes",
+    "security": "Sécurité",
+    "audit": "Journal d'audit"
   },
   "module": {
     "plannedBadge": "En préparation",
@@ -136,7 +138,8 @@
     }
   },
   "admin": {
-    "clinicProfile": "Informations du cabinet"
+    "clinicProfile": "Informations du cabinet",
+    "profileSaved": "Informations du cabinet enregistrées."
   },
   "session": {
     "lock": "Verrouiller la session",
@@ -286,7 +289,9 @@
     "disable": "Désactiver",
     "enable": "Réactiver",
     "selfAdminNote": "Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire.",
-    "unlock": "Débloquer"
+    "unlock": "Débloquer",
+    "created": "Utilisateur créé. Il devra changer son mot de passe à la première connexion.",
+    "updated": "Modification enregistrée."
   },
   "roles": {
     "dentist": "Dentiste",
@@ -421,5 +426,277 @@
     "stepSupport": "Si le problème persiste, contactez le support en indiquant le code affiché ci-dessus. Ne réinstallez pas l'application et ne supprimez aucun fichier.",
     "nothingLost": "Aucune donnée n'a encore été saisie : rien n'est perdu.",
     "retry": "Réessayer"
+  },
+  "toast": {
+    "region": "Notifications",
+    "dismiss": "Fermer la notification"
+  },
+  "validation": {
+    "required": "Ce champ est obligatoire.",
+    "tooLong": "{{max}} caractères au maximum.",
+    "tooShort": "{{min}} caractères au minimum.",
+    "email": "Adresse e-mail invalide.",
+    "phone": "Chiffres, espaces et + ( ) . - uniquement.",
+    "format": "Format invalide.",
+    "date": "Date invalide.",
+    "dateRange": "La date de fin précède la date de début.",
+    "invalid": "Valeur invalide."
+  },
+  "audit": {
+    "title": "Journal d'audit",
+    "description": "Toutes les actions de sécurité et d'administration, et les modifications de données (noms des champs seulement, jamais leurs valeurs). Le journal ne peut être ni modifié ni effacé.",
+    "empty": "Aucune entrée ne correspond à ces filtres.",
+    "more": "Afficher les entrées plus anciennes",
+    "system": "Système",
+    "deletedUser": "Utilisateur inconnu",
+    "thisDevice": "Cet ordinateur",
+    "otherDevice": "Autre ordinateur ({{id}})",
+    "dataChange": "{{entity}} : {{operation}}",
+    "withheld": "Détails non affichés : {{n}}",
+    "yes": "oui",
+    "no": "non",
+    "columns": {
+      "when": "Date et heure",
+      "user": "Utilisateur",
+      "action": "Action",
+      "details": "Détails"
+    },
+    "filters": {
+      "title": "Filtres du journal",
+      "from": "Du",
+      "to": "Au",
+      "user": "Utilisateur",
+      "group": "Type d'action",
+      "device": "Ordinateur",
+      "all": "Tous",
+      "reset": "Effacer les filtres"
+    },
+    "groups": {
+      "auth": "Connexions et accès",
+      "backup": "Sauvegardes",
+      "restore": "Restaurations",
+      "recovery": "Code de récupération",
+      "audit": "Vérifications du journal",
+      "data": "Modifications de données"
+    },
+    "actions": {
+      "auth": {
+        "login": "Connexion",
+        "login_failed": "Échec de connexion",
+        "logout": "Déconnexion",
+        "locked": "Session verrouillée",
+        "unlocked": "Session déverrouillée",
+        "unlock_failed": "Échec de déverrouillage",
+        "reauth_failed": "Échec de confirmation du mot de passe",
+        "denied": "Accès refusé",
+        "unlocked_by_admin": "Compte débloqué par un administrateur"
+      },
+      "backup": {
+        "created": "Sauvegarde créée et vérifiée",
+        "failed": "Échec de sauvegarde",
+        "verified": "Sauvegarde revérifiée",
+        "verify_failed": "Revérification de sauvegarde échouée",
+        "pruned": "Ancienne sauvegarde supprimée (rotation)",
+        "schedule_changed": "Planification des sauvegardes modifiée",
+        "destination_added": "Destination de sauvegarde ajoutée",
+        "destination_removed": "Destination de sauvegarde retirée"
+      },
+      "restore": {
+        "staged": "Restauration préparée",
+        "completed": "Restauration effectuée",
+        "failed": "Échec de restauration",
+        "rolled_back": "Restauration annulée, données précédentes conservées"
+      },
+      "recovery": {
+        "code_created": "Code de récupération généré",
+        "code_acknowledged": "Code de récupération confirmé",
+        "code_rotated": "Code de récupération remplacé",
+        "admin_password_reset": "Mot de passe administrateur réinitialisé avec le code de récupération",
+        "admin_reset_failed": "Échec de réinitialisation avec le code de récupération"
+      },
+      "audit": {
+        "verified": "Journal vérifié"
+      }
+    },
+    "entities": {
+      "clinic_profile": "Informations du cabinet",
+      "user_account": "Compte utilisateur",
+      "user_credential": "Mot de passe",
+      "user_role": "Rôle",
+      "user_preference": "Préférences d'affichage",
+      "role_option": "Option de rôle",
+      "auth_session": "Session",
+      "backup": "Sauvegarde",
+      "backup_destination": "Destination de sauvegarde",
+      "patient": "Patient",
+      "patient_medical_profile": "Profil médical",
+      "appointment": "Rendez-vous",
+      "clinical_note": "Note clinique",
+      "tooth_condition": "État dentaire",
+      "treatment_plan": "Plan de traitement",
+      "treatment_plan_item": "Élément du plan de traitement",
+      "procedure_record": "Acte réalisé",
+      "document": "Document",
+      "invoice": "Facture",
+      "invoice_line": "Ligne de facture",
+      "payment": "Paiement",
+      "expense": "Dépense",
+      "inventory_item": "Article de stock",
+      "stock_movement": "Mouvement de stock",
+      "supplier": "Fournisseur",
+      "audit_entry": "Entrée du journal"
+    },
+    "operations": {
+      "create": "création",
+      "update": "modification",
+      "delete": "suppression"
+    },
+    "details": {
+      "channel": "Fonction",
+      "code": "Code",
+      "permission": "Permission",
+      "reason": "Motif",
+      "cause": "Cause",
+      "error_code": "Erreur",
+      "entry_point": "Depuis",
+      "kind": "Type",
+      "result": "Résultat",
+      "audit": "Journal",
+      "schema_version": "Version de la base",
+      "backup_schema_version": "Version de la sauvegarde",
+      "destination_id": "Destination",
+      "restore_id": "Restauration",
+      "key_id": "Clé de récupération",
+      "previous_device_id": "Ordinateur remplacé",
+      "source_device_id": "Ordinateur d'origine",
+      "eventId": "Événement",
+      "size": "Taille (octets)",
+      "entries": "Entrées",
+      "devices": "Ordinateurs",
+      "anchors": "Points d'ancrage",
+      "files_confirmed": "Sauvegardes concordantes",
+      "files_unavailable": "Sauvegardes absentes",
+      "files_damaged": "Sauvegardes illisibles",
+      "enabled": "Activée",
+      "locked": "Verrouillé",
+      "known_user": "Utilisateur existant",
+      "synchronised": "Synchronisé",
+      "audit_valid": "Journal intègre",
+      "replaces_confirmed": "Remplace un code confirmé",
+      "abandoned_pending": "Code non confirmé abandonné",
+      "time": "Heure",
+      "fields": "Champs modifiés"
+    },
+    "values": {
+      "intact": "Intègre",
+      "intact_unconfirmed": "Intègre, non confirmé",
+      "broken": "Altération détectée",
+      "verified": "Vérifiée",
+      "missing": "Introuvable",
+      "damaged": "Endommagée",
+      "manual": "Manuelle",
+      "scheduled": "Planifiée"
+    },
+    "problems": {
+      "broken_link": "Une entrée a été supprimée ou insérée : l'enchaînement du journal est rompu.",
+      "hash_mismatch": "Une entrée a été modifiée après son enregistrement.",
+      "anchor_missing": "Des entrées enregistrées au moment d'une sauvegarde ont disparu : le journal a été tronqué ou remplacé.",
+      "anchor_record_invalid": "Les références d'une sauvegarde sont illisibles dans la base.",
+      "anchor_record_mismatch": "Les références d'une sauvegarde dans la base ne correspondent plus à la sauvegarde elle-même.",
+      "backup_record_missing": "Une sauvegarde faite par ce cabinet a été effacée de l'historique alors que son fichier existe.",
+      "backup_entry_missing": "Une sauvegarde de l'historique n'a plus son entrée dans le journal."
+    },
+    "verify": {
+      "title": "Intégrité du journal",
+      "description": "Vérifie que le journal n'a été ni modifié, ni tronqué, en le comparant aux sauvegardes chiffrées. La vérification elle-même est enregistrée dans le journal.",
+      "run": "Vérifier maintenant",
+      "running": "Vérification…",
+      "intact": "Journal intègre, confirmé par les sauvegardes",
+      "unconfirmed": "Journal cohérent, mais non confirmé par une sauvegarde",
+      "broken": "Altération du journal détectée",
+      "summary": "{{entries}} entrées vérifiées, {{devices}} ordinateur(s).",
+      "confirmedBy": "Concorde avec {{files}} sauvegarde(s), la plus récente du {{date}}.",
+      "reasons": {
+        "no_backups": "Aucune sauvegarde n'existe encore : créez-en une pour que le journal puisse être confirmé.",
+        "files_unavailable": "Les fichiers de sauvegarde récents sont introuvables (disque débranché ?). Branchez le disque de sauvegarde puis vérifiez à nouveau."
+      },
+      "damagedFiles": "Fichiers de sauvegarde illisibles : {{n}}. Vérifiez-les dans Sauvegardes.",
+      "limit": "Les entrées postérieures à la dernière sauvegarde ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la prochaine sauvegarde.",
+      "brokenAt": "Première entrée concernée : {{date}}.",
+      "brokenAdvice": "Ne modifiez rien sur cet ordinateur. Conservez toutes les sauvegardes et prévenez le responsable du cabinet : une altération du journal peut signaler un accès non autorisé.",
+      "doneToast": "Vérification du journal terminée.",
+      "brokenToast": "Altération du journal détectée."
+    }
+  },
+  "security": {
+    "readOnly": "Configuration de sécurité en vigueur sur cet ordinateur, lue à l'instant. Ces règles sont fixées par le logiciel et ne peuvent pas être modifiées ici.",
+    "refresh": "Vérifier à nouveau",
+    "on": "Activé",
+    "unknown": "Inconnu",
+    "minutes": "{{n}} min",
+    "hours": "{{n}} h",
+    "protection": {
+      "title": "Protection des données",
+      "description": "Chiffrement de la base et protection de sa clé par le système d'exploitation.",
+      "database": "Chiffrement de la base",
+      "keyStore": "Protection de la clé",
+      "keyCheck": "Contrôle de la protection",
+      "keyOk": "Protection effective",
+      "keyNotOk": "Protection insuffisante",
+      "checkedAt": "Contrôlée le",
+      "launchGuard": "Refus des options de lancement",
+      "launchGuardDev": "Désactivé (version de développement)"
+    },
+    "stores": {
+      "windows_dpapi": "Windows (DPAPI, compte utilisateur)",
+      "macos_keychain": "Trousseau macOS",
+      "linux_secret_service": "Trousseau GNOME (Secret Service)",
+      "linux_kwallet": "KWallet (KDE)",
+      "linux_other": "Autre stockage Linux",
+      "development_file": "Fichier non protégé (développement uniquement)"
+    },
+    "keyReasons": {
+      "encryption_unavailable": "Le système d'exploitation ne propose pas de chiffrement.",
+      "basic_text_backend": "Aucun trousseau sécurisé n'est disponible.",
+      "roundtrip_failed": "Le système n'a pas pu chiffrer puis déchiffrer un test.",
+      "weak_format": "Le système utilise une clé de repli fixe.",
+      "public_key": "Le système chiffre avec une clé publiquement connue.",
+      "insecure_development_key": "Clé de développement non protégée : jamais pour des données réelles.",
+      "other": "Protection non confirmée."
+    },
+    "policy": {
+      "title": "Règles en vigueur",
+      "description": "Règles approuvées pour le cabinet, appliquées par l'application. Elles ne peuvent pas être assouplies.",
+      "passwordLength": "Longueur du mot de passe",
+      "passwordLengthValue": "{{min}} à {{max}} caractères",
+      "hashing": "Stockage des mots de passe",
+      "hashingValue": "Argon2id, {{memory}} Mio, {{iterations}} passes",
+      "lockout": "Blocage après échecs de connexion",
+      "lockoutValue": "après {{attempts}} échecs : {{first}} min, puis doublé jusqu’à {{max}} min",
+      "idleLock": "Verrouillage après inactivité",
+      "maxSession": "Durée maximale de session",
+      "reauth": "Validité de la confirmation du mot de passe"
+    },
+    "recovery": {
+      "title": "Code de récupération",
+      "state": "État",
+      "configured": "Configuré et confirmé",
+      "missing": "Non configuré",
+      "createdAt": "Créé le",
+      "rotatedAt": "Remplacé le",
+      "custody": "Le code lui-même n'est jamais affiché ici. Il doit être conservé hors de l'ordinateur (voir le guide de récupération)."
+    },
+    "accounts": {
+      "title": "Comptes et journal",
+      "active": "Comptes actifs",
+      "administrators": "Administrateurs actifs",
+      "locked": "Comptes bloqués",
+      "mustChangePassword": "Mot de passe à changer"
+    },
+    "audit": {
+      "last": "Dernière vérification du journal",
+      "never": "Jamais vérifié",
+      "open": "Ouvrir le journal d'audit"
+    }
   }
 }

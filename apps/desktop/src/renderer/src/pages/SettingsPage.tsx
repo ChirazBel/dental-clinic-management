@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { ThemePreference } from '../../../shared/ipc';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { SegmentedControl } from '../components/ui/segmented-control';
+import { useToast } from '../components/ui/toast';
 import { usePreferences } from '../lib/preferences';
 import { ChangePasswordForm } from './auth/ChangePassword';
-import { useState } from 'react';
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const { preferences, setLanguage, setTheme, saveError } = usePreferences();
-  const [passwordChanged, setPasswordChanged] = useState(false);
+  const toast = useToast();
   const themes: ThemePreference[] = ['light', 'dark', 'system'];
   const themeLabel = {
     light: 'settings.themeLight',
@@ -63,12 +63,7 @@ export function SettingsPage() {
           <CardDescription>{t('password.policyHint')}</CardDescription>
         </CardHeader>
         <CardContent className="max-w-md">
-          {passwordChanged && (
-            <p role="status" className="mb-3 text-sm text-primary">
-              {t('password.changed')}
-            </p>
-          )}
-          <ChangePasswordForm onDone={() => setPasswordChanged(true)} />
+          <ChangePasswordForm onDone={() => toast.success(t('password.changed'))} />
         </CardContent>
       </Card>
     </div>

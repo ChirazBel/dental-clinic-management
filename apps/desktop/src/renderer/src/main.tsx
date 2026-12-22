@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-sans-arabic/500.css';
 import '@fontsource/ibm-plex-sans-arabic/600.css';
 import './styles.css';
 import { StrictMode } from 'react';
+import { z } from 'zod';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import type { AppModeView } from '../../shared/ipc';
@@ -17,6 +18,9 @@ import {
 import { SessionProvider } from './lib/session';
 import { FirstRunScreen } from './pages/FirstRunScreen';
 import { RecoveryScreen } from './pages/RecoveryScreen';
+
+// The renderer's CSP forbids eval: zod must not try to compile validators with `new Function`.
+z.config({ jitless: true });
 
 const root = createRoot(document.getElementById('root')!);
 

@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from '../../components/ui/card';
 import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
+import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
 import { errorMessage } from '../../lib/errors';
 import { usePreferences } from '../../lib/preferences';
@@ -70,6 +71,7 @@ const fetchRoleOptions = () => call(window.dcm.roleOptions.list());
 
 function UsersSection() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [loaded, reload] = useLoader(fetchUsers);
   const [creating, setCreating] = useState(false);
   const users = loaded.kind === 'ready' ? loaded.data : null;
@@ -96,6 +98,7 @@ function UsersSection() {
             onCancel={() => setCreating(false)}
             onCreated={() => {
               setCreating(false);
+              toast.success(t('users.created'));
               reload();
             }}
           />
@@ -207,6 +210,7 @@ function UserRow({ user, onChanged }: { user: UserView; onChanged(): void }) {
   const { preferences } = usePreferences();
   const { view } = useSession();
   const withReauth = useReauth();
+  const toast = useToast();
   const [mode, setMode] = useState<'view' | 'edit' | 'reset'>('view');
   const [roles, setRoles] = useState<Role[]>(user.roles);
   const [displayName, setDisplayName] = useState(user.displayName);
@@ -224,6 +228,7 @@ function UserRow({ user, onChanged }: { user: UserView; onChanged(): void }) {
       const result = await withReauth(action);
       if (result !== undefined) {
         setMode('view');
+        toast.success(t('users.updated'));
         onChanged();
       }
     } catch (e) {
@@ -423,8 +428,8 @@ function AssistantOptionsSection() {
 
 function ClinicProfileSection() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [profile, setProfile] = useState<ClinicProfile | null | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
   useEffect(() => {
     call(window.dcm.clinic.profile()).then(setProfile, () => setProfile(null));
   }, []);
@@ -438,17 +443,12 @@ function ClinicProfileSection() {
         <CardTitle>{t('admin.clinicProfile')}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {saved && (
-          <p role="status" className="text-sm text-primary">
-            {t('settings.saved')}
-          </p>
-        )}
         <ClinicProfileForm
           initial={initial}
           submitLabel={t('actions.save')}
           onSubmit={async (p) => {
             setProfile(await call(window.dcm.clinic.saveProfile(p)));
-            setSaved(true);
+            toast.success(t('admin.profileSaved'));
           }}
         />
       </CardContent>
@@ -459,8 +459,8 @@ function ClinicProfileSection() {
 function RecoveryCodeSection() {
   const { t } = useTranslation();
   const withReauth = useReauth();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
   return (
     <Card>
       <CardHeader>
@@ -468,18 +468,13 @@ function RecoveryCodeSection() {
         <CardDescription>{t('recovery.adminDescription')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {done && (
-          <p role="status" className="text-sm text-primary">
-            {t('recovery.rotated')}
-          </p>
-        )}
         {open ? (
           <RecoveryCodePanel
             rotation
             issue={() => withReauth(() => call(window.dcm.recovery.issue()))}
             onAcknowledged={() => {
               setOpen(false);
-              setDone(true);
+              toast.success(t('recovery.rotated'));
             }}
           />
         ) : (

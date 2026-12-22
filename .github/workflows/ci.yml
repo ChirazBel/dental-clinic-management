@@ -27,6 +27,18 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
 
+  audit:
+    name: Dependency audit
+    # Hard gate: any advisory in a production dependency fails. Advisories in development and
+    # packaging dependencies fail unless reviewed in .github/audit-allowlist.json (T2.13).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm run audit:gate
+
   unit:
     name: Unit & integration tests (${{ matrix.os }})
     # The encrypted SQLite driver is a native module: run the database tests on every

@@ -195,6 +195,17 @@ Recommendation at review: READY AFTER FIXES. Each finding, its fix and its regre
 | L4 Action, entity type and entity id relayed unchecked | Shape checks, withheld otherwise (`services/audit-review.ts`) | `audit-review.test.ts` |
 | L5 Last verification could read as a current state | Labelled "Latest recorded result" with "not a current state" | `admin-2c-ui.test.tsx`, E2E |
 
+**Verification of the fixes** (code at `5b010f4`: fixes `396f8a6` plus `5b010f4`, which only raises the timeouts of CPU-bound tests after three Windows timeouts in run 51173618111; no assertion changed). CI run 51174847625 attempt 5, 17/17 jobs green. Attempts 1 to 4 had macOS jobs cancelled after 15 min in the queue without a runner (no step ran); every job that ran passed.
+
+| Job | Result |
+|---|---|
+| Unit and integration | macOS 492/492, Ubuntu 492/492, Windows 490 + 2 skipped (POSIX-only by design: the FIFO/link test and the read-only-folder backup test) |
+| Electron end-to-end | 12 passed + 1 skipped on Windows, macOS and Ubuntu (by design: Windows skips the refusal of Playwright's fallback key stores, which DPAPI ignores; macOS and Ubuntu skip the legacy key-file test, which needs a real OS key store under Playwright) |
+| Package and launch | Windows and macOS: OS-protected key, encrypted database, Argon2id known-answer test, first start killed during key verification recovers; Windows also unclean-shutdown full integrity check and damaged-database recovery screen; all 12 hostile launches refused on macOS, all 13 on Windows; Linux: refuses to run without OS key protection, launch guard with no keyring, unlocked and locked GNOME keyrings |
+| Cross-OS backup | Created and verified on Windows, macOS and Ubuntu; each OS restored all three (9 restores) |
+| Dependency audit | "no advisory in shipped code; 26 reviewed build-tool advisories accepted, through their reviewed paths, until their expiry" |
+| Lint, format, typecheck | passed |
+
 Not fixed here, tracked: real macOS Keychain on the security page in E2E (the packaged app refuses the debugging protocol by design, T2.33, and unpackaged macOS E2E must use the development keystore because Playwright adds the mock keychain), T2.35; per-field value enums for detail codes, T2.36.
 
 ## 4a. Approved role and permission matrix (Phase 2)

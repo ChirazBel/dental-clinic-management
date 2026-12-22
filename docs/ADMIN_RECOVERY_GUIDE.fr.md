@@ -96,8 +96,9 @@ Pour que cela n'arrive jamais :
 ## 8. Après un incident : vérifier le journal d'audit
 
 **Journal d'audit → Vérifier maintenant**, avec le disque de sauvegarde branché :
-- « Journal intègre, confirmé par les sauvegardes » : rien ne montre une modification du journal ;
-- « Journal cohérent, mais non confirmé » : brancher le disque de sauvegarde ou faire une sauvegarde, puis vérifier à nouveau ;
+- « Aucune altération trouvée : le journal concorde avec les sauvegardes lues » : le journal, les enregistrements de sauvegarde et les fichiers de sauvegarde lus concordent. Ce n'est pas une garantie absolue : une personne qui contrôle l'ordinateur et efface aussi les sauvegardes récentes et leurs traces ne laisserait rien de discordant. Seul un disque gardé débranché pendant l'incident peut le révéler : branchez-le et vérifiez à nouveau ;
+- « À examiner : des sauvegardes récentes sont endommagées ou manquantes » : traiter comme un incident possible, car une sauvegarde endommagée ou supprimée peut masquer une suppression d'entrées. Conserver les fichiers concernés, vérifier dans **Sauvegardes**, prévenir le titulaire du cabinet ;
+- « Aucune incohérence interne trouvée, mais le journal n'a pu être comparé à aucune sauvegarde » : brancher le disque de sauvegarde ou faire une sauvegarde, puis vérifier à nouveau ;
 - « Altération du journal détectée » : ne rien modifier, garder toutes les sauvegardes et l'ordinateur en l'état, prévenir le titulaire du cabinet et le support. Les obligations éventuelles de déclaration relèvent d'un conseil juridique.
 
-La page **Sécurité** indique aussi la date et le résultat de la dernière vérification.
+La page **Sécurité** indique aussi le résultat enregistré de la dernière vérification et sa date : c'est un résultat passé, pas un état actuel.

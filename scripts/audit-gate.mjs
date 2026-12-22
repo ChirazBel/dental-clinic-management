@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 /**
- * npm audit gate for CI (T2.13).
+ * npm audit gate for CI (T2.13; review findings H3 and M2).
  *
- * - Production dependencies: any advisory, of any severity, fails. They cannot be allow-listed.
- * - Development and packaging dependencies: an advisory fails unless .github/audit-allowlist.json
- *   names that exact advisory for that package, with a reason, a mitigation, a review date and
- *   an expiry that has not passed. An expired or malformed entry fails.
+ * - Shipped code: any advisory, of any severity, fails and can never be allow-listed. Shipped
+ *   means what npm calls production (`npm audit --omit=dev`) and also what the application
+ *   bundles or runs although npm lists it as a development dependency (Electron, React, ...):
+ *   every workspace's dependencies and the packages of .github/shipped-packages.json, with
+ *   everything they depend on, resolved in package-lock.json (scripts/dependency-graph.mjs).
+ * - Build and development tools: an advisory fails unless .github/audit-allowlist.json names that
+ *   exact advisory for that package, with a reason, a mitigation, a review date, an expiry that
+ *   has not passed, and the direct dependencies it is reached through (`dependencyRoots`, e.g.
+ *   `apps/desktop:electron-builder`): reached through any other one, it fails again for review.
+ *   An expired or malformed entry fails.
  * - An entry whose advisory is no longer reported is only a warning, so that a dependency update
  *   that fixes it is never blocked; remove the entry in the same change.
  *
@@ -16,14 +22,18 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGraph } from './dependency-graph.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ALLOWLIST_PATH = join(ROOT, '.github', 'audit-allowlist.json');
+export const SHIPPED_PATH = join(ROOT, '.github', 'shipped-packages.json');
+export const LOCKFILE_PATH = join(ROOT, 'package-lock.json');
 /** An acceptance must be reviewed again at least this often. */
 export const MAX_ACCEPTANCE_DAYS = 183;
 
 const GHSA = /^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ROOT_SPEC = /^[^:\s]+:[^:\s]+$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -50,8 +60,12 @@ export function advisoriesOf(report) {
   return found;
 }
 
-/** Problems in the allow-list itself; an empty array when it is well formed. */
-export function allowlistProblems(allowlist) {
+/**
+ * Problems in the allow-list itself; an empty array when it is well formed. `shippedNames`: the
+ * packages declared as shipped (shipped-packages.json and workspace dependencies), which can
+ * never be listed.
+ */
+export function allowlistProblems(allowlist, shippedNames = new Set()) {
   const problems = [];
   if (!allowlist || !Array.isArray(allowlist.entries)) return ['allow-list has no entries array'];
   const seen = new Set();
@@ -61,6 +75,18 @@ export function allowlistProblems(allowlist) {
       if (typeof entry?.[field] !== 'string' || entry[field].trim().length < 3) {
         problems.push(`${where}: missing ${field}`);
       }
+    }
+    if (typeof entry?.package === 'string' && shippedNames.has(entry.package)) {
+      problems.push(`${where}: ${entry.package} ships with the application and cannot be accepted`);
+    }
+    if (
+      !Array.isArray(entry?.dependencyRoots) ||
+      entry.dependencyRoots.length === 0 ||
+      !entry.dependencyRoots.every((r) => typeof r === 'string' && ROOT_SPEC.test(r))
+    ) {
+      problems.push(
+        `${where}: dependencyRoots must list the <workspace>:<dependency> it comes from`,
+      );
     }
     if (!Array.isArray(entry?.advisories) || entry.advisories.length === 0) {
       problems.push(`${where}: no advisories listed (a package cannot be accepted as a whole)`);
@@ -86,19 +112,37 @@ export function allowlistProblems(allowlist) {
   return problems;
 }
 
+/** Names declared as shipped: shipped-packages.json and every workspace's dependencies. */
+export function declaredShippedNames(lockfile, shipped) {
+  const names = new Set([...(shipped?.runtime ?? []), ...(shipped?.bundled ?? [])]);
+  for (const [location, entry] of Object.entries(lockfile?.packages ?? {})) {
+    if (location === '' || location.includes('node_modules/')) continue;
+    for (const name of Object.keys(entry?.dependencies ?? {})) names.add(name);
+  }
+  return names;
+}
+
 /**
  * The gate's decision from the production report (`npm audit --omit=dev --json`), the full
- * report (`npm audit --json`) and the allow-list, on `today` (YYYY-MM-DD).
+ * report (`npm audit --json`), the allow-list, package-lock.json and the shipped-package list, on
+ * `today` (YYYY-MM-DD).
  */
-export function evaluateAudit({ production, full, allowlist, today }) {
+export function evaluateAudit({ production, full, allowlist, today, lockfile, shipped }) {
   const failures = [];
   const warnings = [];
+  if (!shipped || !Array.isArray(shipped.runtime) || !Array.isArray(shipped.bundled)) {
+    throw new Error('unreadable shipped-packages.json');
+  }
+  const graph = createGraph(lockfile);
+  const shippedLocations = graph.shippedLocations(shipped);
+  const roots = graph.dependencyRoots();
 
   for (const a of advisoriesOf(production)) {
     failures.push(`production dependency ${a.package}: ${a.id} (${a.severity}) ${a.title}`);
   }
 
-  failures.push(...allowlistProblems(allowlist).map((p) => `allow-list: ${p}`));
+  const shippedNames = declaredShippedNames(lockfile, shipped);
+  failures.push(...allowlistProblems(allowlist, shippedNames).map((p) => `allow-list: ${p}`));
   const entries = Array.isArray(allowlist?.entries) ? allowlist.entries : [];
   const productionPackages = new Set(Object.keys(production.vulnerabilities));
 
@@ -106,6 +150,19 @@ export function evaluateAudit({ production, full, allowlist, today }) {
   const used = new Set();
   for (const a of reported) {
     if (productionPackages.has(a.package)) continue; // already a failure above
+    const nodes = full.vulnerabilities[a.package]?.nodes;
+    if (!Array.isArray(nodes) || nodes.length === 0) {
+      failures.push(`${a.package} ${a.id}: npm reported no installed location, cannot be checked`);
+      continue;
+    }
+    const shippedNodes = nodes.filter((n) => shippedLocations.has(n));
+    if (shippedNodes.length > 0) {
+      failures.push(
+        `shipped package ${a.package} (${shippedNodes.join(', ')}): ${a.id} (${a.severity}) ` +
+          `${a.title} — code that ships with the application cannot be allow-listed`,
+      );
+      continue;
+    }
     const entry = entries.find(
       (e) => e.package === a.package && Array.isArray(e.advisories) && e.advisories.includes(a.id),
     );
@@ -114,6 +171,15 @@ export function evaluateAudit({ production, full, allowlist, today }) {
       continue;
     }
     used.add(`${a.package}:${a.id}`);
+    const allowed = new Set(Array.isArray(entry.dependencyRoots) ? entry.dependencyRoots : []);
+    const through = new Set(nodes.flatMap((n) => [...(roots.get(n) ?? ['<not in lockfile>'])]));
+    const unexpected = [...through].filter((r) => !allowed.has(r)).sort();
+    if (unexpected.length > 0) {
+      failures.push(
+        `${a.package} ${a.id} is now also reached through ${unexpected.join(', ')}: ` +
+          'that path was not reviewed',
+      );
+    }
     if (typeof entry.expires === 'string' && entry.expires < today) {
       failures.push(`acceptance of ${a.package} ${a.id} expired on ${entry.expires}: review again`);
     }
@@ -155,6 +221,8 @@ function main() {
     full: runAudit([]),
     allowlist,
     today,
+    lockfile: JSON.parse(readFileSync(LOCKFILE_PATH, 'utf8')),
+    shipped: JSON.parse(readFileSync(SHIPPED_PATH, 'utf8')),
   });
   for (const w of decision.warnings) console.warn(`warning: ${w}`);
   if (!decision.ok) {
@@ -163,8 +231,8 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `npm audit gate passed: no production advisory; ${decision.accepted} reviewed ` +
-      'development advisories accepted until their expiry.',
+    `npm audit gate passed: no advisory in shipped code; ${decision.accepted} reviewed ` +
+      'build-tool advisories accepted, through their reviewed paths, until their expiry.',
   );
 }
 

@@ -9,6 +9,7 @@
  */
 import { sql, type Kysely } from 'kysely';
 import type { OsKeyStore, SecurityStatusView } from '../../shared/ipc';
+import { assessEncryptionAtRest } from '../db/encryption-at-rest';
 import type { Database } from '../db/schema';
 import { ARGON2_PARAMS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../security/passwords';
 import type { KeyProtection } from '../security/keystore';
@@ -26,6 +27,8 @@ export interface SecurityProbe {
   platform: NodeJS.Platform;
   /** Packaged builds enforce the launch guard (T2.33); development builds do not. */
   packaged: boolean;
+  /** The open database file, inspected on disk (never sent to the renderer). */
+  databaseFile: string;
 }
 
 export function osKeyStore(
@@ -41,7 +44,10 @@ export function osKeyStore(
   return 'linux_other';
 }
 
-/** The cipher SQLite3MultipleCiphers reports for the open database (e.g. "sqlcipher"). */
+/**
+ * The cipher the connection is configured with (e.g. "sqlcipher"). This alone does not prove the
+ * file is encrypted (a plaintext database reports a cipher too): see encryption-at-rest.ts.
+ */
 async function databaseCipher(db: Kysely<Database>): Promise<string | null> {
   try {
     const result = await sql<Record<string, unknown>>`PRAGMA cipher`.execute(db);
@@ -87,7 +93,9 @@ export async function getSecurityStatus(
   if (lastVerification) {
     try {
       const r = (JSON.parse(lastVerification.details) as { result?: unknown }).result;
-      if (r === 'intact' || r === 'intact_unconfirmed' || r === 'broken') lastResult = r;
+      if (r === 'intact' || r === 'attention' || r === 'intact_unconfirmed' || r === 'broken') {
+        lastResult = r;
+      }
     } catch {
       // Shown as unknown.
     }
@@ -112,7 +120,11 @@ export async function getSecurityStatus(
       maxSessionHours: MAX_SESSION_MS / 3_600_000,
       reauthWindowMinutes: REAUTH_WINDOW_MS / 60_000,
     },
-    database: { cipher: await databaseCipher(db) },
+    database: {
+      cipher: await databaseCipher(db),
+      // From the files themselves: header, WAL pages, and a read attempt without the key.
+      atRest: await assessEncryptionAtRest(probe.databaseFile),
+    },
     keyProtection: {
       mode: input.keyProtection,
       store: osKeyStore(input.keyProtection, probe.platform, probe.storageBackend()),

@@ -357,7 +357,17 @@ export interface AuditFilterOptions {
   currentDeviceId: string;
 }
 
-export type AuditIntegrityStatus = 'intact' | 'intact_unconfirmed' | 'broken';
+/**
+ * - `intact`: no alteration found, and every backup file of this installation that was read was
+ *   authenticated and agreed (at least one); no recorded backup is missing from a connected folder.
+ * - `attention`: no alteration found in the log, but a backup file that should have confirmed it is
+ *   damaged, unauthenticated or missing from a connected folder: never reported as intact.
+ * - `intact_unconfirmed`: no alteration found, nothing to compare with (no backup, folders away).
+ * - `broken`: the log contradicts itself or an authenticated anchor.
+ */
+export type AuditIntegrityStatus = 'intact' | 'attention' | 'intact_unconfirmed' | 'broken';
+
+export type AuditAttentionReason = 'damaged_files' | 'missing_files';
 
 export type AuditIntegrityProblem =
   | 'broken_link'
@@ -378,7 +388,20 @@ export interface AuditVerificationView {
   entries: number;
   devices: number;
   anchors: number;
-  files: { checked: number; confirmed: number; unavailable: number; damaged: number };
+  /** Why the result is `attention` (empty otherwise). */
+  attention: AuditAttentionReason[];
+  /**
+   * Backup files: `checked` = files of this installation selected and read (newest per folder and
+   * per computer); `confirmed` = authenticated and in agreement; `damaged` = present but unreadable,
+   * unauthenticated or not matching their record; `missing` = recorded newest backups absent from
+   * a folder that could be read; `ignored` = other installations' files and files that are not
+   * backups (never take a place of this installation's files).
+   */
+  files: { checked: number; confirmed: number; damaged: number; missing: number; ignored: number };
+  /** Active backup folders that could and could not be read now (an unplugged disk). */
+  folders: { reachable: number; unreachable: number };
+  /** Start of the newest backup the audit trail records (`backup.created`). */
+  newestRecordedAt: string | null;
   confirmedUpTo: string | null;
   checkedAt: string;
 }
@@ -413,7 +436,18 @@ export interface SecurityStatusView {
     maxSessionHours: number;
     reauthWindowMinutes: number;
   };
-  database: { cipher: string | null };
+  database: {
+    /** The cipher the connection is configured with; not proof on its own. */
+    cipher: string | null;
+    /** Checked on the files: plaintext header, plaintext WAL pages, readable without the key. */
+    atRest:
+      | { encrypted: true; wal: 'absent' | 'present' }
+      | {
+          encrypted: false;
+          problem:
+            'plaintext_database' | 'plaintext_wal' | 'readable_without_key' | 'unreadable_database';
+        };
+  };
   keyProtection: {
     mode: 'os' | 'insecure-dev';
     store: OsKeyStore;

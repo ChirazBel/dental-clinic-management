@@ -24,7 +24,7 @@ import {
   type SessionView,
 } from '../../shared/ipc';
 import { App } from './App';
-import { TOAST_SUCCESS_MS, ToastProvider, useToast } from './components/ui/toast';
+import { TOAST_LIMIT, TOAST_SUCCESS_MS, ToastProvider, useToast } from './components/ui/toast';
 import { PreferencesProvider } from './lib/preferences';
 import { SessionProvider } from './lib/session';
 import { fieldMessage, issueMessage, validateWith } from './lib/validation';
@@ -112,10 +112,37 @@ describe('toasts', () => {
     expect(screen.getByRole('button', { name: 'إغلاق الإشعار' })).toBeInTheDocument();
   });
 
-  it('keeps only the latest few notifications', async () => {
+  it('keeps only the latest few confirmations, and never pushes an error out (L2)', async () => {
     await renderToasts();
-    for (let i = 0; i < 6; i += 1) fireEvent.click(screen.getByRole('button', { name: 'ko' }));
-    expect(screen.getAllByTestId('toast-error').length).toBeLessThanOrEqual(3);
+    fireEvent.click(screen.getByRole('button', { name: 'ko' }));
+    for (let i = 0; i < 6; i += 1) fireEvent.click(screen.getByRole('button', { name: 'ok' }));
+    expect(screen.getAllByTestId('toast-success')).toHaveLength(TOAST_LIMIT);
+    expect(screen.getAllByTestId('toast-error')).toHaveLength(1);
+    expect(screen.getByText('Went wrong')).toBeInTheDocument();
+    // The same error again is not stacked as a second copy.
+    fireEvent.click(screen.getByRole('button', { name: 'ko' }));
+    expect(screen.getAllByTestId('toast-error')).toHaveLength(1);
+  });
+
+  it('pauses the countdown while the pointer or focus is on the notifications (L2)', async () => {
+    vi.useFakeTimers();
+    await renderToasts();
+    fireEvent.click(screen.getByRole('button', { name: 'ok' }));
+    const region = screen.getByRole('region', { name: 'Notifications' });
+    act(() => vi.advanceTimersByTime(TOAST_SUCCESS_MS - 1000));
+    fireEvent.mouseEnter(region);
+    act(() => vi.advanceTimersByTime(TOAST_SUCCESS_MS * 4));
+    expect(screen.getByText('Saved fine')).toBeInTheDocument();
+    fireEvent.mouseLeave(region);
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByText('Saved fine')).toBeInTheDocument();
+    // Keyboard: focus on the close button pauses too.
+    fireEvent.focus(screen.getByRole('button', { name: 'Dismiss notification' }));
+    act(() => vi.advanceTimersByTime(TOAST_SUCCESS_MS * 4));
+    expect(screen.getByText('Saved fine')).toBeInTheDocument();
+    fireEvent.blur(screen.getByRole('button', { name: 'Dismiss notification' }));
+    act(() => vi.advanceTimersByTime(600));
+    expect(screen.queryByText('Saved fine')).not.toBeInTheDocument();
   });
 });
 
@@ -233,7 +260,10 @@ const INTACT: AuditVerificationView = {
   entries: 12,
   devices: 1,
   anchors: 2,
-  files: { checked: 2, confirmed: 2, unavailable: 0, damaged: 0 },
+  attention: [],
+  files: { checked: 2, confirmed: 2, damaged: 0, missing: 0, ignored: 0 },
+  folders: { reachable: 1, unreachable: 0 },
+  newestRecordedAt: '2026-12-21T12:00:00Z',
   confirmedUpTo: '2026-12-21T12:00:00Z',
   checkedAt: '2026-12-22T10:00:00Z',
 };
@@ -316,8 +346,13 @@ describe('audit log viewer', () => {
     await user.click(screen.getByTestId('audit-verify'));
     const result = await screen.findByTestId('audit-result');
     expect(result).toHaveAttribute('data-status', 'intact');
-    expect(result).toHaveTextContent('Log intact, confirmed by the backups');
-    expect(result).toHaveTextContent('Matches 2 backup(s)');
+    expect(result).toHaveTextContent(
+      'No alteration found: the log matches the backups that were read',
+    );
+    expect(result).toHaveTextContent('Matches 2 backup file(s) read and authenticated');
+    expect(result).toHaveTextContent(
+      'does not protect against someone who controls the operating system',
+    );
     expect(result).toHaveTextContent('Entries made after the latest backup');
     expect(bridge.audit.verify).toHaveBeenCalledTimes(1);
   });
@@ -331,6 +366,65 @@ describe('audit log viewer', () => {
     await user.click(await screen.findByTestId('audit-verify'));
     expect(await screen.findByTestId('audit-result')).toHaveTextContent(
       'Plug in the backup disk and verify again.',
+    );
+  });
+
+  it('reports damaged and missing backups as needing attention, never as intact (H2)', async () => {
+    const user = userEvent.setup();
+    const bridge = await renderAudit();
+    bridge.audit.verify = vi.fn(() =>
+      ok<AuditVerificationView>({
+        ...INTACT,
+        status: 'attention',
+        attention: ['damaged_files', 'missing_files'],
+        files: { checked: 3, confirmed: 1, damaged: 1, missing: 1, ignored: 0 },
+        folders: { reachable: 1, unreachable: 1 },
+        newestRecordedAt: '2026-12-22T08:00:00Z',
+        confirmedUpTo: '2026-12-20T08:00:00Z',
+      }),
+    ) as typeof bridge.audit.verify;
+    await user.click(await screen.findByTestId('audit-verify'));
+    const result = await screen.findByTestId('audit-result');
+    expect(result).toHaveAttribute('data-status', 'attention');
+    expect(result).toHaveTextContent('Needs attention: recent backups are damaged or missing');
+    expect(result).not.toHaveTextContent('No alteration found');
+    expect(screen.getByTestId('audit-damaged')).toHaveTextContent(
+      'Recent backup files damaged or not authenticated: 1',
+    );
+    expect(screen.getByTestId('audit-missing')).toHaveTextContent(
+      'Recent backups recorded but missing from a connected folder: 1',
+    );
+    // The newest backup on record and the newest one actually read are shown apart.
+    expect(screen.getByTestId('audit-newest-recorded')).toHaveTextContent(
+      'Latest backup recorded in the log:',
+    );
+    expect(screen.getByTestId('audit-newest-confirmed')).toHaveTextContent(
+      'Latest backup confirmed by reading its file:',
+    );
+    expect(result).toHaveTextContent('Backup folder(s) out of reach: 1');
+    expect(
+      within(screen.getByRole('alert')).getByText(
+        'Verification finished: some backups need attention.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says no backup was confirmed when none could be read', async () => {
+    const user = userEvent.setup();
+    const bridge = await renderAudit();
+    bridge.audit.verify = vi.fn(() =>
+      ok<AuditVerificationView>({
+        ...INTACT,
+        status: 'intact_unconfirmed',
+        unconfirmedReason: 'files_unavailable',
+        files: { checked: 0, confirmed: 0, damaged: 0, missing: 0, ignored: 0 },
+        folders: { reachable: 0, unreachable: 1 },
+        confirmedUpTo: null,
+      }),
+    ) as typeof bridge.audit.verify;
+    await user.click(await screen.findByTestId('audit-verify'));
+    expect(await screen.findByTestId('audit-newest-confirmed')).toHaveTextContent(
+      'No backup could be confirmed by reading its file.',
     );
   });
 
@@ -390,7 +484,7 @@ const SECURITY: SecurityStatusView = {
     maxSessionHours: 12,
     reauthWindowMinutes: 5,
   },
-  database: { cipher: 'sqlcipher' },
+  database: { cipher: 'sqlcipher', atRest: { encrypted: true, wal: 'present' } },
   keyProtection: {
     mode: 'os',
     store: 'windows_dpapi',
@@ -415,8 +509,16 @@ describe('security overview', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: /Check again|Retry/ }));
     const page = await screen.findByTestId('security-page');
     expect(within(page).getByText('Windows (DPAPI, user account)')).toBeInTheDocument();
-    expect(within(page).getByText('Protection effective')).toBeInTheDocument();
+    expect(within(page).getByText('Protection in effect')).toBeInTheDocument();
     expect(within(page).getByText('sqlcipher')).toBeInTheDocument();
+    expect(within(page).getByText('Checked on the file')).toBeInTheDocument();
+    expect(within(page).getByTestId('security-os-limit')).toHaveTextContent(
+      'They cannot detect a compromised operating system',
+    );
+    // The last verification is a past, recorded result (L5).
+    expect(within(page).getByTestId('security-last-verification')).toHaveTextContent(
+      'not a current state',
+    );
     expect(within(page).getByText('12 to 128 characters')).toBeInTheDocument();
     expect(within(page).getByText('Argon2id, 64 MiB, 3 passes')).toBeInTheDocument();
     expect(within(page).getByText('Set up and confirmed')).toBeInTheDocument();
@@ -461,6 +563,34 @@ describe('security overview', () => {
     expect(check).toHaveTextContent('The system uses a fixed fallback key.');
     expect(screen.getByText('Off (development build)')).toBeInTheDocument();
     expect(screen.getByTestId('security-last-verification')).toHaveTextContent('Never verified');
+  });
+
+  it('never shows a plaintext database as protected, whatever the cipher setting (M1)', async () => {
+    const view = admin();
+    window.location.hash = '#/security';
+    const bridge = installBridge(view);
+    bridge.security.status = vi.fn(() =>
+      ok<SecurityStatusView>({
+        ...SECURITY,
+        database: {
+          cipher: 'sqlcipher',
+          atRest: { encrypted: false, problem: 'plaintext_database' },
+        },
+      }),
+    );
+    const i18n = await createI18n('en');
+    render(
+      <SessionProvider initial={view}>
+        <PreferencesProvider i18n={i18n}>
+          <App />
+        </PreferencesProvider>
+      </SessionProvider>,
+    );
+    const row = await screen.findByTestId('security-cipher');
+    expect(row).toHaveTextContent('Not encrypted on disk');
+    expect(row).toHaveTextContent('The database file is readable in plain text.');
+    expect(row).not.toHaveTextContent('On');
+    expect(row).not.toHaveTextContent('sqlcipher');
   });
 
   it('renders in Arabic and is hidden from non-administrators', async () => {
@@ -525,7 +655,12 @@ describe('audit and security labels', () => {
       ...PROBLEMS.map((p) => `audit.problems.${p}`),
       ...STORES.map((s) => `security.stores.${s}`),
       ...KEY_REASONS.map((r) => `security.keyReasons.${r}`),
-      ...['intact', 'intact_unconfirmed', 'broken'].map((v) => `audit.values.${v}`),
+      ...['intact', 'attention', 'intact_unconfirmed', 'broken'].map((v) => `audit.values.${v}`),
+      ...['damaged_files', 'missing_files'].map((v) => `audit.values.${v}`),
+      ...['damaged_files', 'missing_files'].map((v) => `audit.verify.attentionReasons.${v}`),
+      ...['plaintext_database', 'plaintext_wal', 'readable_without_key', 'unreadable_database'].map(
+        (p) => `security.protection.atRest.${p}`,
+      ),
     ];
     const missing = keys.filter((k) => !i18n.exists(k) || typeof i18n.t(k) !== 'string');
     expect(missing).toEqual([]);

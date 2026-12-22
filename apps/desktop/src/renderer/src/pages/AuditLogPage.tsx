@@ -87,6 +87,7 @@ function VerificationCard() {
       const r = await call(window.dcm.audit.verify());
       setResult(r);
       if (r.status === 'broken') toast.error(t('audit.verify.brokenToast'));
+      else if (r.status === 'attention') toast.error(t('audit.verify.attentionToast'));
       else toast.success(t('audit.verify.doneToast'));
     } catch (e) {
       toast.error(errorMessage(t, e));
@@ -145,10 +146,16 @@ function VerificationResult({ result }: { result: AuditVerificationView }) {
     );
   }
   const confirmed = result.status === 'intact';
+  const tone = confirmed ? 'success' : 'warning';
+  const heading = confirmed
+    ? t('audit.verify.intact')
+    : result.status === 'attention'
+      ? t('audit.verify.attention')
+      : t('audit.verify.unconfirmed');
   return (
     <div
       className={
-        confirmed
+        tone === 'success'
           ? 'flex flex-col gap-2 rounded-lg border border-success/40 bg-success/5 p-4'
           : 'flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 p-4'
       }
@@ -157,22 +164,34 @@ function VerificationResult({ result }: { result: AuditVerificationView }) {
     >
       <p
         className={
-          confirmed
+          tone === 'success'
             ? 'flex items-center gap-2 font-medium text-success'
             : 'flex items-center gap-2 font-medium text-warning'
         }
       >
         {confirmed ? (
           <ShieldCheck aria-hidden="true" className="size-5" />
+        ) : result.status === 'attention' ? (
+          <ShieldAlert aria-hidden="true" className="size-5" />
         ) : (
           <ShieldQuestion aria-hidden="true" className="size-5" />
         )}
-        {confirmed ? t('audit.verify.intact') : t('audit.verify.unconfirmed')}
+        {heading}
       </p>
       <p className="text-sm">
         {t('audit.verify.summary', { entries: n(result.entries), devices: n(result.devices) })}
       </p>
-      {confirmed && result.confirmedUpTo && (
+      {result.attention.includes('damaged_files') && (
+        <p className="text-sm text-warning" data-testid="audit-damaged">
+          {t('audit.verify.attentionReasons.damaged_files', { n: n(result.files.damaged) })}
+        </p>
+      )}
+      {result.attention.includes('missing_files') && (
+        <p className="text-sm text-warning" data-testid="audit-missing">
+          {t('audit.verify.attentionReasons.missing_files', { n: n(result.files.missing) })}
+        </p>
+      )}
+      {result.confirmedUpTo && (
         <p className="text-sm">
           {t('audit.verify.confirmedBy', {
             files: n(result.files.confirmed),
@@ -180,15 +199,28 @@ function VerificationResult({ result }: { result: AuditVerificationView }) {
           })}
         </p>
       )}
-      {!confirmed && result.unconfirmedReason && (
+      {result.status === 'intact_unconfirmed' && result.unconfirmedReason && (
         <p className="text-sm">{t(`audit.verify.reasons.${result.unconfirmedReason}`)}</p>
       )}
-      {result.files.damaged > 0 && (
-        <p className="text-sm text-warning">
-          {t('audit.verify.damagedFiles', { n: result.files.damaged })}
+      {result.newestRecordedAt && (
+        <div className="flex flex-col gap-1 text-sm" data-testid="audit-newest">
+          <p data-testid="audit-newest-recorded">
+            {t('audit.verify.newestRecorded', { date: when(result.newestRecordedAt) })}
+          </p>
+          <p data-testid="audit-newest-confirmed">
+            {result.confirmedUpTo
+              ? t('audit.verify.newestConfirmed', { date: when(result.confirmedUpTo) })
+              : t('audit.verify.noneConfirmed')}
+          </p>
+        </div>
+      )}
+      {result.folders.unreachable > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('audit.verify.foldersUnreachable', { n: n(result.folders.unreachable) })}
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t('audit.verify.limit')}</p>
+      <p className="text-xs text-muted-foreground">{t('audit.verify.osLimit')}</p>
     </div>
   );
 }
@@ -419,6 +451,8 @@ function deviceLabel(t: T, deviceId: string, current: string | null): string {
 
 /** A translated label for an action; unknown actions are shown as their code. */
 export function actionLabel(t: T, action: string): string {
+  // The main process replaces an action of an unexpected shape with this code (L4).
+  if (action === 'withheld') return t('audit.withheldAction');
   if ((AUDIT_ACTIONS as readonly string[]).includes(action)) {
     return t(`audit.actions.${action}`);
   }

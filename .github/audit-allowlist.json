@@ -1,5 +1,5 @@
 {
-  "$comment": "Accepted npm advisories in development and packaging dependencies only (T2.13). Production dependencies may never be listed: any production advisory fails CI. Each entry names the exact advisories it accepts, so a new advisory on the same package still fails. An expired entry fails CI and must be re-reviewed or removed. Checked by scripts/audit-gate.mjs; policy in docs/SECURITY_REVIEW.md.",
+  "$comment": "Accepted npm advisories in build and development tools only (T2.13). Code that ships with the application can never be listed: scripts/audit-gate.mjs treats as shipped every workspace's dependencies and the packages of .github/shipped-packages.json (Electron, React and the other bundled libraries, which npm calls development dependencies), with everything they depend on in package-lock.json, and fails on any advisory in them. Each entry names the exact advisories it accepts and the direct dependencies they are reached through (dependencyRoots): a new advisory, or the same one reached through another dependency, fails again. An expired entry fails CI and must be re-reviewed or removed. Policy in docs/SECURITY_REVIEW.md §4e.",
   "entries": [
     {
       "package": "tar",
@@ -27,8 +27,9 @@
         "GHSA-343g-5v7x-x325",
         "GHSA-9239-v992-p74f"
       ],
+      "dependencyRoots": ["apps/desktop:electron-builder"],
       "introducedBy": "electron-builder 26.18.1 > app-builder-lib (tar ^7); also @electron/rebuild > node-gyp, which never runs during packaging (npmRebuild: false)",
-      "reason": "Packaging tool only; not shipped in the application (npm audit --omit=dev reports 0). The fix is tar 8, a major version that app-builder-lib does not accept; electron-builder 26.18.1 is the newest 26.x and 27 is still alpha. Forcing tar 8 with an override would be an untested breaking change to the release toolchain.",
+      "reason": "Packaging tool only: reached only through electron-builder, which runs at build time and is neither bundled nor packaged (checked by the gate against package-lock.json and .github/shipped-packages.json). The fix is tar 8, a major version that app-builder-lib does not accept; electron-builder 26.18.1 is the newest 26.x and 27 is still alpha. Forcing tar 8 with an override would be an untested breaking change to the release toolchain.",
       "mitigation": "During packaging, app-builder-lib uses tar only to unpack the build tools it downloads over HTTPS (such as NSIS) after checking their published SHA-256/SHA-512 checksums, and to create tar targets, which this project does not build (NSIS, DMG and dir only). npmRebuild is false in electron-builder.yml, so @electron/rebuild and node-gyp do not run. No third-party or user-supplied archive is ever unpacked. Packaging runs from the lockfile with npm ci on ephemeral CI runners or a developer machine, never on a clinic workstation. Dependabot proposes electron-builder updates weekly.",
       "reviewed": "2026-12-22",
       "expires": "2027-03-31"
@@ -36,8 +37,9 @@
     {
       "package": "plist",
       "advisories": ["GHSA-rwwr-mcmf-whxp"],
+      "dependencyRoots": ["apps/desktop:electron-builder"],
       "introducedBy": "electron-builder 26.18.1 > app-builder-lib, @electron/osx-sign, @electron/universal (plist ^3)",
-      "reason": "Packaging tool only; not shipped in the application. The fix is plist 5, a major version the electron-builder 26 toolchain does not accept.",
+      "reason": "Packaging tool only: reached only through electron-builder, which runs at build time and is neither bundled nor packaged (checked by the gate). The fix is plist 5, a major version the electron-builder 26 toolchain does not accept.",
       "mitigation": "The binary property-list parser is only fed the application's own Info.plist and entitlements, generated from this repository during the macOS build. No property list from outside the build is parsed.",
       "reviewed": "2026-12-22",
       "expires": "2027-03-31"
@@ -45,8 +47,9 @@
     {
       "package": "minimatch",
       "advisories": ["GHSA-g3hv-75wg-m249", "GHSA-c859-jr93-m5j4"],
+      "dependencyRoots": ["apps/desktop:electron-builder"],
       "introducedBy": "electron-builder 26.18.1 > app-builder-lib (minimatch ^10.2.5) and @electron/universal (minimatch ^9.0.3)",
-      "reason": "Packaging tool only; not shipped in the application. Every version allowed by these ranges is affected (latest 10.x is 10.2.6); the fix needs a major version the toolchain does not declare.",
+      "reason": "Packaging tool only: reached only through electron-builder, which runs at build time and is neither bundled nor packaged (checked by the gate). Every version allowed by these ranges is affected (latest 10.x is 10.2.6); the fix needs a major version the toolchain does not declare.",
       "mitigation": "Glob patterns come from the build configuration in this repository (electron-builder.yml file lists), not from untrusted input, so neither the pattern-amplification denial of service nor escape() is reachable by an attacker. The worst case is a slow or failed build, caught in CI.",
       "reviewed": "2026-12-22",
       "expires": "2027-03-31"
@@ -54,8 +57,9 @@
     {
       "package": "semver",
       "advisories": ["GHSA-rfgr-cjwv-66j6"],
+      "dependencyRoots": ["apps/desktop:electron-builder"],
       "introducedBy": "electron-builder 26.18.1 > app-builder-lib (semver ~7.7.3, pinned below the fixed 7.8.6)",
-      "reason": "Packaging tool only; not shipped in the application. app-builder-lib pins ~7.7.3, so the fixed 7.8.6 is outside its declared range.",
+      "reason": "Packaging tool only: reached only through electron-builder, which runs at build time and is neither bundled nor packaged (checked by the gate). app-builder-lib pins ~7.7.3, so the fixed 7.8.6 is outside its declared range.",
       "mitigation": "Ranges parsed at build time come from package.json files in the lockfile-pinned dependency tree and this repository, not from untrusted input; a regular-expression denial of service would only slow a build, which CI times out.",
       "reviewed": "2026-12-22",
       "expires": "2027-03-31"

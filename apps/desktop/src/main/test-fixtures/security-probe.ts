@@ -15,6 +15,7 @@ export function testSecurityProbe(
     storageBackend: () => null,
     platform: 'win32' as NodeJS.Platform,
     packaged: true,
+    databaseFile: '',
     ...overrides,
   };
   return probe;

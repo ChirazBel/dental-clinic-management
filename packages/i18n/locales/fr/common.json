@@ -576,7 +576,7 @@
       "anchors": "Points d'ancrage",
       "files_confirmed": "Sauvegardes concordantes",
       "files_unavailable": "Sauvegardes absentes",
-      "files_damaged": "Sauvegardes illisibles",
+      "files_damaged": "Sauvegardes endommagées ou non authentifiées",
       "enabled": "Activée",
       "locked": "Verrouillé",
       "known_user": "Utilisateur existant",
@@ -585,17 +585,22 @@
       "replaces_confirmed": "Remplace un code confirmé",
       "abandoned_pending": "Code non confirmé abandonné",
       "time": "Heure",
-      "fields": "Champs modifiés"
+      "fields": "Champs modifiés",
+      "files_missing": "Sauvegardes manquantes dans un dossier branché",
+      "folders_unreachable": "Dossiers de sauvegarde inaccessibles"
     },
     "values": {
-      "intact": "Intègre",
-      "intact_unconfirmed": "Intègre, non confirmé",
+      "intact": "Aucune altération trouvée",
+      "intact_unconfirmed": "Non comparé à une sauvegarde",
       "broken": "Altération détectée",
       "verified": "Vérifiée",
       "missing": "Introuvable",
       "damaged": "Endommagée",
       "manual": "Manuelle",
-      "scheduled": "Planifiée"
+      "scheduled": "Planifiée",
+      "attention": "À examiner",
+      "damaged_files": "Sauvegardes endommagées",
+      "missing_files": "Sauvegardes manquantes"
     },
     "problems": {
       "broken_link": "Une entrée a été supprimée ou insérée : l'enchaînement du journal est rompu.",
@@ -611,22 +616,33 @@
       "description": "Vérifie que le journal n'a été ni modifié, ni tronqué, en le comparant aux sauvegardes chiffrées. La vérification elle-même est enregistrée dans le journal.",
       "run": "Vérifier maintenant",
       "running": "Vérification…",
-      "intact": "Journal intègre, confirmé par les sauvegardes",
-      "unconfirmed": "Journal cohérent, mais non confirmé par une sauvegarde",
+      "intact": "Aucune altération trouvée : le journal concorde avec les sauvegardes lues",
+      "unconfirmed": "Aucune incohérence interne trouvée, mais le journal n'a pu être comparé à aucune sauvegarde",
       "broken": "Altération du journal détectée",
       "summary": "{{entries}} entrées vérifiées, {{devices}} ordinateur(s).",
-      "confirmedBy": "Concorde avec {{files}} sauvegarde(s), la plus récente du {{date}}.",
+      "confirmedBy": "Concorde avec {{files}} fichier(s) de sauvegarde lu(s) et authentifié(s), le plus récent du {{date}}.",
       "reasons": {
         "no_backups": "Aucune sauvegarde n'existe encore : créez-en une pour que le journal puisse être confirmé.",
         "files_unavailable": "Les fichiers de sauvegarde récents sont introuvables (disque débranché ?). Branchez le disque de sauvegarde puis vérifiez à nouveau."
       },
-      "damagedFiles": "Fichiers de sauvegarde illisibles : {{n}}. Vérifiez-les dans Sauvegardes.",
-      "limit": "Les entrées postérieures à la dernière sauvegarde ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la prochaine sauvegarde.",
+      "limit": "Les entrées postérieures à la dernière sauvegarde lue ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la prochaine sauvegarde.",
       "brokenAt": "Première entrée concernée : {{date}}.",
       "brokenAdvice": "Ne modifiez rien sur cet ordinateur. Conservez toutes les sauvegardes et prévenez le responsable du cabinet : une altération du journal peut signaler un accès non autorisé.",
       "doneToast": "Vérification du journal terminée.",
-      "brokenToast": "Altération du journal détectée."
-    }
+      "brokenToast": "Altération du journal détectée.",
+      "attention": "À examiner : des sauvegardes récentes sont endommagées ou manquantes",
+      "newestRecorded": "Dernière sauvegarde enregistrée dans le journal : {{date}}.",
+      "newestConfirmed": "Dernière sauvegarde confirmée par lecture de son fichier : {{date}}.",
+      "noneConfirmed": "Aucune sauvegarde n'a pu être confirmée par lecture de son fichier.",
+      "foldersUnreachable": "Dossier(s) de sauvegarde inaccessible(s) : {{n}} (disque débranché ?).",
+      "attentionReasons": {
+        "damaged_files": "Fichiers de sauvegarde récents endommagés ou non authentifiés : {{n}}. Ils ne confirment rien. Une sauvegarde endommagée peut aussi masquer une suppression d'entrées : conservez ces fichiers et vérifiez-les dans Sauvegardes.",
+        "missing_files": "Sauvegardes récentes enregistrées mais absentes d'un dossier branché : {{n}}. Une sauvegarde supprimée peut masquer une suppression d'entrées : prévenez le responsable du cabinet."
+      },
+      "osLimit": "Cette vérification ne protège pas contre une personne qui contrôle le système d'exploitation ou qui efface aussi les sauvegardes : seule une copie hors ligne (disque débranché) le peut, pour les entrées qu'elle contient.",
+      "attentionToast": "Vérification terminée : des sauvegardes sont à examiner."
+    },
+    "withheldAction": "Action non affichée (format inattendu)"
   },
   "security": {
     "readOnly": "Configuration de sécurité en vigueur sur cet ordinateur, lue à l'instant. Ces règles sont fixées par le logiciel et ne peuvent pas être modifiées ici.",
@@ -645,7 +661,14 @@
       "keyNotOk": "Protection insuffisante",
       "checkedAt": "Contrôlée le",
       "launchGuard": "Refus des options de lancement",
-      "launchGuardDev": "Désactivé (version de développement)"
+      "launchGuardDev": "Désactivé (version de développement)",
+      "atRestChecked": "Contrôlé sur le fichier",
+      "atRest": {
+        "plaintext_database": "Le fichier de la base est lisible en clair.",
+        "plaintext_wal": "Le journal d'écriture (WAL) contient des pages en clair.",
+        "readable_without_key": "La base peut être lue sans la clé.",
+        "unreadable_database": "Le fichier de la base n'a pas pu être contrôlé."
+      }
     },
     "stores": {
       "windows_dpapi": "Windows (DPAPI, compte utilisateur)",
@@ -694,9 +717,12 @@
       "mustChangePassword": "Mot de passe à changer"
     },
     "audit": {
-      "last": "Dernière vérification du journal",
+      "last": "Dernier résultat enregistré",
       "never": "Jamais vérifié",
-      "open": "Ouvrir le journal d'audit"
-    }
+      "open": "Ouvrir le journal d'audit",
+      "pastResult": "Résultat de la vérification indiquée, pas un état actuel : vérifiez à nouveau depuis le journal d'audit."
+    },
+    "notEncrypted": "Non chiffrée sur le disque",
+    "osLimit": "Ces contrôles décrivent cet ordinateur tel que l'application le voit. Ils ne peuvent pas détecter un système d'exploitation compromis : une personne qui le contrôle peut lire les données pendant que l'application est ouverte."
   }
 }

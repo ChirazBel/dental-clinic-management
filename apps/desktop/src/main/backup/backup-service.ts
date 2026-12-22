@@ -181,6 +181,8 @@ export class BackupService {
   private readonly now: () => Date;
   private readonly workRoot: string;
   private running: Promise<unknown> | null = null;
+  /** An audit verification reading the backup folders (T2.10): no backup starts meanwhile. */
+  private reading: Promise<unknown> | null = null;
   private blocked = false;
 
   constructor(private readonly deps: BackupServiceDeps) {
@@ -196,6 +198,21 @@ export class BackupService {
 
   get isRunning(): boolean {
     return this.running !== null;
+  }
+
+  /**
+   * Runs `read` while no backup, re-verification or pruning can run, and refuses (`busy`) while
+   * one does: the audit verification lists and reads the backup folders, which a backup changes.
+   */
+  async whileNoBackupRuns<T>(read: () => Promise<T>): Promise<T> {
+    if (this.running || this.reading) throw new BackupError('busy');
+    const task = read();
+    this.reading = task;
+    try {
+      return await task;
+    } finally {
+      this.reading = null;
+    }
   }
 
   // --- Destinations ------------------------------------------------------------------------------
@@ -365,7 +382,7 @@ export class BackupService {
 
   /** Called every minute and at start: runs a scheduled backup if one is due. */
   async runScheduledIfDue(): Promise<RunResult[] | null> {
-    if (this.blocked || this.running) return null;
+    if (this.blocked || this.running || this.reading) return null;
     const schedule = await this.getSchedule();
     const attempts = await this.db
       .selectFrom('backup_record')
@@ -406,7 +423,7 @@ export class BackupService {
     destinationId?: string;
   }): Promise<RunResult[]> {
     this.assertNotBlocked();
-    if (this.running) throw new BackupError('busy');
+    if (this.running || this.reading) throw new BackupError('busy');
     const task = this.runExclusive(input);
     this.running = task;
     try {
@@ -615,7 +632,7 @@ export class BackupService {
     backupId: string,
   ): Promise<'verified' | 'missing' | 'damaged'> {
     this.assertNotBlocked();
-    if (this.running) throw new BackupError('busy');
+    if (this.running || this.reading) throw new BackupError('busy');
     const record = await this.db
       .selectFrom('backup_record')
       .innerJoin('backup_destination', 'backup_destination.id', 'backup_record.destination_id')

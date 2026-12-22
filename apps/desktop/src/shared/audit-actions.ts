@@ -97,6 +97,8 @@ export const AUDIT_DETAIL_FIELDS = {
   files_confirmed: 'count',
   files_unavailable: 'count',
   files_damaged: 'count',
+  files_missing: 'count',
+  folders_unreachable: 'count',
   // Flags.
   enabled: 'flag',
   locked: 'flag',

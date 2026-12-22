@@ -14,13 +14,18 @@
  *    so deleting a record, forging one, or rewriting its anchors is detected.
  * 3. The backup files on the backup destinations (external disks, other folders): their
  *    manifest holds the same anchors, encrypted and authenticated with the backup master key
- *    (AES-256-GCM, header hash and chunk index in the AAD). This is the independent copy:
- *    someone who rewrites the database on this computer does not change a disk kept elsewhere.
- *    The most recent reachable backups are read (manifest only) and must agree with (1).
+ *    (AES-256-GCM, header hash and chunk index in the AAD). The newest files of every connected
+ *    folder and every computer are read (manifest only) and must agree with (1).
  *
- * The result says whether the log is intact, and whether that was confirmed against at least
- * one backup file. Entries written after the newest backup can only be checked for internal
- * consistency until the sync server (Phase 6) holds anchors too: the viewer says so.
+ * Sources (1) and (2) live in the same database as the log: they catch changes made without
+ * recomputing hashes, but anyone able to edit the database can rewrite them consistently. Only
+ * (3) is independent, and only for a disk that was not connected when the database was changed:
+ * whoever controls this computer's account can also delete, damage or (with the BMK, stored in
+ * the database) re-encrypt the files on connected disks. A damaged, unauthenticated or missing
+ * file therefore never yields `intact`.
+ *
+ * Entries written after the newest backup can only be checked for internal consistency until
+ * the sync server (Phase 6) holds anchors too: the viewer says so.
  *
  * Nothing secret leaves this module: results carry codes, counts, a device id, a local sequence
  * number and a date, never a hash or a key.
@@ -45,7 +50,7 @@ import {
 
 export type AuditIntegrityResult = AuditVerificationView;
 
-/** Backup files read per verification, newest first. */
+/** Backup files read per verification, newest first, in each folder for each computer. */
 export const AUDIT_ANCHOR_FILES = 3;
 
 const AnchorListSchema = z.array(AuditHeadSchema).max(10_000);
@@ -116,14 +121,25 @@ async function restoredFrom(db: Kysely<Database>) {
   });
 }
 
+/** A file in an active backup folder whose name says it is a backup. */
+interface PresentFile {
+  path: string;
+  name: string;
+  /** null: the header could not be read. */
+  header: BackupHeader | null;
+  record: RecordRow | undefined;
+}
+
 export async function verifyAuditIntegrity(
   db: Kysely<Database>,
   options: { now?: Date; maxFiles?: number } = {},
 ): Promise<AuditIntegrityResult> {
   const checkedAt = (options.now ?? new Date()).toISOString();
   const maxFiles = options.maxFiles ?? AUDIT_ANCHOR_FILES;
-  const files = { checked: 0, confirmed: 0, unavailable: 0, damaged: 0 };
+  const files = { checked: 0, confirmed: 0, damaged: 0, missing: 0, ignored: 0 };
+  const folders = { reachable: 0, unreachable: 0 };
   let confirmedUpTo: string | null = null;
+  let newestRecordedAt: string | null = null;
 
   const base = {
     deviceId: null,
@@ -132,14 +148,25 @@ export async function verifyAuditIntegrity(
     entries: 0,
     devices: 0,
     anchors: 0,
+    attention: [],
     files,
+    folders,
     confirmedUpTo: null,
+    newestRecordedAt: null,
     checkedAt,
   } satisfies Omit<AuditIntegrityResult, 'status' | 'problem'>;
   const broken = (
     problem: AuditIntegrityProblem,
     extra: Partial<AuditIntegrityResult> = {},
-  ): AuditIntegrityResult => ({ ...base, ...extra, files, status: 'broken', problem });
+  ): AuditIntegrityResult => ({
+    ...base,
+    ...extra,
+    files,
+    folders,
+    newestRecordedAt,
+    status: 'broken',
+    problem,
+  });
 
   // --- (1) Anchors recorded in this database -------------------------------------------------
   const records: RecordRow[] = await db
@@ -177,11 +204,15 @@ export async function verifyAuditIntegrity(
     .select(['entity_id', 'details'])
     .where('action', '=', 'backup.created')
     .execute();
-  const recordIds = new Set(records.map((r) => r.id));
+  const recordById = new Map(records.map((r) => [r.id, r]));
   const createdIds = new Set<string>();
   for (const entry of created) {
-    if (!entry.entity_id || !recordIds.has(entry.entity_id)) return broken('backup_record_missing');
-    createdIds.add(entry.entity_id);
+    const record = entry.entity_id ? recordById.get(entry.entity_id) : undefined;
+    if (!record) return broken('backup_record_missing');
+    createdIds.add(record.id);
+    if (newestRecordedAt === null || record.started_at > newestRecordedAt) {
+      newestRecordedAt = record.started_at;
+    }
     let digest: unknown;
     try {
       digest = (JSON.parse(entry.details) as { anchors_sha256?: unknown }).anchors_sha256;
@@ -189,7 +220,7 @@ export async function verifyAuditIntegrity(
       digest = undefined;
     }
     // Entries written before PR 2c carry no digest; their records are checked against the files.
-    if (typeof digest === 'string' && digest !== anchorsDigest(headsOf.get(entry.entity_id)!)) {
+    if (typeof digest === 'string' && digest !== anchorsDigest(headsOf.get(record.id)!)) {
       return broken('anchor_record_mismatch');
     }
   }
@@ -200,7 +231,7 @@ export async function verifyAuditIntegrity(
     }
   }
 
-  // --- (3) The independent copy: anchors inside the backup files themselves -----------------
+  // --- (3) The independent copies: anchors inside the backup files themselves ----------------
   const extraAnchors: AnchorHead[] = [];
   let unrecordedFile = false;
   const clinic = await db.selectFrom('clinic').select('clinic_id').executeTakeFirst();
@@ -210,83 +241,136 @@ export async function verifyAuditIntegrity(
     ),
   );
   const restores = await restoredFrom(db);
-  const recordById = new Map(records.map((r) => [r.id, r]));
-  const active = records.filter((r) => r.removed_at === null);
+  const recordByFile = new Map(records.map((r) => [`${r.path}\u0000${r.file_name}`, r]));
 
-  // (3a) The newest files actually present in the backup folders, recorded or not: a file this
-  // database made whose record was deleted is found here.
+  // (3a) Every regular file named like a backup in every active folder. Its header (at most
+  // 64 KiB, not authenticated on its own) says which installation and computer made it.
   const destinations = await db
     .selectFrom('backup_destination')
     .select('path')
     .where('removed_at', 'is', null)
     .execute();
-  const present: { path: string; name: string }[] = [];
+  const reachable = new Set<string>();
+  const present: PresentFile[] = [];
   for (const d of destinations) {
+    let entries;
     try {
-      for (const name of await readdir(d.path)) {
-        if (BACKUP_FILE_RE.test(name)) present.push({ path: d.path, name });
+      entries = await readdir(d.path, { withFileTypes: true });
+    } catch {
+      folders.unreachable += 1; // An unplugged disk, a folder moved away.
+      continue;
+    }
+    folders.reachable += 1;
+    reachable.add(d.path);
+    for (const entry of entries) {
+      if (!BACKUP_FILE_RE.test(entry.name)) continue;
+      // A pipe, a device or a link named like a backup is not read (it could block or point
+      // anywhere): it is ignored, like any file that is not a backup.
+      if (!entry.isFile()) {
+        files.ignored += 1;
+        continue;
       }
-    } catch {
-      // An unplugged disk: counted below through its records.
-    }
-  }
-  // Names start with the UTC creation time, so the newest sort last.
-  present.sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
-  for (const file of present.slice(0, maxFiles)) {
-    files.checked += 1;
-    const full = join(file.path, file.name);
-    let header: Awaited<ReturnType<typeof readBackupHeader>>['header'];
-    try {
-      header = (await readBackupHeader(full)).header;
-    } catch {
-      files.damaged += 1;
-      continue;
-    }
-    const record = recordById.get(header.backup_id);
-    if (!record) {
-      // Another clinic's backup, another computer's backup, or one made before a restore
-      // replaced this database (its timeline was abandoned): not this log's business.
-      if (!clinic || header.clinic_id !== clinic.clinic_id) continue;
-      if (!ownDevices.has(header.source_device_id)) continue;
-      if (restores.some((r) => r.superseded(header))) continue;
-    }
-    const key = await db
-      .selectFrom('recovery_key')
-      .select('bmk')
-      .where('key_id', '=', header.key_id)
-      .executeTakeFirst();
-    if (!key) {
-      files.damaged += 1;
-      continue;
-    }
-    const bmk = Buffer.from(key.bmk, 'hex');
-    let manifestHeads: AnchorHead[];
-    try {
-      manifestHeads = (await readBackupManifest(full, bmk)).manifest.audit.heads;
-    } catch {
-      files.damaged += 1;
-      continue;
-    } finally {
-      bmk.fill(0);
-    }
-    if (!record) {
-      // Made by this database, authenticated, and unknown to it: its record was removed.
-      unrecordedFile = true;
-      extraAnchors.push(...manifestHeads);
-      continue;
-    }
-    if (!sameHeads(manifestHeads, headsOf.get(record.id)!)) return broken('anchor_record_mismatch');
-    files.confirmed += 1;
-    if (confirmedUpTo === null || record.started_at > confirmedUpTo) {
-      confirmedUpTo = record.started_at;
+      const full = join(d.path, entry.name);
+      let header: BackupHeader | null;
+      try {
+        header = (await readBackupHeader(full)).header;
+      } catch {
+        header = null; // Unreadable: counted as damaged if it is ours, ignored otherwise.
+      }
+      const record =
+        (header ? recordById.get(header.backup_id) : undefined) ??
+        recordByFile.get(`${d.path}\u0000${entry.name}`);
+      present.push({ path: d.path, name: entry.name, header, record });
     }
   }
 
-  // (3b) The newest recorded backups whose file is not there (disk unplugged, file moved).
-  const recentVerified = active.filter((r) => r.status === 'verified').slice(0, maxFiles);
-  for (const record of recentVerified) {
-    if (!present.some((f) => f.name === record.file_name && f.path === record.path)) {
-      files.unavailable += 1;
+  // (3b) Which files belong to this installation. A file with a record is ours whatever its
+  // header says. Without one, a readable header must name this clinic and one of this log's
+  // computers, outside a timeline abandoned by a restore; anything else (another clinic, a
+  // replaced installation, a file that is not a backup) is ignored and takes no place.
+  const ours = (file: PresentFile): boolean => {
+    if (file.record) return true;
+    if (!file.header || !clinic || file.header.clinic_id !== clinic.clinic_id) return false;
+    if (!ownDevices.has(file.header.source_device_id)) return false;
+    return !restores.some((r) => r.superseded(file.header!));
+  };
+  const groups = new Map<string, PresentFile[]>();
+  for (const file of present) {
+    if (!ours(file)) {
+      files.ignored += 1;
+      continue;
+    }
+    // Newest files per folder and per computer: a disk that comes back from the safe is read
+    // even if another folder holds newer backups.
+    const device = file.header?.source_device_id ?? 'unknown';
+    const key = `${file.path}\u0000${device}`;
+    groups.set(key, [...(groups.get(key) ?? []), file]);
+  }
+
+  // (3c) Read the selected files: header and manifest are authenticated with the BMK.
+  for (const group of groups.values()) {
+    // Names start with the UTC creation time, so the newest sort last.
+    group.sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+    for (const file of group.slice(0, maxFiles)) {
+      files.checked += 1;
+      const { header, record } = file;
+      // An unreadable header, or a file that is not the backup its record names (an older
+      // file renamed to a newer one's name): present but not confirmable.
+      if (
+        !header ||
+        (record && (record.id !== header.backup_id || record.file_name !== file.name))
+      ) {
+        files.damaged += 1;
+        continue;
+      }
+      const key = await db
+        .selectFrom('recovery_key')
+        .select('bmk')
+        .where('key_id', '=', header.key_id)
+        .executeTakeFirst();
+      if (!key) {
+        files.damaged += 1;
+        continue;
+      }
+      const bmk = Buffer.from(key.bmk, 'hex');
+      let manifestHeads: AnchorHead[];
+      try {
+        manifestHeads = (await readBackupManifest(join(file.path, file.name), bmk)).manifest.audit
+          .heads;
+      } catch {
+        files.damaged += 1;
+        continue;
+      } finally {
+        bmk.fill(0);
+      }
+      if (!record) {
+        // Made by this installation, authenticated, and unknown to it: its record was removed.
+        unrecordedFile = true;
+        extraAnchors.push(...manifestHeads);
+        continue;
+      }
+      if (!sameHeads(manifestHeads, headsOf.get(record.id)!)) {
+        return broken('anchor_record_mismatch');
+      }
+      files.confirmed += 1;
+      if (confirmedUpTo === null || record.started_at > confirmedUpTo) {
+        confirmedUpTo = record.started_at;
+      }
+    }
+  }
+
+  // (3d) The newest recorded backups of each connected folder must still be there; those of a
+  // folder that cannot be read now are not counted (the disk is away).
+  const byFolder = new Map<string, RecordRow[]>();
+  for (const r of records) {
+    if (r.removed_at !== null || r.status !== 'verified' || !reachable.has(r.path)) continue;
+    byFolder.set(r.path, [...(byFolder.get(r.path) ?? []), r]);
+  }
+  for (const list of byFolder.values()) {
+    for (const record of list.slice(0, maxFiles)) {
+      if (!present.some((f) => f.path === record.path && f.name === record.file_name)) {
+        files.missing += 1;
+      }
     }
   }
 
@@ -312,21 +396,34 @@ export async function verifyAuditIntegrity(
 
   if (unrecordedFile) return broken('backup_record_missing', { anchors: anchors.length });
 
-  const confirmed = files.confirmed > 0;
-  return {
-    ...base,
-    files,
-    status: confirmed ? 'intact' : 'intact_unconfirmed',
-    problem: null,
-    unconfirmedReason: confirmed
-      ? null
-      : active.some((r) => r.status === 'verified') || present.length > 0
-        ? 'files_unavailable'
-        : 'no_backups',
+  const counts = {
     entries: chain.entries,
     devices: chain.heads.length,
     anchors: anchors.length,
     confirmedUpTo,
+    newestRecordedAt,
+  };
+  // A damaged, unauthenticated or missing file is never reported as intact.
+  const attention: AuditIntegrityResult['attention'] = [
+    ...(files.damaged > 0 ? (['damaged_files'] as const) : []),
+    ...(files.missing > 0 ? (['missing_files'] as const) : []),
+  ];
+  if (attention.length > 0) {
+    return { ...base, ...counts, files, folders, status: 'attention', problem: null, attention };
+  }
+  const confirmed = files.confirmed > 0;
+  return {
+    ...base,
+    ...counts,
+    files,
+    folders,
+    status: confirmed ? 'intact' : 'intact_unconfirmed',
+    problem: null,
+    unconfirmedReason: confirmed
+      ? null
+      : records.some((r) => r.removed_at === null && r.status === 'verified') || groups.size > 0
+        ? 'files_unavailable'
+        : 'no_backups',
   };
 }
 
@@ -350,13 +447,18 @@ export async function recordAuditVerification(
         userId,
         details: {
           result: result.status,
-          ...(result.problem ? { reason: result.problem } : {}),
+          ...(result.problem
+            ? { reason: result.problem }
+            : result.attention[0]
+              ? { reason: result.attention[0] }
+              : {}),
           entries: result.entries,
           devices: result.devices,
           anchors: result.anchors,
           files_confirmed: result.files.confirmed,
-          files_unavailable: result.files.unavailable,
           files_damaged: result.files.damaged,
+          files_missing: result.files.missing,
+          folders_unreachable: result.folders.unreachable,
         },
       },
     );

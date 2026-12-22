@@ -96,8 +96,9 @@ To make sure it never happens:
 ## 8. After an incident: verify the audit log
 
 **Audit log → Verify now**, with the backup disk plugged in:
-- "Log intact, confirmed by the backups": nothing shows that the log was changed;
-- "Log consistent, but not confirmed by a backup": plug in the backup disk or make a backup, then verify again;
+- "No alteration found: the log matches the backups that were read": the log, the backup records and the backup files that were read agree. This is not an absolute guarantee: someone who controls the computer and also erases the recent backups and their traces would leave nothing that disagrees. Only a disk kept unplugged during the incident can reveal it: plug it in and verify again;
+- "Needs attention: recent backups are damaged or missing": treat it as a possible incident, since a damaged or deleted backup can hide deleted entries. Keep the files concerned, check them under **Backups**, inform the clinic owner;
+- "No internal inconsistency found, but the log could not be compared with any backup": plug in the backup disk or make a backup, then verify again;
 - "Tampering with the log detected": change nothing, keep every backup and the computer as they are, inform the clinic owner and support. Any notification obligations are a question for legal counsel.
 
-The **Security** page also shows the date and result of the latest verification.
+The **Security** page also shows the recorded result of the latest verification and its date: a past result, not a current state.

@@ -74,6 +74,7 @@ describe(
       });
       const probe = testSecurityProbe(options.assessment ?? { usable: true }, {
         platform: 'darwin',
+        databaseFile: join(dataDir, 'clinic.db'),
       });
       const dispatch = createIpcDispatcher(
         ipcRoutes({
@@ -141,6 +142,7 @@ describe(
         value,
         responses,
         recoveryCode: issued.code,
+        backups: backup.backups,
         advance: (ms: number) => (now += ms),
       };
     }
@@ -218,7 +220,7 @@ describe(
       expect(result).toMatchObject({
         status: 'intact',
         problem: null,
-        files: { checked: 1, confirmed: 1, unavailable: 0, damaged: 0 },
+        files: { checked: 1, confirmed: 1, damaged: 0, missing: 0 },
       });
       expect(count()).toBe(1);
       const entry = (await h.value<AuditListResult>(1, C.auditList, { group: 'audit' }))
@@ -239,6 +241,33 @@ describe(
       expect(broken).toMatchObject({ status: 'broken', problem: 'hash_mismatch' });
       expect(JSON.stringify(broken)).not.toMatch(/[0-9a-f]{64}/);
       expect(count()).toBe(2);
+      await h.local.close();
+    });
+
+    it('never runs a verification during a backup, a backup during a verification, or two at once (M3)', async () => {
+      const h = await harness();
+      const busy = { ok: false, error: { code: 'busy' } };
+      // A backup in progress: the folders change, so the verification is refused, not run.
+      const backingUp = h.backups.run({ kind: 'manual', userId: null });
+      expect(await h.call(1, C.auditVerify)).toEqual(busy);
+      await backingUp;
+      // Two verifications at once: one runs, the other is refused.
+      const both = await Promise.all([h.call(1, C.auditVerify), h.call(1, C.auditVerify)]);
+      expect(both.filter((r) => r.ok)).toHaveLength(1);
+      expect(both.filter((r) => !r.ok)).toEqual([busy]);
+      // A verification in progress: manual and scheduled backups wait.
+      let release: () => void = () => undefined;
+      const reading = h.backups.whileNoBackupRuns(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      );
+      expect(await h.call(1, C.backupRunNow)).toMatchObject(busy);
+      expect(await h.backups.runScheduledIfDue()).toBeNull();
+      release();
+      await reading;
+      expect((await h.call(1, C.backupRunNow)).ok).toBe(true);
       await h.local.close();
     });
 
@@ -285,8 +314,9 @@ describe(
       });
       expect(status.policy.idleLockMinutes).toBe(5);
       expect(status.policy.maxSessionHours).toBe(12);
-      // What SQLite3MultipleCiphers reports for the open database.
+      // The configured cipher, and the files on disk: encrypted, WAL included (M1).
       expect(status.database.cipher).toBe('sqlcipher');
+      expect(status.database.atRest).toEqual({ encrypted: true, wal: 'present' });
       expect(status.keyProtection).toMatchObject({
         mode: 'os',
         store: 'macos_keychain',

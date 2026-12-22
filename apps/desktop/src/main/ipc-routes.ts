@@ -29,6 +29,7 @@ import {
   type UserView,
 } from '../shared/ipc';
 import { recordAuditVerification, verifyAuditIntegrity } from './backup/audit-integrity';
+import { BackupError } from './backup/backup-service';
 import { backupHealth } from './backup/health';
 import type { Database } from './db/schema';
 import { backupRoutes, type BackupIpcContext } from './ipc-backup-routes';
@@ -170,8 +171,6 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
   }
 
   const none = z.tuple([]);
-  /** One audit verification at a time: it reads backup files from the destinations. */
-  let verifying = false;
 
   return {
     ...backupRoutes(ctx.backup),
@@ -355,17 +354,20 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'admin.audit' },
       none,
       async (call): Promise<AuditVerificationView> => {
-        if (verifying) throw new DomainError('busy');
-        verifying = true;
+        const now = clock();
+        let result: AuditVerificationView;
         try {
-          const now = clock();
-          const result = await verifyAuditIntegrity(db, { now });
-          // Only an explicit verification is recorded, never a mere viewing (decision 3).
-          await recordAuditVerification(db, device, call.user!.userId, result, now);
-          return result;
-        } finally {
-          verifying = false;
+          // One at a time, and never while a backup changes the folders it reads (M3).
+          result = await ctx.backup.backups.whileNoBackupRuns(() =>
+            verifyAuditIntegrity(db, { now }),
+          );
+        } catch (error) {
+          if (error instanceof BackupError && error.code === 'busy') throw new DomainError('busy');
+          throw error;
         }
+        // Only an explicit verification is recorded, never a mere viewing (decision 3).
+        await recordAuditVerification(db, device, call.user!.userId, result, now);
+        return result;
       },
     ),
     [IPC_CHANNELS.securityStatus]: route(

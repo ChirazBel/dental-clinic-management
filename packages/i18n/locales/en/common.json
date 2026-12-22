@@ -576,7 +576,7 @@
       "anchors": "Anchors",
       "files_confirmed": "Matching backups",
       "files_unavailable": "Backups not found",
-      "files_damaged": "Unreadable backups",
+      "files_damaged": "Damaged or unauthenticated backups",
       "enabled": "Enabled",
       "locked": "Locked",
       "known_user": "Existing user",
@@ -585,17 +585,22 @@
       "replaces_confirmed": "Replaces a confirmed code",
       "abandoned_pending": "Unconfirmed code abandoned",
       "time": "Time",
-      "fields": "Changed fields"
+      "fields": "Changed fields",
+      "files_missing": "Backups missing from a connected folder",
+      "folders_unreachable": "Backup folders out of reach"
     },
     "values": {
-      "intact": "Intact",
-      "intact_unconfirmed": "Intact, not confirmed",
+      "intact": "No alteration found",
+      "intact_unconfirmed": "Not compared with a backup",
       "broken": "Tampering detected",
       "verified": "Verified",
       "missing": "Missing",
       "damaged": "Damaged",
       "manual": "Manual",
-      "scheduled": "Scheduled"
+      "scheduled": "Scheduled",
+      "attention": "Needs attention",
+      "damaged_files": "Damaged backups",
+      "missing_files": "Missing backups"
     },
     "problems": {
       "broken_link": "An entry was removed or inserted: the chain of the log is broken.",
@@ -611,22 +616,33 @@
       "description": "Checks that the log was neither changed nor cut off, by comparing it with the encrypted backups. The verification itself is recorded in the log.",
       "run": "Verify now",
       "running": "Verifying…",
-      "intact": "Log intact, confirmed by the backups",
-      "unconfirmed": "Log consistent, but not confirmed by a backup",
+      "intact": "No alteration found: the log matches the backups that were read",
+      "unconfirmed": "No internal inconsistency found, but the log could not be compared with any backup",
       "broken": "Tampering with the log detected",
       "summary": "{{entries}} entries checked, {{devices}} computer(s).",
-      "confirmedBy": "Matches {{files}} backup(s), the most recent from {{date}}.",
+      "confirmedBy": "Matches {{files}} backup file(s) read and authenticated, the most recent from {{date}}.",
       "reasons": {
         "no_backups": "No backup exists yet: create one so that the log can be confirmed.",
         "files_unavailable": "The recent backup files cannot be found (disk unplugged?). Plug in the backup disk and verify again."
       },
-      "damagedFiles": "Unreadable backup files: {{n}}. Check them under Backups.",
-      "limit": "Entries made after the latest backup can only be checked for internal consistency until the next backup.",
+      "limit": "Entries made after the latest backup that was read can only be checked for internal consistency until the next backup.",
       "brokenAt": "First entry affected: {{date}}.",
       "brokenAdvice": "Change nothing on this computer. Keep every backup and tell the person responsible for the clinic: tampering with the log may indicate unauthorised access.",
       "doneToast": "Log verification finished.",
-      "brokenToast": "Tampering with the log detected."
-    }
+      "brokenToast": "Tampering with the log detected.",
+      "attention": "Needs attention: recent backups are damaged or missing",
+      "newestRecorded": "Latest backup recorded in the log: {{date}}.",
+      "newestConfirmed": "Latest backup confirmed by reading its file: {{date}}.",
+      "noneConfirmed": "No backup could be confirmed by reading its file.",
+      "foldersUnreachable": "Backup folder(s) out of reach: {{n}} (disk unplugged?).",
+      "attentionReasons": {
+        "damaged_files": "Recent backup files damaged or not authenticated: {{n}}. They confirm nothing. A damaged backup can also hide deleted entries: keep these files and check them under Backups.",
+        "missing_files": "Recent backups recorded but missing from a connected folder: {{n}}. A deleted backup can hide deleted entries: tell the person responsible for the clinic."
+      },
+      "osLimit": "This check does not protect against someone who controls the operating system or who also erases the backups: only an offline copy (an unplugged disk) can, for the entries it holds.",
+      "attentionToast": "Verification finished: some backups need attention."
+    },
+    "withheldAction": "Action not shown (unexpected format)"
   },
   "security": {
     "readOnly": "Security configuration in force on this computer, read just now. These rules are fixed by the software and cannot be changed here.",
@@ -641,11 +657,18 @@
       "database": "Database encryption",
       "keyStore": "Key protection",
       "keyCheck": "Protection check",
-      "keyOk": "Protection effective",
+      "keyOk": "Protection in effect",
       "keyNotOk": "Protection insufficient",
       "checkedAt": "Checked at",
       "launchGuard": "Launch options refused",
-      "launchGuardDev": "Off (development build)"
+      "launchGuardDev": "Off (development build)",
+      "atRestChecked": "Checked on the file",
+      "atRest": {
+        "plaintext_database": "The database file is readable in plain text.",
+        "plaintext_wal": "The write-ahead log (WAL) holds plaintext pages.",
+        "readable_without_key": "The database can be read without the key.",
+        "unreadable_database": "The database file could not be checked."
+      }
     },
     "stores": {
       "windows_dpapi": "Windows (DPAPI, user account)",
@@ -694,9 +717,12 @@
       "mustChangePassword": "Password to be changed"
     },
     "audit": {
-      "last": "Latest log verification",
+      "last": "Latest recorded result",
       "never": "Never verified",
-      "open": "Open the audit log"
-    }
+      "open": "Open the audit log",
+      "pastResult": "The result of the verification shown, not a current state: verify again from the audit log."
+    },
+    "notEncrypted": "Not encrypted on disk",
+    "osLimit": "These checks describe this computer as the application sees it. They cannot detect a compromised operating system: someone who controls it can read the data while the application is open."
   }
 }

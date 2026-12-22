@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { appendAudit, hashAuditEntry } from '../services/audit';
@@ -53,12 +54,17 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
       expect(result?.status).toBe('verified');
       return result!.backupId;
     };
+    /** One backup to every folder, whatever happens in each (a folder may be unplugged). */
+    const backupAll = async () => {
+      now += 60_000;
+      return service.run({ kind: 'manual', userId: null });
+    };
     const verify = () => verifyAuditIntegrity(db, { now: new Date(now) });
     const bypass = () =>
       fixture.local.raw.exec('drop trigger audit_log_no_update; drop trigger audit_log_no_delete;');
     const maxSeq = () =>
       (fixture.local.raw.prepare('select max(seq) as s from audit_log').get() as { s: number }).s;
-    return { fixture, db, dest, event, backup, verify, bypass, maxSeq };
+    return { fixture, db, dest, service, event, backup, backupAll, verify, bypass, maxSeq };
   }
 
   it('is intact but unconfirmed before any backup exists', async () => {
@@ -68,7 +74,9 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
       status: 'intact_unconfirmed',
       problem: null,
       unconfirmedReason: 'no_backups',
-      files: { checked: 0, confirmed: 0, unavailable: 0, damaged: 0 },
+      attention: [],
+      files: { checked: 0, confirmed: 0, damaged: 0, missing: 0, ignored: 0 },
+      newestRecordedAt: null,
     });
   });
 
@@ -90,8 +98,11 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
       problem: null,
       unconfirmedReason: null,
       devices: 1,
-      files: { checked: 2, confirmed: 2, unavailable: 0, damaged: 0 },
+      attention: [],
+      files: { checked: 2, confirmed: 2, damaged: 0, missing: 0, ignored: 0 },
+      folders: { reachable: 1, unreachable: 0 },
       confirmedUpTo: started.started_at,
+      newestRecordedAt: started.started_at,
     });
     expect(result.anchors).toBeGreaterThanOrEqual(2);
     expect(result.entries).toBeGreaterThan(5);
@@ -118,15 +129,20 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
     expect(digest).toBe(anchorsDigest(JSON.parse(record.anchors)));
   });
 
-  it('says when no backup file could be reached', async () => {
+  it('says when no backup folder could be reached (disk unplugged)', async () => {
     const { dest, event, backup, verify } = await setup();
     await backup();
     await event(1);
-    for (const name of readdirSync(dest)) renameSync(join(dest, name), join(dest, `${name}.moved`));
-    expect(await verify()).toMatchObject({
+    const away = `${dest}-unplugged`;
+    renameSync(dest, away);
+    const result = await verify();
+    renameSync(away, dest);
+    expect(result).toMatchObject({
       status: 'intact_unconfirmed',
       unconfirmedReason: 'files_unavailable',
-      files: { confirmed: 0, unavailable: 1 },
+      attention: [],
+      files: { confirmed: 0, damaged: 0, missing: 0 },
+      folders: { reachable: 0, unreachable: 1 },
     });
   });
 
@@ -241,7 +257,7 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
     expect(await verify()).toMatchObject({ status: 'broken', problem: 'anchor_record_invalid' });
   });
 
-  it('counts a damaged backup file without calling the log broken', async () => {
+  it('reports a damaged backup file as needing attention, not as a broken log', async () => {
     const { dest, event, backup, verify } = await setup();
     await event(1);
     await backup();
@@ -252,7 +268,9 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
     bytes[bytes.length - 1]! ^= 0xff;
     writeFileSync(file, bytes);
     expect(await verify()).toMatchObject({
-      status: 'intact_unconfirmed',
+      status: 'attention',
+      problem: null,
+      attention: ['damaged_files'],
       files: { checked: 1, confirmed: 0, damaged: 1 },
     });
   });
@@ -270,7 +288,10 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
         readFileSync(join(other.dest, name)),
       );
     }
-    expect(await verify()).toMatchObject({ status: 'intact', files: { confirmed: 1 } });
+    expect(await verify()).toMatchObject({
+      status: 'intact',
+      files: { confirmed: 1, ignored: 1 },
+    });
   });
 
   it('ignores newer backups of the timeline a restore abandoned', async () => {
@@ -301,6 +322,228 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
     expect(await verify()).toMatchObject({ status: 'intact', files: { confirmed: 1 } });
   });
 
+  // --- Review findings H1/H2 (2026-12-22) -------------------------------------------------------
+
+  it('reads every folder: a reconnected disk exposes a log cut off while it was away (H1)', async () => {
+    const { fixture, dest, service, event, backup, backupAll, verify, bypass, maxSeq } =
+      await setup();
+    const diskB = tempDir();
+    await service.addDestination(null, { path: diskB, label: 'Rotation disk' });
+    await event(1);
+    const cut = maxSeq();
+    await event(2);
+    await backup(); // to disk A and disk B
+    const away = `${diskB}-in-the-safe`;
+    renameSync(diskB, away);
+    // The attacker cuts the log back, removes every trace of that backup from the database
+    // (records and, with the cut, its backup.created entry) and deletes its file on disk A.
+    bypass();
+    fixture.local.raw.exec(`delete from audit_log where seq > ${cut}`);
+    fixture.local.raw.exec('delete from backup_record');
+    for (const name of readdirSync(dest)) rmSync(join(dest, name));
+    // Three newer backups on disk A; disk B is away, so its attempts fail.
+    for (const n of [3, 4, 5]) {
+      await event(n);
+      const results = await backupAll();
+      expect(results.map((r) => r.status).sort()).toEqual(['failed', 'verified']);
+    }
+    // Nothing on this computer contradicts the cut-off log (documented limit).
+    expect((await verify()).status).not.toBe('broken');
+    // Disk B comes back: its genuine file, older than the three on disk A, is read, and its
+    // authenticated anchors are not in the log any more.
+    renameSync(away, diskB);
+    expect(await verify()).toMatchObject({
+      status: 'broken',
+      problem: 'anchor_missing',
+      files: { confirmed: 3 },
+      folders: { reachable: 2, unreachable: 0 },
+    });
+  });
+
+  it('never calls a damaged newest backup intact, even when older ones agree (H2)', async () => {
+    const { dest, event, backup, verify } = await setup();
+    await event(1);
+    await backup();
+    await event(2);
+    await backup();
+    const newest = readdirSync(dest).sort().at(-1)!;
+    const bytes = readFileSync(join(dest, newest));
+    bytes[bytes.length - 1]! ^= 0xff;
+    writeFileSync(join(dest, newest), bytes);
+    expect(await verify()).toMatchObject({
+      status: 'attention',
+      attention: ['damaged_files'],
+      files: { confirmed: 1, damaged: 1, missing: 0 },
+    });
+  });
+
+  it('reports a backup file whose header cannot be read as damaged, not missing (H2)', async () => {
+    const { dest, backup, verify } = await setup();
+    await backup();
+    const [name] = readdirSync(dest);
+    writeFileSync(join(dest, name!), Buffer.from('not a backup any more'));
+    expect(await verify()).toMatchObject({
+      status: 'attention',
+      attention: ['damaged_files'],
+      files: { confirmed: 0, damaged: 1, missing: 0 },
+    });
+  });
+
+  it('reports an older backup renamed to the newest one’s name as damaged (H2)', async () => {
+    const { dest, event, backup, verify } = await setup();
+    await event(1);
+    await backup();
+    await event(2);
+    await backup();
+    const [older, newest] = readdirSync(dest).sort();
+    rmSync(join(dest, newest!));
+    renameSync(join(dest, older!), join(dest, newest!));
+    const result = await verify();
+    expect(result.status).toBe('attention');
+    expect(result.attention).toContain('damaged_files');
+  });
+
+  it('distinguishes a backup deleted from a connected folder from an unplugged disk (H2)', async () => {
+    const { dest, event, backup, verify } = await setup();
+    await event(1);
+    await backup();
+    await event(2);
+    await backup();
+    rmSync(join(dest, readdirSync(dest).sort().at(-1)!));
+    expect(await verify()).toMatchObject({
+      status: 'attention',
+      attention: ['missing_files'],
+      files: { confirmed: 1, damaged: 0, missing: 1 },
+      folders: { reachable: 1, unreachable: 0 },
+    });
+  });
+
+  it('a truncation hidden by damaging the newest backup is not intact (H2)', async () => {
+    const { fixture, dest, event, backup, verify, bypass, maxSeq } = await setup();
+    await event(1);
+    await backup();
+    await event(2);
+    const cut = maxSeq();
+    await event(3);
+    await backup();
+    // Cut the log, remove the newest backup's record, and damage its file instead of deleting it.
+    bypass();
+    fixture.local.raw.exec(`delete from audit_log where seq > ${cut}`);
+    fixture.local.raw.exec(
+      'delete from backup_record where started_at = (select max(started_at) from backup_record)',
+    );
+    const newest = readdirSync(dest).sort().at(-1)!;
+    const bytes = readFileSync(join(dest, newest));
+    bytes[bytes.length - 1]! ^= 0xff;
+    writeFileSync(join(dest, newest), bytes);
+    const result = await verify();
+    expect(result.status).toBe('attention');
+    expect(result.files).toMatchObject({ confirmed: 1, damaged: 1 });
+  });
+
+  it('cannot see a truncation whose every local trace was removed (documented limit)', async () => {
+    const { fixture, db, dest, event, backup, verify, bypass, maxSeq } = await setup();
+    await event(1);
+    const first = await backup();
+    await event(2);
+    const cut = maxSeq();
+    await event(3);
+    await backup();
+    bypass();
+    fixture.local.raw.exec(`delete from audit_log where seq > ${cut}`);
+    fixture.local.raw.exec(
+      'delete from backup_record where started_at = (select max(started_at) from backup_record)',
+    );
+    rmSync(join(dest, readdirSync(dest).sort().at(-1)!));
+    const { started_at } = await db
+      .selectFrom('backup_record')
+      .select('started_at')
+      .where('id', '=', first)
+      .executeTakeFirstOrThrow();
+    // Only an anchor kept off this computer can reveal this (SECURITY_REVIEW §4e): the result
+    // says what it rests on, the newest backup known to the trail and the newest confirmed.
+    expect(await verify()).toMatchObject({
+      status: 'intact',
+      newestRecordedAt: started_at,
+      confirmedUpTo: started_at,
+    });
+  });
+
+  it('shows the newest backup in the trail separately from the newest confirmed one (H2)', async () => {
+    const { db, dest, event, backup, verify } = await setup();
+    await event(1);
+    const first = await backup();
+    const away = `${dest}-unplugged`;
+    renameSync(dest, away);
+    await event(2);
+    // The only backup folder is unplugged: nothing confirms the log, and the result says which
+    // backup the trail knows of.
+    const result = await verify();
+    renameSync(away, dest);
+    expect(result).toMatchObject({ status: 'intact_unconfirmed', confirmedUpTo: null });
+    const { started_at } = await db
+      .selectFrom('backup_record')
+      .select('started_at')
+      .where('id', '=', first)
+      .executeTakeFirstOrThrow();
+    expect(result.newestRecordedAt).toBe(started_at);
+  });
+
+  it('does not let invalid or foreign files take the place of this installation’s files', async () => {
+    const other = await setup();
+    await other.backup();
+    const { dest, event, backup, verify } = await setup();
+    await event(1);
+    await backup();
+    const [foreign] = readdirSync(other.dest);
+    for (const suffix of ['aaaaaaaa', 'bbbbbbbb', 'cccccccc']) {
+      // Newer names than this clinic's backup: three of another clinic, three of rubbish.
+      writeFileSync(
+        join(dest, `dcm-backup-20991231T000000Z-${suffix}.dcmbackup`),
+        readFileSync(join(other.dest, foreign!)),
+      );
+      writeFileSync(
+        join(dest, `dcm-backup-20991230T000000Z-${suffix}.dcmbackup`),
+        Buffer.from('rubbish'),
+      );
+    }
+    expect(await verify()).toMatchObject({
+      status: 'intact',
+      files: { confirmed: 1, damaged: 0, ignored: 6 },
+    });
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'skips a pipe or a link named like a backup instead of waiting on it (L1)',
+    async () => {
+      const { dest, backup, verify } = await setup();
+      await backup();
+      execFileSync('mkfifo', [join(dest, 'dcm-backup-20991231T000000Z-ffffffff.dcmbackup')]);
+      symlinkSync('/dev/zero', join(dest, 'dcm-backup-20991231T000001Z-eeeeeeee.dcmbackup'));
+      expect(await verify()).toMatchObject({
+        status: 'intact',
+        files: { confirmed: 1, ignored: 2 },
+      });
+    },
+  );
+
+  it('detects two entries swapped in place (reordering)', async () => {
+    const { fixture, event, backup, verify, bypass } = await setup();
+    await event(1);
+    await event(2);
+    await backup();
+    bypass();
+    const [a, b] = fixture.local.raw
+      .prepare(`select seq from audit_log where action = 'auth.login' order by seq`)
+      .all() as { seq: number }[];
+    fixture.local.raw.exec(
+      `update audit_log set seq = -1 where seq = ${a!.seq};
+       update audit_log set seq = ${a!.seq} where seq = ${b!.seq};
+       update audit_log set seq = ${b!.seq} where seq = -1;`,
+    );
+    expect(await verify()).toMatchObject({ status: 'broken', problem: 'broken_link' });
+  });
+
   it('records a verification as audit.verified with codes and counts only', async () => {
     const { fixture, db, backup, verify } = await setup();
     await backup();
@@ -319,7 +562,8 @@ describe('audit integrity (T2.10)', { timeout: 60_000 }, () => {
         'entries',
         'files_confirmed',
         'files_damaged',
-        'files_unavailable',
+        'files_missing',
+        'folders_unreachable',
         'result',
       ].sort(),
     );

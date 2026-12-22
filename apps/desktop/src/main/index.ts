@@ -257,6 +257,7 @@ async function startNormally(files: FileHandles): Promise<void> {
             process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : null,
           platform: process.platform,
           packaged: app.isPackaged,
+          databaseFile: join(dataDir, DB_FILE),
         },
       }),
       guard,

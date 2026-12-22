@@ -79,7 +79,10 @@ function SecurityOverview({
   return (
     <div className="flex flex-col gap-6" data-testid="security-page">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-prose text-sm text-muted-foreground">{t('security.readOnly')}</p>
+        <div className="flex max-w-prose flex-col gap-2 text-sm text-muted-foreground">
+          <p>{t('security.readOnly')}</p>
+          <p data-testid="security-os-limit">{t('security.osLimit')}</p>
+        </div>
         <Button variant="outline" onClick={onRefresh}>
           <RefreshCw aria-hidden="true" />
           {t('security.refresh')}
@@ -97,15 +100,28 @@ function SecurityOverview({
         <CardContent>
           <dl className="divide-y">
             <Row label={t('security.protection.database')} testId="security-cipher">
-              {status.database.cipher ? (
-                <span className="flex items-center gap-2">
-                  <Badge tone="success">{t('security.on')}</Badge>
-                  <span dir="ltr" className="ltr-isolate font-mono text-xs">
-                    {status.database.cipher}
+              {status.database.atRest.encrypted ? (
+                <span className="flex flex-col items-end gap-1">
+                  <span className="flex items-center gap-2">
+                    <Badge tone="success">{t('security.on')}</Badge>
+                    {status.database.cipher && (
+                      <span dir="ltr" className="ltr-isolate font-mono text-xs">
+                        {status.database.cipher}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t('security.protection.atRestChecked')}
                   </span>
                 </span>
               ) : (
-                <Badge tone="danger">{t('security.unknown')}</Badge>
+                // Never "protected" when the file itself is readable (review finding M1).
+                <span className="flex flex-col items-end gap-1" data-at-rest="not-encrypted">
+                  <Badge tone="danger">{t('security.notEncrypted')}</Badge>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t(`security.protection.atRest.${status.database.atRest.problem}`)}
+                  </span>
+                </span>
               )}
             </Row>
             <Row label={t('security.protection.keyStore')}>
@@ -243,6 +259,9 @@ function SecurityOverview({
                     {when(status.lastAuditVerification.at)}
                     {status.lastAuditVerification.by &&
                       ` · ${status.lastAuditVerification.by.displayName}`}
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t('security.audit.pastResult')}
                   </span>
                 </span>
               ) : (

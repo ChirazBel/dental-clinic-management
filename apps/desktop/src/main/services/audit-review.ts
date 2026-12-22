@@ -27,6 +27,12 @@ const CHANNEL_RE = /^[a-z][a-z0-9-]{0,40}:[a-z][a-z0-9-]{0,40}$/;
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const FIELD_NAME_RE = /^[a-z_][a-z0-9_]{0,63}$/;
+/** `group.verb` (e.g. auth.login, user_account.update): the shape every action written has. */
+const ACTION_RE = /^[a-z][a-z0-9_]{0,40}\.[a-z][a-z0-9_]{0,40}$/;
+/** A table or object name (e.g. auth_session). */
+const ENTITY_TYPE_RE = /^[a-z][a-z0-9_]{0,63}$/;
+/** Shown in place of an action of an unexpected shape (review finding L4). */
+export const WITHHELD_ACTION = 'withheld';
 const MAX_FIELD_NAMES = 64;
 
 function allowedValue(kind: AuditDetailKind, value: unknown): AuditDetailValue | undefined {
@@ -158,7 +164,20 @@ export async function listAuditEntries(
     .execute();
   const page = rows.slice(0, limit);
   const entries: AuditEntryView[] = page.map((row) => {
-    const { details, withheld } = sanitizeAuditDetails(row.details);
+    const sanitized = sanitizeAuditDetails(row.details);
+    let withheld = sanitized.withheld;
+    // The identifying columns are checked like the details (review finding L4): the log is
+    // written only by this application, but its viewer never relays a value of another shape.
+    const action = ACTION_RE.test(row.action) ? row.action : (withheld++, WITHHELD_ACTION);
+    const entityType =
+      row.entity_type === null || ENTITY_TYPE_RE.test(row.entity_type)
+        ? row.entity_type
+        : (withheld++, null);
+    const entityId =
+      row.entity_id === null || ID_RE.test(row.entity_id)
+        ? (row.entity_id?.toLowerCase() ?? null)
+        : (withheld++, null);
+    const details = sanitized.details;
     return {
       seq: row.seq,
       occurredAt: row.occurred_at,
@@ -171,9 +190,9 @@ export async function listAuditEntries(
               username: row.username ?? null,
               displayName: row.display_name ?? null,
             },
-      action: row.action,
-      entityType: row.entity_type,
-      entityId: row.entity_id,
+      action,
+      entityType,
+      entityId,
       details,
       withheld,
     };

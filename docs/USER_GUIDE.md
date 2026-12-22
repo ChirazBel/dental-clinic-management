@@ -111,11 +111,15 @@ Menu **Journal d'audit** (administrateurs). Le journal enregistre les connexions
 ### 7.2 Vérifier l'intégrité
 **Vérifier maintenant** contrôle que le journal n'a pas été modifié, raccourci ou remplacé, en le comparant aux sauvegardes chiffrées (branchez le disque de sauvegarde avant). Chaque vérification est elle-même inscrite au journal.
 
-- **Journal intègre, confirmé par les sauvegardes** : tout concorde ; la date de la sauvegarde la plus récente utilisée est indiquée.
-- **Journal cohérent, mais non confirmé** : aucune sauvegarde n'existe encore, ou les fichiers de sauvegarde récents sont introuvables (disque débranché). Faites une sauvegarde ou branchez le disque, puis vérifiez à nouveau.
+- **Aucune altération trouvée : le journal concorde avec les sauvegardes lues** : le journal, les enregistrements de sauvegarde et les fichiers de sauvegarde lus concordent. La page indique séparément la dernière sauvegarde enregistrée dans le journal et la dernière sauvegarde confirmée par lecture de son fichier.
+- **À examiner : des sauvegardes récentes sont endommagées ou manquantes** : un fichier de sauvegarde récent du cabinet est endommagé ou non authentifié, ou une sauvegarde récente enregistrée est absente d'un dossier branché. Il ne confirme rien, et il peut masquer une suppression d'entrées : conservez les fichiers, vérifiez-les dans **Sauvegardes** et prévenez le responsable du cabinet.
+- **Aucune incohérence interne trouvée, mais le journal n'a pu être comparé à aucune sauvegarde** : aucune sauvegarde n'existe encore, ou aucun fichier de sauvegarde n'a pu être lu (disque débranché). Faites une sauvegarde ou branchez le disque, puis vérifiez à nouveau.
 - **Altération du journal détectée** : la raison et la date de la première entrée concernée s'affichent. **Ne modifiez rien sur l'ordinateur, conservez toutes les sauvegardes et prévenez le responsable du cabinet** : une altération peut signaler un accès non autorisé.
 
-Limite : les entrées postérieures à la dernière sauvegarde ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la sauvegarde suivante. Des sauvegardes régulières renforcent donc aussi la protection du journal.
+Limites :
+- les entrées postérieures à la dernière sauvegarde lue ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la sauvegarde suivante. Des sauvegardes régulières renforcent donc aussi la protection du journal ;
+- la vérification ne protège pas contre une personne qui contrôle l'ordinateur et qui efface aussi les sauvegardes récentes et leurs traces : rien ne serait alors discordant sur l'ordinateur. Seul un disque de sauvegarde gardé débranché, puis rebranché pour la vérification, peut le révéler, pour les entrées qu'il contient ;
+- la page **Sécurité** affiche le résultat **enregistré** de la dernière vérification, pas un état actuel.
 
 ## 8. Sauvegardes chiffrées
 

@@ -12,7 +12,12 @@ import { useTestDatabase } from '../test-utils';
 import { DeviceContext } from './device';
 import { createUser } from './accounts';
 import { appendAudit, type AuditInput } from './audit';
-import { dayRangeUtc, listAuditEntries, sanitizeAuditDetails } from './audit-review';
+import {
+  dayRangeUtc,
+  listAuditEntries,
+  sanitizeAuditDetails,
+  WITHHELD_ACTION,
+} from './audit-review';
 
 const DEVICE_A = '01900000-0000-7000-8000-00000000000a';
 const DEVICE_B = '01900000-0000-7000-8000-00000000000b';
@@ -171,6 +176,29 @@ describe('audit review (T2.10)', () => {
         expect(text).not.toContain(row['hash']);
         expect(text).not.toContain(row['hlc']);
       }
+    });
+
+    it('withholds an action, entity type or entity id of an unexpected shape (L4)', async () => {
+      const local = await openDb();
+      await add(local, {
+        action: 'auth.login',
+        at: '2026-12-21T08:00:00.000Z',
+        entityType: 'auth_session',
+      });
+      // Rows of a shape the application never writes (a patient name in an id column, say).
+      local.raw.exec('drop trigger audit_log_no_update;');
+      local.raw
+        .prepare(`update audit_log set action = ?, entity_type = ?, entity_id = ? where seq = 1`)
+        .run('Patient Synthetique', 'Nom Synthetique', 'Nom Synthetique Test');
+      const [entry] = (await listAuditEntries(local.db, q())).entries;
+      expect(entry).toMatchObject({
+        action: WITHHELD_ACTION,
+        entityType: null,
+        entityId: null,
+        withheld: 3,
+      });
+      expect(JSON.stringify(entry)).not.toMatch(/Synthetique/);
+      await local.close();
     });
 
     it('filters by group, user, system, device and entity type', async () => {

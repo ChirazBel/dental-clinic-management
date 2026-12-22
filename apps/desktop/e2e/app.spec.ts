@@ -388,6 +388,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     process: 'undefined',
     bridge: [
       'app',
+      'audit',
       'backup',
       'clinic',
       'dataProtection',
@@ -395,6 +396,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'recovery',
       'restore',
       'roleOptions',
+      'security',
       'session',
       'setup',
       'system',
@@ -647,15 +649,26 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
         dcm: {
           users: { list(): Promise<unknown> };
           recovery: { issue(): Promise<unknown> };
+          audit: {
+            list(q: unknown): Promise<unknown>;
+            filters(): Promise<unknown>;
+            verify(): Promise<unknown>;
+          };
+          security: { status(): Promise<unknown> };
         };
       }
     ).dcm;
-    return [await dcm.users.list(), await dcm.recovery.issue()];
+    return [
+      await dcm.users.list(),
+      await dcm.recovery.issue(),
+      await dcm.audit.list({ limit: 10 }),
+      await dcm.audit.filters(),
+      await dcm.audit.verify(),
+      await dcm.security.status(),
+    ];
   });
-  expect(refused).toEqual([
-    { ok: false, error: { code: 'forbidden' } },
-    { ok: false, error: { code: 'forbidden' } },
-  ]);
+  expect(refused).toEqual(Array(6).fill({ ok: false, error: { code: 'forbidden' } }));
+  await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
   // workstation language (French); logging in again brings English back.
@@ -667,6 +680,73 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
   await login(window, 'accueil.e2e', 'palmier-orange-port');
   await expect(window.locator('html')).toHaveAttribute('lang', 'en');
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
+  await app.close();
+});
+
+test('the administrator edits the clinic, verifies the audit trail and reviews security', async () => {
+  test.setTimeout(240_000);
+  const backupFolder = tempDir('dcm-e2e-audit-backups-');
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await stubDialogs(app, backupFolder);
+  await completeSetup(window, 'fr', async () => {
+    await window.getByTestId('setup-choose-backup-folder').click();
+    await expect(window.getByTestId('setup-backup-result')).toHaveAttribute(
+      'data-status',
+      'verified',
+      { timeout: 60_000 },
+    );
+  });
+
+  // Clinic profile: a translated field error first, then a saved change announced by a toast.
+  await window.getByRole('link', { name: /Administration/ }).click();
+  const email = window.getByLabel('Adresse e-mail');
+  await email.fill('pas-une-adresse');
+  const profile = window.locator('form', { has: email });
+  await profile.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(profile.getByText('Adresse e-mail invalide.')).toBeVisible();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await email.fill('contact@exemple.test');
+  await profile.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(window.getByTestId('toast-success')).toContainText(
+    'Informations du cabinet enregistrées.',
+  );
+
+  // Audit trail: the change appears by field name; verification on request is confirmed by
+  // the encrypted backup made during setup.
+  await window.getByRole('link', { name: /Journal d'audit/ }).click();
+  const change = window.locator('[data-testid="audit-entry"][data-action="clinic_profile.update"]');
+  await expect(change.first()).toContainText('Informations du cabinet : modification');
+  await expect(change.first()).toContainText('email');
+  await expect(change.first()).not.toContainText('contact@exemple.test');
+  await window.getByTestId('audit-verify').click();
+  await expect(window.getByTestId('audit-result')).toHaveAttribute('data-status', 'intact', {
+    timeout: 60_000,
+  });
+  const page = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: { audit: { list(q: unknown): Promise<{ ok: boolean; value: unknown }> } };
+      }
+    ).dcm;
+    return JSON.stringify(await dcm.audit.list({ limit: 100 }));
+  });
+  expect(page).toContain('"audit.verified"');
+  expect(page).not.toMatch(/[0-9a-f]{64}/);
+  expect(page).not.toContain('contact@exemple.test');
+
+  // Security overview: what the main process reports, with nothing to edit.
+  await window.getByRole('link', { name: /Sécurité/ }).click();
+  await expect(window.getByTestId('security-cipher')).toContainText('sqlcipher');
+  await expect(window.getByTestId('security-key-check')).toContainText(
+    osProtected ? 'Protection effective' : 'Protection insuffisante',
+  );
+  await expect(window.getByTestId('security-last-verification')).toContainText('Intègre');
+  await expect(window.getByTestId('security-page').locator('input, select, textarea')).toHaveCount(
+    0,
+  );
+  await window.screenshot({ path: `test-results/security-fr-${process.platform}.png` });
+  await stubDialogs(app, null);
   await app.close();
 });
 

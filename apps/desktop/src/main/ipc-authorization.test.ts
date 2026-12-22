@@ -16,10 +16,9 @@ import {
   type Permission,
   type Role,
 } from '@dcm/shared';
-import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { IPC_CHANNELS as C } from '../shared/ipc';
-import type { Database } from './db/schema';
+import type { LocalDatabase } from './db/connection';
 import { NULL_DIAGNOSTIC_LOG } from './diagnostics';
 import { createIpcDispatcher, type Access } from './ipc-dispatch';
 import { createAccessGuard, ipcRoutes } from './ipc-routes';
@@ -29,7 +28,8 @@ import { getSetupStatus, markSetupComplete, saveClinicProfile } from './services
 import { DeviceContext } from './services/device';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from './services/recovery';
 import { SessionManager } from './services/session-manager';
-import { useTestDatabase } from './test-utils';
+import { testBackupContext } from './test-fixtures/backup-context';
+import { TEST_KEY, useTempDir, useTestDatabase } from './test-utils';
 
 const EXPECTED_ACCESS: Record<string, string> = {
   [C.systemStatus]: 'public',
@@ -61,6 +61,22 @@ const EXPECTED_ACCESS: Record<string, string> = {
   [C.usersResetPassword]: 'admin.users+reauth',
   [C.roleOptionsList]: 'admin.users',
   [C.roleOptionsSet]: 'admin.users+reauth',
+  [C.appMode]: 'public',
+  [C.appRestart]: 'public',
+  [C.backupDestinations]: 'admin.backup.run',
+  [C.backupAddDestination]: 'admin.backup.run',
+  [C.backupRemoveDestination]: 'admin.backup.run+reauth',
+  [C.backupRunNow]: 'admin.backup.run',
+  [C.backupHistory]: 'admin.backup.run',
+  [C.backupVerify]: 'admin.backup.run',
+  [C.backupGetSchedule]: 'admin.backup.run',
+  [C.backupSetSchedule]: 'admin.backup.run',
+  [C.restoreChooseFile]: 'admin.backup.restore',
+  [C.restoreInspect]: 'admin.backup.restore',
+  [C.restoreStart]: 'admin.backup.restore+reauth',
+  [C.setupRestoreChooseFile]: 'setup',
+  [C.setupRestoreInspect]: 'setup',
+  [C.setupRestoreStart]: 'setup',
 };
 
 function describeAccess(a: Access): string {
@@ -135,13 +151,22 @@ function expected(access: Access, p: Principal, stale: boolean): string {
 const INVALID_ARGS = ['__invalid__', { unexpected: true }, 1, 2, 3, 4, 5, 6];
 const PASSWORD = 'olivier-sable-nuage';
 
-async function world(db: Kysely<Database>) {
+async function world(local: LocalDatabase, dataDir: () => string) {
+  const { db, raw } = local;
   configureTrustedOrigins({ devServerUrl: null });
   const device = await DeviceContext.load(db);
   let now = new Date('2026-12-21T08:00:00Z').getTime();
   const clock = () => new Date(now);
   const sessions = new SessionManager(db, device, clock);
   const guard = createAccessGuard(db, device, sessions, clock);
+  const backup = testBackupContext({
+    db,
+    raw,
+    keyHex: TEST_KEY,
+    device,
+    dataDir: dataDir(),
+    clock,
+  });
   const routes = ipcRoutes({
     db,
     device,
@@ -150,6 +175,7 @@ async function world(db: Kysely<Database>) {
     sessions,
     guard,
     clock,
+    backup,
   });
   const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard);
 
@@ -216,12 +242,17 @@ async function world(db: Kysely<Database>) {
   return { routes, outcome, setOptions, advance: (ms: number) => (now += ms) };
 }
 
-describe('IPC authorization matrix (S4)', () => {
+// Every test here builds a clinic with one account per principal, and each
+// account pays the deliberately slow password hash; the matrix tests then
+// dispatch every channel for every principal. That is ~2-4 s on a quiet
+// machine and has measured 5.8 s on a GitHub Windows runner, past Vitest's
+// 5 s default, so the suite gets an explicit budget instead.
+describe('IPC authorization matrix (S4)', { timeout: 30_000 }, () => {
   const openDb = useTestDatabase();
+  const tempDir = useTempDir();
 
   it('pins the declared access of every channel', async () => {
-    const { db } = await openDb();
-    const { routes } = await world(db);
+    const { routes } = await world(await openDb(), tempDir);
     const actual = Object.fromEntries(
       Object.entries(routes).map(([channel, r]) => [channel, describeAccess(r.access)]),
     );
@@ -236,8 +267,7 @@ describe('IPC authorization matrix (S4)', () => {
     it(`gives every principal exactly the approved outcome on every channel (${
       stale ? 'password confirmed more than 5 minutes ago' : 'just logged in'
     })`, async () => {
-      const { db } = await openDb();
-      const { routes, outcome, setOptions, advance } = await world(db);
+      const { routes, outcome, setOptions, advance } = await world(await openDb(), tempDir);
       if (stale) advance(6 * 60_000);
       const mismatches: string[] = [];
       for (const p of PRINCIPALS) {

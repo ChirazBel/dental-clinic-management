@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 2 PR 2b: encrypted backup, restore and recovery
+- Encrypted backups (`.dcmbackup`, format v1): AES-256-GCM in authenticated chunks, a new key for every backup, protected by the clinic recovery code; every byte is tamper-evident. The database snapshot inside is itself encrypted under its own random key.
+- Every backup is read back, decrypted and verified before it is reported as successful; an interrupted backup leaves only a `.partial` file, removed at the next start.
+- Backups page for administrators: backup folders (native folder picker), "Back up now", daily automatic backup at a chosen time (Tunis time) with catch-up and retry, retention 7 daily / 4 weekly / 12 monthly, history with re-verification. Offer to back up when quitting after 24 hours without a verified backup.
+- Restore with the recovery code on any computer and operating system, from the setup wizard, the Backups page (re-authentication required) or the recovery screen. The backup is fully verified before anything is replaced; the restored database gets a new encryption key and a new device identity; older schemas are migrated, newer ones refused; audit anchors checked. The swap happens at restart through a journal that completes or rolls back after a crash; previous files are kept until the next successful start.
+- Startup integrity checks (quick at every start, full weekly and after an unclean shutdown) and a recovery screen when the data cannot be opened.
+- Dashboard "Data protection" card shows the real backup state (ok / attention / critical) with the reason.
+- Setup wizard: restore an existing backup instead of creating a clinic; choose the first backup folder and make the first verified backup at the end of setup.
+- First start: the setup wizard appears only once the database encryption key has been saved by Windows or macOS and read back by a separate process (the screen shows "securing the encryption key" meanwhile, about 12 s on Windows). If the key cannot be shown to be saved within two minutes, setup stays blocked with an explanation and a Retry button. A first start interrupted by a crash or power cut no longer leaves a database the next start cannot open (T2.32).
+- Migration `0003_backup`; all new strings in French, Arabic and English; cross-OS backup/restore CI jobs; E2E and packaged-app tests for backup, restore and recovery mode.
+
 ### Added — Phase 2 PR 2a: authentication, permissions and clinic setup
 - First-run setup wizard (language, clinic profile, first administrator with optional dentist role, recovery code with custody warnings and typed confirmation). Setup can never be re-run once an account exists.
 - Individual user accounts with Argon2id password hashing (`@node-rs/argon2`), 12-character policy accepting Arabic and accented text, common-password list, login throttling with doubling lock durations, administrator unlock.
@@ -13,7 +24,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Administrator recovery with the recovery code from the login screen when no administrator can log in.
 - Administration page: users (create, roles, display name, disable/enable, reset password, unlock), assistant options, clinic profile, recovery-code rotation.
 - Per-user language and theme, with the workstation default on setup, login and lock screens.
-- Dashboard "Data protection" card for every user: recovery-code status and backup status (red until encrypted backups arrive in PR 2b).
+- Dashboard "Data protection" card for every user: recovery-code status and backup status.
 - Migration `0002_security`; all new strings in French, Arabic and English.
 
 ### Fixed / hardened — PR 2a verification pass

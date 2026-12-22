@@ -128,7 +128,17 @@ export async function checkAccess(
   }
 }
 
-export function createIpcDispatcher(routes: IpcRoutes, log: DiagnosticLog, guard: AccessGuard) {
+export interface DispatcherOptions {
+  /** Refuses a channel before anything else (e.g. once a restore is staged). */
+  gate?: (channel: string) => string | null;
+}
+
+export function createIpcDispatcher(
+  routes: IpcRoutes,
+  log: DiagnosticLog,
+  guard: AccessGuard,
+  options: DispatcherOptions = {},
+) {
   let rendererReady = false;
   return async function dispatch(
     channel: string,
@@ -141,6 +151,8 @@ export function createIpcDispatcher(routes: IpcRoutes, log: DiagnosticLog, guard
       log.record('ipc_rejected', { channel, code: 'forbidden' });
       return { ok: false, error: { code: 'forbidden' } };
     }
+    const gated = options.gate?.(channel) ?? null;
+    if (gated) return { ok: false, error: { code: gated } };
     try {
       const decision = await checkAccess(target.access, sender.webContentsId, guard);
       if (!decision.ok) {
@@ -195,7 +207,9 @@ function domainError(error: unknown): { code: string; issues?: string[] } | null
     error instanceof Error &&
     (error instanceof DomainError ||
       error.name === 'AccountError' ||
-      error.name === 'RecoveryError') &&
+      error.name === 'RecoveryError' ||
+      error.name === 'BackupError' ||
+      error.name === 'RestoreError') &&
     'code' in error &&
     typeof error.code === 'string'
   ) {

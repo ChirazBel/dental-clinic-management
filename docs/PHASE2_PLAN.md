@@ -504,3 +504,156 @@ fully tested; common-password list bundled as a data file).
 12. Prominent dashboard backup and recovery status indicator. §9a
 13. Restore across Windows and macOS with automated cross-platform tests. §6, S14
 14. Real patient data stays disabled until security and Tunisian legal review. Status line above.
+
+## 17. PR 2b implementation plan (2026-12-21, from `main` at `bdb955c`)
+
+Sections 6, 7 (step 5), 8, 9a, 12 and 13 stay the specification. This section records how PR 2b
+implements them on top of the merged PR 2a, and the decisions taken where the plan was silent.
+
+### 17.1 Starting point
+Already in `main` from PR 2a, reused unchanged:
+- **Recovery code and BMK:** `recovery_key` (two-phase rotation), Argon2id KEK, AES-256-GCM wrap
+  with AAD `dcm-bmk-v1:<keyId>`; the BMK is kept across rotations.
+- **Permissions and UI hooks:** `admin.backup.run` and `admin.backup.restore` (administrator only),
+  enforced by the dispatcher; the hidden `/backups` route; the dashboard card with its backup
+  indicator stubbed red.
+- **Audit and device identity:** `verifyAuditChain(db, anchors)` (anchor parameter unused until
+  now); per-device audit chains; `local_device`.
+- **Database layer:** forward-only migrations; the keystore (OS-protected key file); the diagnostic
+  log; the IPC dispatcher with sender checks.
+
+Nothing of PR 2a is rewritten. The changes to merged code are:
+- **Additions:** `openDatabase` sets `temp_store = MEMORY`; the keystore exports a function to
+  create an OS-protected key file for a new key.
+- **Startup:** `index.ts` gains the restore journal, the integrity check and recovery mode.
+- **Setup wizard:** gains "Restore from a backup" and step 5.
+- **Data-protection status:** returns real backup data.
+
+Spike results (SQLite3MultipleCiphers 2.x via `better-sqlite3-multiple-ciphers`):
+- `VACUUM INTO` writes a snapshot encrypted with the source key, in rollback-journal mode;
+- `PRAGMA rekey` works on it, and afterwards the old key is refused;
+- SQLite temp files are **not** encrypted, so every connection now keeps temp data in memory.
+
+### 17.2 Modules (all Electron-free and tested with Node; Electron glue stays in `index.ts`/`ipc.ts`)
+| Module | Responsibility |
+|---|---|
+| `backup/format.ts` | Container v1 (§6.3): header, STREAM chunks, part framing, writer and authenticating reader |
+| `backup/snapshot.ts` | `VACUUM INTO` → rekey to SK → `integrity_check`, table counts, audit heads |
+| `backup/backup-service.ts` | Destinations, run (snapshot → `.partial` → fsync → read-back verify → rename), records, retention, schedule, cleanup of interrupted runs |
+| `backup/retention.ts` | Pure 7/4/12 selection in Africa/Tunis calendar days, ISO weeks and months |
+| `backup/restore.ts` | Inspect, unlock (local BMK or recovery code), decrypt, verify, migrate, anchor check, new device identity, staging |
+| `backup/restore-journal.ts` | Journal and crash-safe swap of `clinic.db` + `keystore.json`, roll forward or back at startup |
+| `startup/integrity.ts` | `quick_check` every start; full `integrity_check` weekly and after an unclean shutdown (marker file) |
+| `startup/recovery-mode.ts` | Route table of the recovery screen (no database open) |
+
+### 17.3 Decisions taken here
+1. **Two files are swapped together.** The restored database is re-keyed to a **new** random key,
+   protected by the OS of the target computer. The journal therefore covers `clinic.db` (and its
+   `-wal`/`-shm`) together with `keystore.json`. The swap runs at the **next start, before the
+   database is opened**, never under an open connection.
+   - Restore stages the new files in `<data>/restore/<id>/`, writes the journal (state `ready`)
+     and asks for a restart.
+   - Until the restart, every IPC call except the restart is refused with `restart_required`, so
+     no work is entered into a database about to be replaced.
+2. **Steps of the swap.** The journal steps are idempotent:
+   `ready → old moved to <data>/pre-restore-<ts>/ → new moved in → verified (open + quick_check) → done`.
+   - A crash at any step resumes from the journal: it completes, or rolls back if the new
+     database does not open.
+   - The previous database and key are kept, still encrypted, until the next successful start
+     after a completed restore.
+3. **Destinations are chosen only through the native folder dialog** in the main process. The
+   renderer never sends a path.
+   - A destination must be an existing, writable directory (write test) outside the data
+     directory.
+   - Network folders are allowed for backup *files* only.
+   - Restore files are chosen the same way; the renderer receives an opaque handle.
+4. **Re-authentication** (password within 5 minutes) is required for restore and for removing a
+   destination. Adding a destination and "Back up now" need `admin.backup.run` only: a backup is
+   encrypted and useless without the BMK or the recovery code.
+5. **What a backup requires.** A backup needs a **confirmed** recovery code; otherwise it is
+   refused with `recovery_not_configured`.
+   - The header carries the active key's id, KDF parameters and wrapped BMK.
+   - Restoring on the same installation uses the local BMK when the key id is known (including
+     retired keys). Anywhere else, the recovery code is required, and attempts are throttled.
+6. **Audit anchors.** The manifest records each device's chain head (hash and entry count) and
+   whether the chains were valid at backup time.
+   - Restore requires the restored heads to equal the anchors (`audit_anchor_mismatch` otherwise),
+     and a chain that was valid at backup time to still be valid.
+   - A backup of an already-broken chain stays restorable: data is not held hostage. The audit
+     records it, and the restore screen says so.
+7. **New device identity** at restore (T2.17).
+   - `local_device.device_id` is regenerated. The previous id and the source device are
+     recorded in `restore.completed`, the first entry of the new device's chain.
+   - The HLC keeps its last timestamp, so it stays monotonic.
+8. **Recovery mode** (T2.11) is entered when the key file is missing or unreadable, the database
+   cannot be decrypted, `quick_check`/`integrity_check` fails, or a migration fails. It offers only
+   restore (with the recovery code), the error code and the diagnostic-log location.
+   - The missing OS protection on Linux (`os_protection_unavailable`) keeps the existing
+     error dialog.
+   - Recovery mode itself is recorded in the diagnostic log. The restore is recorded in the
+     restored database's audit log (`restore.completed`, `entry_point = recovery_screen`).
+9. **Schedule.** A daily time (default 13:00 Africa/Tunis) is checked every minute while the app
+   runs, and a missed run is caught up at start.
+   - On quit, if the last verified backup is older than 24 h, a native dialog offers "Back up now"
+     or "Skip".
+   - Retention applies to scheduled backups only, per destination. Only files this application
+     recorded are ever deleted.
+10. **Restart.** Restore returns `restartRequired`. The renderer shows a blocking "Restart now"
+    screen (`app:restart` relaunches). Closing the app instead is equivalent: the journal is applied
+    at the next start. This keeps E2E free of test-only code.
+11. **Snapshots on the main thread.** `VACUUM INTO` blocks the main process for the duration of the
+    snapshot. This is acceptable for Phase 2 database sizes (documents arrive in Phase 3 and will
+    stream from a worker); measured in tests and documented.
+
+### 17.4 Data (migration `0003_backup`, local tables, never synchronised)
+- `backup_destination` (`id`, `label`, `path`, `created_at`, `removed_at`)
+- `backup_record` (`id` = backup id, `destination_id`, `file_name`, `kind` scheduled/manual,
+  `started_at`, `completed_at`, `status` verified/failed/pruned/missing, `size`, `sha256`,
+  `error_code`, `schema_version`, `key_id`, `anchors` JSON)
+- `app_setting` keys `backup.schedule` and `integrity.last_full_check_at`
+
+### 17.5 IPC (zod-validated; responses never contain BMK, SK, DEK, keys, codes or paths of restore files)
+`data-protection:status` (now real) · `backup:list-destinations` · `backup:add-destination` ·
+`backup:remove-destination` (reauth) · `backup:run-now` · `backup:history` · `backup:verify` ·
+`backup:get-schedule` · `backup:set-schedule` · `restore:choose-file` · `restore:inspect` ·
+`restore:start` (admin: `admin.backup.restore` + reauth; setup: `setup:restore-*`, only while no
+account exists; recovery mode: `recovery-mode:*`) · `app:mode` · `app:restart`.
+All are added to the pinned authorization matrix test.
+
+### 17.6 Test evidence required before a task is marked done
+| Requirement | Evidence |
+|---|---|
+| Format, tamper detection (S10), wrong code (S11), no plaintext (S12) | unit tests on real files |
+| Backup pipeline, verify-before-success, retention, interrupted backup (S18) | integration tests; child process killed while writing |
+| Restore round trip with a different key (S13), schema compatibility (S15), anchors (S16) | integration tests |
+| Interrupted restore (S17) | child process killed at every journal step; next start completes or rolls back |
+| Startup integrity and recovery mode | integration tests; E2E (corrupted database → recovery screen → restore); packaged-app launch test on Windows/macOS (recovery mode and journal swap in the packaged build) |
+| UI, permissions, fr/ar/en | component tests, authorization matrix, catalogue parity, E2E (backup + restore through the UI, Arabic) |
+| Cross-OS (S14) | CI: each OS creates a backup; every OS restores every other OS's backup (Node integration with the real native modules) and one foreign backup through the Electron UI |
+
+### 17.7 As built (PR 2b) and deviations from this plan
+- **Built as planned:** container v1, key hierarchy, snapshot + re-key, verify-before-success, `.partial` handling, schedule with catch-up and 1-hour retry, GFS retention 7/4/12 (scheduled backups only), restore with local BMK or recovery code, anchor check, migrations in staging, new device id, journal swap with rollback, startup integrity checks, recovery mode, Backups page, three restore entry points, data-protection card states, quit prompt after 24 h without a verified backup.
+- **Setup step 5** is the "done" step of the wizard: choosing the first backup folder immediately runs and verifies the first backup (optional; the dashboard stays red until a backup exists).
+- **Recovery mode** answers every normal channel with `recovery_mode` (structured error) rather than leaving channels unregistered.
+- **Packaged-app test:** covers recovery mode (damaged database) and the full check after an unclean shutdown on Windows and macOS. The journal swap is **not** exercised in the packaged build: staging a restore there would need UI automation of the packaged app. It is covered by the E2E restore flows (built app, real DPAPI/Keychain on the Windows and macOS runners) and by SIGKILL tests at every journal state.
+- **Cross-OS (S14):** Node integration with the real native modules (`scripts/cross-os-backup.ts`): each OS creates a verified backup; each OS restores the Windows, macOS and Linux backups. The Electron UI restore in E2E uses a backup from another installation on the same OS (a second data folder), not from another OS.
+- **CI findings fixed in PR #3:** macOS temp paths are symlinks (test compared unresolved paths); Windows reports a self-kill as exit code 1, not SIGKILL (crash-test assertion); the unsigned macOS test build cannot reread its Keychain item (CI now ad-hoc signs it; release signing T9.2); Windows persists the safeStorage key to `Local State` about 12 s after the first launch (product risk T2.32, resolved below).
+- **T2.32 first start (owner's Option 2, 2026-12-21):** the wizard is held until the key is persisted and verified. The database is created as `clinic.db.firstrun`; the app's own executable is started with `--dcm-first-run-key-check=<temporary profile>` (copy of `Local State`, no window, no single-instance lock, exit code only) every 2 s for up to 120 s; on success the file becomes `clinic.db` and the normal start continues. Window modes `preparing` and `first_run_failed` (`key_not_persisted`, `key_verification_failed`, Retry restarts). An interrupted first start leaves no `clinic.db`; the next start reuses a readable key or sets an unreadable one aside. Unpackaged development builds with the plain development key skip the separate process (nothing to persist). The packaged test no longer waits for `Local State`: it kills the first start during verification instead. The key check process receives the parent's key-store switches (`--use-mock-keychain`, `--password-store`), which Playwright sets in E2E: the macOS E2E runs with Chromium's mock keychain, and the real Keychain is covered by the packaged-app test (correction to T1.14; T2.33 for packaged builds).
+- **Intel macOS** is not in the cross-OS matrix (Argon2 binary issue T2.31, a release blocker handled separately).
+
+### 17.8 Evidence (test files; counts at commit time)
+| Requirement | Tests |
+|---|---|
+| S10 tamper, S11 wrong code, S12 no plaintext | `backup/format.test.ts` (14), `backup-service.test.ts`, `restore-service.test.ts`, E2E backup bytes |
+| Verify before success, retention, schedule, destinations | `backup-service.test.ts` (18 + 1 skipped as root: read-only folder), `schedule.test.ts` (4), `backup-verify-failure.test.ts` (1) |
+| S18 interrupted backup | `backup-crash.test.ts` (3: SIGKILL during snapshot, write, verification) |
+| S13 another computer, S15 schema, S16 anchors, S17 in-process | `restore-service.test.ts` (17) |
+| S17 interrupted restore | `restore-crash.test.ts` (6: SIGKILL after each journal state, and during rollback) |
+| Startup integrity, recovery reasons | `startup-checks.test.ts` (4), E2E damaged database, packaged-app test |
+| IPC: no secret in responses, permissions, gate, recovery routes | `ipc-backup-routes.test.ts` (5), `ipc-authorization.test.ts` (16 new channels pinned) |
+| Dashboard health thresholds | `backup/health.test.ts` |
+| UI (fr/ar/en, roles, restore wizard, recovery screen, setup restore) | `backup-ui.test.tsx` (13), `App.test.tsx`, i18n parity |
+| End to end | `e2e/app.spec.ts`: backup through the UI and restore on a new installation (Arabic setup restore); damaged database → recovery screen → restore → previous files removed at the next start; receptionist refused every backup/restore channel |
+| T2.32 first start held until the key is verified | `first-run.test.ts` (14), `first-run-crash.test.ts` (5: SIGKILL before the key, during verification, before `clinic.db`; never-persisted key; simulated lazy OS key persistence with separate verification processes), `ipc-backup-routes.test.ts` (first-run routes), `first-run-ui.test.tsx` (4), E2E (diagnostic order `first_run_started` < `first_run_key_verified` < `database_opened`; first start killed, completed, killed again → login), packaged-app test (Windows, macOS) |
+| S14 cross-OS | CI jobs `backup-create` and `backup-restore` (Windows, macOS, Linux) |
+

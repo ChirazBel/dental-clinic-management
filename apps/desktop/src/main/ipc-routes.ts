@@ -25,7 +25,9 @@ import {
   type SessionView,
   type UserView,
 } from '../shared/ipc';
+import { backupHealth } from './backup/health';
 import type { Database } from './db/schema';
+import { backupRoutes, type BackupIpcContext } from './ipc-backup-routes';
 import {
   DomainError,
   route,
@@ -79,6 +81,7 @@ export interface IpcContext {
   sessions: SessionManager;
   guard: AccessGuard;
   clock?: () => Date;
+  backup: BackupIpcContext;
 }
 
 /** The access guard backed by the session manager, the setup state and the audit log. */
@@ -161,6 +164,7 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
   const none = z.tuple([]);
 
   return {
+    ...backupRoutes(ctx.backup),
     [IPC_CHANNELS.systemStatus]: route({ kind: 'public' }, none, () =>
       getSystemStatus(db, { ...ctx, deviceId: device.deviceId }),
     ),
@@ -308,10 +312,11 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     [IPC_CHANNELS.dataProtectionStatus]: route(
       { kind: 'session' },
       none,
-      async (): Promise<DataProtectionStatus> => ({
-        recovery: await recoveryStatus(db),
-        backup: { available: false, configured: false, lastSuccessAt: null },
-      }),
+      async (): Promise<DataProtectionStatus> => {
+        const recovery = await recoveryStatus(db);
+        const overview = await ctx.backup.backups.overview();
+        return { recovery, backup: backupHealth(overview, recovery.configured, clock()) };
+      },
     ),
 
     // --- Clinic profile ------------------------------------------------------------------------

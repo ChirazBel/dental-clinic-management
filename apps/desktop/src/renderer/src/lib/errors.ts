@@ -27,7 +27,47 @@ const KNOWN = new Set([
   'use_change_password',
   'setup_complete',
   'setup_required',
+  'recovery_not_configured',
+  'clinic_not_configured',
+  'no_destination',
+  'destination_invalid',
+  'destination_inside_data_dir',
+  'destination_not_writable',
+  'destination_duplicate',
+  'destination_unavailable',
+  'destination_full',
+  'busy',
+  'not_found',
+  'snapshot_failed',
+  'integrity_failed',
+  'verification_failed',
+  'backup_failed',
+  'blocked',
+  'interrupted',
+  'damaged',
+  'missing',
+  'not_a_backup',
+  'unsupported_format',
+  'corrupt_header',
+  'invalid_content',
+  'backup_too_new',
+  'recovery_code_required',
+  'audit_anchor_mismatch',
+  'migration_failed',
+  'restore_in_progress',
+  'os_protection_unavailable',
+  'restore_failed',
+  'file_not_found',
+  'restart_required',
+  'recovery_mode',
+  'first_run_pending',
+  'restart_not_required',
 ]);
+
+/** Translated message for an error code returned inside a successful result (backup runs). */
+export function codeMessage(t: TFunction, code: string | null): string {
+  return code && KNOWN.has(code) ? t(`errors.codes.${code}`) : t('errors.generic');
+}
 
 /**
  * A translated, user-facing message for a failed call. Codes only ever come from the main

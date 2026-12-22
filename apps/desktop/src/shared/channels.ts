@@ -34,6 +34,36 @@ export const IPC_CHANNELS = {
   usersUnlock: 'users:unlock',
   roleOptionsList: 'role-options:list',
   roleOptionsSet: 'role-options:set',
+
+  appMode: 'app:mode',
+  appRestart: 'app:restart',
+
+  backupDestinations: 'backup:list-destinations',
+  backupAddDestination: 'backup:add-destination',
+  backupRemoveDestination: 'backup:remove-destination',
+  backupRunNow: 'backup:run-now',
+  backupHistory: 'backup:history',
+  backupVerify: 'backup:verify',
+  backupGetSchedule: 'backup:get-schedule',
+  backupSetSchedule: 'backup:set-schedule',
+
+  restoreChooseFile: 'restore:choose-file',
+  restoreInspect: 'restore:inspect',
+  restoreStart: 'restore:start',
+
+  setupRestoreChooseFile: 'setup:restore-choose-file',
+  setupRestoreInspect: 'setup:restore-inspect',
+  setupRestoreStart: 'setup:restore-start',
+} as const;
+
+/**
+ * Channels served only in recovery mode (the database could not be opened). In that mode no
+ * other channel exists except app:mode, app:restart and preferences:get.
+ */
+export const RECOVERY_MODE_CHANNELS = {
+  chooseFile: 'recovery-mode:choose-file',
+  inspect: 'recovery-mode:inspect',
+  restore: 'recovery-mode:restore',
 } as const;
 
 /** Main → renderer notification: the session of this window changed; ask for the new state. */

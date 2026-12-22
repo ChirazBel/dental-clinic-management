@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0002_security', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0003_backup', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -48,7 +48,16 @@ export const DATA_PROTECTION: DataProtectionStatus = {
     createdAt: '2026-12-21T09:00:00Z',
     rotatedAt: null,
   },
-  backup: { available: false, configured: false, lastSuccessAt: null },
+  backup: {
+    available: true,
+    state: 'critical',
+    reason: 'no_destination',
+    configured: false,
+    lastSuccessAt: null,
+    destinations: 0,
+    availableDestinations: 0,
+    schedule: { enabled: true, time: '13:00' },
+  },
 };
 
 /** Installs a fake bridge on window.dcm; every method is a vi.fn that can be overridden. */
@@ -101,6 +110,25 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       unlock: vi.fn(unexpected),
     },
     roleOptions: { list: vi.fn(() => ok([])), set: vi.fn(unexpected) },
+    app: {
+      mode: vi.fn(() => ok({ mode: 'normal', restore: null })),
+      restart: vi.fn(() => ok(null)),
+    },
+    backup: {
+      destinations: vi.fn(() => ok([])),
+      addDestination: vi.fn(() => ok(null)),
+      removeDestination: vi.fn(() => ok(null)),
+      runNow: vi.fn(() => ok([])),
+      history: vi.fn(() => ok([])),
+      verify: vi.fn(() => ok('verified')),
+      schedule: vi.fn(() => ok({ enabled: true, time: '13:00' })),
+      setSchedule: vi.fn((s: unknown) => ok(s)),
+    },
+    restore: {
+      chooseFile: vi.fn(() => ok(null)),
+      inspect: vi.fn(unexpected),
+      start: vi.fn(unexpected),
+    },
     emitChanged: () => listener?.(),
   };
   window.dcm = bridge as unknown as DcmBridge;

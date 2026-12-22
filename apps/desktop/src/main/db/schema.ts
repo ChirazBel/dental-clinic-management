@@ -184,6 +184,38 @@ export interface RecoveryKeyTable {
   retired_at: string | null;
 }
 
+export interface BackupDestinationTable {
+  id: string;
+  label: string;
+  /** Folder chosen by an administrator through the native dialog. */
+  path: string;
+  created_at: string;
+  created_by: string | null;
+  removed_at: string | null;
+}
+
+export type BackupKind = 'scheduled' | 'manual';
+export type BackupStatus = 'running' | 'verified' | 'failed' | 'pruned' | 'missing';
+
+export interface BackupRecordTable {
+  /** The backup id (also in the file header). */
+  id: string;
+  destination_id: string;
+  file_name: string;
+  kind: BackupKind;
+  started_at: string;
+  completed_at: string | null;
+  status: BackupStatus;
+  size: number | null;
+  sha256: string | null;
+  error_code: string | null;
+  schema_version: string;
+  key_id: string | null;
+  /** JSON array of audit-chain heads { deviceId, hash, entries } recorded in the manifest. */
+  anchors: string;
+  verified_at: string | null;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
@@ -200,6 +232,8 @@ export interface Database {
   login_throttle: LoginThrottleTable;
   auth_session: AuthSessionTable;
   recovery_key: RecoveryKeyTable;
+  backup_destination: BackupDestinationTable;
+  backup_record: BackupRecordTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

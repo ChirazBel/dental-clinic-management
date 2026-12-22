@@ -19,7 +19,7 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.11 P1 Sync server skeleton (Fastify, mandatory TLS, health)
 - [x] T1.12 P1 CI on Linux/Windows/macOS; package smoke test; release workflow (unsigned)
 - [x] T1.13 P1 CI green on Windows and macOS runners (verified on the Phase 1 PR)
-- [x] T1.14 P1 macOS E2E job with real Keychain (Apple Silicon runner)
+- [x] T1.14 P1 macOS E2E job (Apple Silicon runner). Correction (2026-12-21, found while implementing T2.32): Playwright's Electron loader adds Chromium's `--use-mock-keychain`, so the macOS E2E has always run with a mock keychain, not the real Keychain. The real Keychain is exercised by the packaged-app test on macOS (first start, key check from a new process, clean and unclean restarts)
 - [ ] T1.21 P2 Launch test of the Intel (x64) macOS build (no Intel runner in CI; manual or self-hosted)
 - [x] T1.15 P0 Review: development builds isolated from the production data directory
 - [x] T1.16 P0 Review: refuse to mint a new key when the database exists without its key file
@@ -56,15 +56,18 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
 - [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21). Proposed solution and test strategy: docs/MACOS_INTEL.md
 
-### PR 2b — Encrypted backup, restore and recovery
-- [ ] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18
-- [ ] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17
-- [ ] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore
-- [ ] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30)
-- [ ] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (resolved by the key hierarchy; verified by S13/S14)
-- [ ] T2.25 P0 Cross-OS CI round trip: Windows → macOS, macOS → Windows, and Linux (S14)
-- [ ] T2.11 P1 Startup integrity check (`quick_check`; weekly `integrity_check`) and recovery screen offering restore
-- [ ] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator
+### PR 2b — Encrypted backup, restore and recovery (branch `claude/phase2b-backup-restore`)
+- [x] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18 (`format.test.ts`, `backup-service.test.ts`, `backup-crash.test.ts`, E2E)
+- [x] T2.24 P0 Restore pipeline (inspect, decrypt, re-key, migrate, anchor check, journalled atomic swap); tests S13, S15–S17 (`restore-service.test.ts`, `restore-crash.test.ts`, E2E)
+- [x] T2.16 P1 Audit-chain anchors in every backup manifest, verified on restore (S16)
+- [x] T2.17 P0 Restore issues a new device identity (SECURITY_REVIEW T30; S13 unit, E2E)
+- [x] T2.18 P1 Backups and restore independent of DPAPI/Keychain and Chromium `Local State` (key hierarchy; evidence: S13 unit, S14 CI matrix with a fake OS store, and the E2E restore on Windows (DPAPI) and macOS (Chromium's mock keychain under Playwright, see T1.14), all green on PR #3 at `109dcb7`)
+- [x] T2.25 P0 Cross-OS CI round trip (S14): `scripts/cross-os-backup.ts`, CI `backup-create`/`backup-restore`; all 9 pairs (Windows x64, macOS arm64, Linux x64 → each of them) green on PR #3 at `109dcb7`
+- [x] T2.11 P1 Startup integrity check (`quick_check`; weekly and after unclean shutdown `integrity_check`) and recovery screen offering restore (`startup-checks.test.ts`, E2E, packaged-app test)
+- [x] T2.26 P0 Setup step 5 (backup destination + first verified backup) and full dashboard backup indicator (`backup-ui.test.tsx`, `health.test.ts`, E2E)
+
+- [x] T2.32 P1 Windows first launch: Chromium writes the DPAPI-wrapped safeStorage key to `Local State` about 12 s after it is created (measured on CI); a crash in that window left a key file the next start could not decrypt. **Owner's decision (2026-12-21): Option 2**, hold the first-run wizard until the key is persisted and verified, without relaxing T29. **Done:** a new installation's database is created as `clinic.db.firstrun` and becomes `clinic.db` only after a new process (the app's own executable with a copy of `Local State` as it is on disk) has decrypted the key and opened the database; until then the window shows "securing the encryption key" and every channel but mode/restart/preferences answers `first_run_pending`; after 120 s without success setup stays blocked with an actionable error and a Retry button (`key_not_persisted` / `key_verification_failed`). An interrupted first start leaves no `clinic.db`; the next start reuses its key if readable, otherwise sets it aside as `keystore-unverified-<ts>.json` (no database exists that it could open) and starts over. Evidence: `first-run.test.ts` (14), `first-run-crash.test.ts` (5, real processes, SIGKILL before the key, during verification, before `clinic.db`; Windows-like lazily persisted OS key), `ipc-backup-routes.test.ts` (first-run routes), `first-run-ui.test.tsx` (4), E2E (setup only after `first_run_key_verified`; first start killed then completed then killed again → login), packaged-app test (first start killed during verification on Windows/macOS, next start verifies from a new process before `clinic.db` exists; Windows: `Local State` holds the key when verification succeeds). All 16 CI jobs green on PR #3 at `58656a9`: unit 339 + 1 skipped (Windows) / 340 (macOS, Linux); E2E 11/11 on Windows and macOS, 10 + 1 skipped on Linux; packaged test on Windows: first start killed with the key file written and `Local State` not yet holding the key, next start set the unreadable key aside and verified a new key from a new process 11.6 s after launch before creating `clinic.db`; macOS: verified 1.0 s after launch, key reused
+- [ ] T2.33 P1 Found while implementing T2.32 (not yet verified on a packaged build): Chromium reads key-store switches from the command line (`--use-mock-keychain` on macOS, `--password-store=basic` on Linux). If a packaged build honours them, a modified shortcut could make the database key be wrapped by a mock store instead of the OS. Proposed: a packaged build refuses to start when such a switch is present (fatal `os_protection_unavailable`, nothing created), with a packaged-app test. Needs the owner's go-ahead (outside T2.32's scope)
 
 ### PR 2c — Administration and documentation
 - [ ] T2.10 P1 Audit log viewer with filters and chain verification
@@ -135,7 +138,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 
 ## Phase 9 — Release
 - [ ] T9.1 P0 Full security review and IPC/sync penetration test
-- [ ] T9.2 P0 Code signing (Windows) and notarisation (macOS) — certificates owned by the clinic (R6)
+- [ ] T9.2 P0 Code signing (Windows) and notarisation (macOS) — certificates owned by the clinic (R6). Evidence from PR 2b CI: an unsigned macOS build (signature broken by the fuse step) cannot reread its own Keychain item at the next launch (`errSecAuthFailed`) and opens the recovery screen; release builds must be signed after the fuses are set, and the packaged-app test must run on the signed build
 - [ ] T9.3 P0 Installers for Windows and macOS from CI; upgrade test from previous version with data
 - [ ] T9.4 P1 Update strategy (offline-friendly, manual or LAN-distributed)
 - [ ] T9.5 P1 Performance and accessibility audits

@@ -1,9 +1,9 @@
 import { BrowserWindow, ipcMain, webContents, type IpcMainInvokeEvent } from 'electron';
 import { SESSION_CHANGED_EVENT } from '../shared/ipc';
 import type { DiagnosticLog } from './diagnostics';
-import { createIpcDispatcher } from './ipc-dispatch';
-import { ipcRoutes, type IpcContext } from './ipc-routes';
+import { createIpcDispatcher, type AccessGuard, type IpcRoutes } from './ipc-dispatch';
 import type { IpcSender } from './security/navigation';
+import type { SessionManager } from './services/session-manager';
 
 export type { IpcContext } from './ipc-routes';
 
@@ -18,17 +18,26 @@ function describeSender(event: IpcMainInvokeEvent): IpcSender {
   };
 }
 
-export function registerIpcHandlers(ctx: IpcContext, log: DiagnosticLog): void {
-  const routes = ipcRoutes(ctx);
-  const dispatch = createIpcDispatcher(routes, log, ctx.guard);
-  for (const channel of Object.keys(routes)) {
+export function registerIpcHandlers(
+  input: {
+    routes: IpcRoutes;
+    guard: AccessGuard;
+    gate?: (channel: string) => string | null;
+    sessions?: SessionManager;
+  },
+  log: DiagnosticLog,
+): void {
+  const dispatch = createIpcDispatcher(input.routes, log, input.guard, {
+    ...(input.gate ? { gate: input.gate } : {}),
+  });
+  for (const channel of Object.keys(input.routes)) {
     ipcMain.handle(channel, (event, ...args: unknown[]) =>
       dispatch(channel, describeSender(event), args),
     );
   }
   // Tell a window when its session changed (login, lock, expiry, disabled account…). The
   // message carries no data: the renderer asks for the new state through the checked route.
-  ctx.sessions.onChange((ownerId) => {
+  input.sessions?.onChange((ownerId) => {
     const contents = webContents.fromId(ownerId);
     if (contents && !contents.isDestroyed()) contents.send(SESSION_CHANGED_EVENT);
   });

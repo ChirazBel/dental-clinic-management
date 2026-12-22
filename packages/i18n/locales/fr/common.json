@@ -97,7 +97,42 @@
       "invalid_input": "Certaines informations saisies sont invalides.",
       "use_change_password": "Pour votre propre compte, utilisez « Changer le mot de passe » dans les paramètres.",
       "setup_complete": "Le cabinet est déjà configuré.",
-      "setup_required": "La configuration du cabinet n'est pas terminée."
+      "setup_required": "La configuration du cabinet n'est pas terminée.",
+      "recovery_not_configured": "Confirmez d'abord un code de récupération : il protège les sauvegardes.",
+      "clinic_not_configured": "La configuration du cabinet n'est pas terminée.",
+      "no_destination": "Aucun dossier de sauvegarde n'est configuré.",
+      "destination_invalid": "Ce n'est pas un dossier utilisable.",
+      "destination_inside_data_dir": "Ce dossier contient les données de l'application ou s'y trouve : choisissez un autre emplacement, de préférence un disque externe.",
+      "destination_not_writable": "L'application ne peut pas écrire dans ce dossier.",
+      "destination_duplicate": "Ce dossier est déjà configuré.",
+      "destination_unavailable": "Le dossier est inaccessible (disque débranché ou réseau indisponible).",
+      "destination_full": "Il n'y a plus assez de place dans le dossier de sauvegarde.",
+      "busy": "Une sauvegarde est déjà en cours.",
+      "not_found": "Élément introuvable.",
+      "snapshot_failed": "La copie de la base de données a échoué.",
+      "integrity_failed": "La vérification d'intégrité a échoué.",
+      "verification_failed": "La sauvegarde écrite n'a pas pu être relue correctement ; elle a été supprimée.",
+      "backup_failed": "La sauvegarde a échoué.",
+      "blocked": "Une restauration est en attente : redémarrez l'application.",
+      "interrupted": "La sauvegarde a été interrompue (fermeture ou panne).",
+      "damaged": "Le fichier de sauvegarde est endommagé ou a été modifié.",
+      "missing": "Le fichier de sauvegarde est introuvable.",
+      "not_a_backup": "Ce fichier n'est pas une sauvegarde de l'application.",
+      "unsupported_format": "Ce format de sauvegarde n'est pas pris en charge par cette version.",
+      "corrupt_header": "L'en-tête du fichier de sauvegarde est endommagé.",
+      "invalid_content": "Le contenu de la sauvegarde est incohérent ; elle ne peut pas être restaurée.",
+      "backup_too_new": "Cette sauvegarde vient d'une version plus récente de l'application.",
+      "recovery_code_required": "Le code de récupération est nécessaire pour ouvrir cette sauvegarde.",
+      "audit_anchor_mismatch": "Le journal d'audit de cette sauvegarde a été altéré ; elle ne peut pas être restaurée.",
+      "migration_failed": "La sauvegarde n'a pas pu être mise à jour vers cette version.",
+      "restore_in_progress": "Une restauration est déjà en attente : redémarrez l'application.",
+      "os_protection_unavailable": "Le système ne peut pas protéger la clé de chiffrement sur ce poste.",
+      "restore_failed": "La restauration a échoué ; les données actuelles sont inchangées.",
+      "file_not_found": "Choisissez de nouveau le fichier.",
+      "restart_required": "Redémarrez l'application pour terminer la restauration.",
+      "restart_not_required": "Aucun redémarrage n'est nécessaire.",
+      "recovery_mode": "L'application est en mode récupération : restaurez une sauvegarde.",
+      "first_run_pending": "Premier démarrage en cours : la clé de chiffrement n'est pas encore vérifiée."
     }
   },
   "admin": {
@@ -150,7 +185,6 @@
     "stepOf": "Étape {{n}} sur {{total}}",
     "welcomeTitle": "Bienvenue",
     "welcomeBody": "Configurons ce cabinet. Toutes les données restent chiffrées sur cet ordinateur ; aucune connexion Internet n'est nécessaire.",
-    "restoreLater": "La restauration d'une sauvegarde existante sera disponible avec le module de sauvegarde chiffrée, dans la prochaine version.",
     "startNew": "Configurer un nouveau cabinet",
     "profileTitle": "Le cabinet",
     "profileDescription": "Ces informations apparaîtront sur les documents du cabinet. Elles restent modifiables.",
@@ -174,8 +208,14 @@
     "createAdmin": "Créer le compte",
     "doneTitle": "Le cabinet est prêt",
     "doneBody": "La configuration est terminée. Vous pouvez maintenant créer les comptes de votre équipe.",
-    "doneBackupNote": "Les sauvegardes chiffrées arrivent dans la prochaine version ; le tableau de bord indique leur état.",
-    "openDashboard": "Ouvrir le tableau de bord"
+    "doneBackupNote": "Choisissez maintenant un dossier de sauvegarde, de préférence sur un disque externe : une sauvegarde chiffrée y sera faite chaque jour.",
+    "openDashboard": "Ouvrir le tableau de bord",
+    "restoreExisting": "Vous avez déjà une sauvegarde de ce cabinet ? Restaurez-la au lieu de configurer un nouveau cabinet.",
+    "restoreButton": "Restaurer une sauvegarde",
+    "restoreTitle": "Restaurer une sauvegarde",
+    "restoreDescription": "Choisissez le fichier de sauvegarde et saisissez le code de récupération du cabinet.",
+    "chooseBackupFolder": "Choisir un dossier de sauvegarde",
+    "backupFolderChosen": "Dossier de sauvegarde configuré : {{label}}."
   },
   "recovery": {
     "title": "Code de récupération",
@@ -208,16 +248,25 @@
     "title": "Protection des données",
     "description": "Sauvegardes et code de récupération du cabinet",
     "backupOk": "Sauvegardes à jour",
-    "backupMissing": "Aucune sauvegarde",
-    "backupDetail": "Dernière sauvegarde réussie.",
-    "backupComing": "Les sauvegardes chiffrées arrivent dans la prochaine version. En attendant, une panne de cet ordinateur entraînerait la perte des données.",
+    "backupMissing": "Sauvegardes en défaut",
     "configureBackups": "Configurer les sauvegardes",
     "tellAdministrator": "Signalez-le à l'administrateur du cabinet.",
     "recoveryOk": "Code de récupération en place",
     "recoveryMissing": "Code de récupération non confirmé",
     "recoveryCreated": "Créé le {{date}}.",
     "recoveryDetail": "Sans code confirmé, l'accès administrateur et les sauvegardes ne peuvent pas être récupérés.",
-    "manageRecovery": "Gérer le code"
+    "manageRecovery": "Gérer le code",
+    "backupAttention": "Sauvegardes à surveiller",
+    "backupReasons": {
+      "none": "Dernière sauvegarde vérifiée le {{date}}.",
+      "recovery_not_configured": "Aucun code de récupération confirmé : les sauvegardes ne peuvent pas être faites.",
+      "no_destination": "Aucun dossier de sauvegarde n'est configuré. Une panne de cet ordinateur entraînerait la perte des données.",
+      "never": "Aucune sauvegarde n'a encore réussi.",
+      "stale": "Dernière sauvegarde vérifiée le {{date}} : trop ancienne.",
+      "last_failed": "La dernière tentative a échoué. Dernière sauvegarde vérifiée le {{date}}.",
+      "destination_unavailable": "Un dossier de sauvegarde est inaccessible (disque débranché ?).",
+      "code_rotated": "Le code de récupération a changé : faites une sauvegarde avec le nouveau code."
+    }
   },
   "users": {
     "title": "Utilisateurs",
@@ -258,5 +307,119 @@
     "clinical_history_write": "Compléter les antécédents médicaux et allergies",
     "clinical_chart_write": "Mettre à jour le schéma dentaire",
     "clinical_notes_write": "Rédiger des notes cliniques"
+  },
+  "backups": {
+    "title": "Sauvegardes chiffrées",
+    "description": "Chaque sauvegarde est chiffrée, relue et vérifiée avant d'être déclarée réussie. Elle ne peut être ouverte qu'avec le code de récupération du cabinet.",
+    "destinations": {
+      "title": "Dossiers de sauvegarde",
+      "description": "Choisissez de préférence un disque externe ou une clé USB conservés hors du cabinet. Un dossier réseau peut recevoir des sauvegardes, jamais la base de données elle-même.",
+      "add": "Ajouter un dossier",
+      "labelLabel": "Nom du dossier (facultatif)",
+      "labelHint": "Par exemple « Disque USB bleu ».",
+      "empty": "Aucun dossier de sauvegarde n'est configuré.",
+      "available": "Accessible",
+      "unavailable": "Inaccessible (disque débranché ?)",
+      "remove": "Retirer",
+      "removeConfirm": "Retirer « {{label}} » ? Les fichiers déjà écrits restent dans le dossier."
+    },
+    "runNow": "Sauvegarder maintenant",
+    "running": "Sauvegarde et vérification en cours…",
+    "runSucceeded": "Sauvegarde vérifiée : {{label}}.",
+    "runFailed": "Échec vers {{label}} : {{reason}}",
+    "schedule": {
+      "title": "Sauvegarde automatique",
+      "description": "Une sauvegarde est faite chaque jour à l'heure choisie (heure de Tunis) pendant que l'application est ouverte, et rattrapée au démarrage si elle a été manquée. Conservation : 7 jours, 4 semaines, 12 mois.",
+      "enabled": "Sauvegarde quotidienne activée",
+      "time": "Heure",
+      "save": "Enregistrer l'horaire",
+      "saved": "Horaire enregistré."
+    },
+    "history": {
+      "title": "Historique",
+      "empty": "Aucune sauvegarde pour le moment.",
+      "date": "Date",
+      "destination": "Dossier",
+      "kind": "Type",
+      "status": "État",
+      "size": "Taille",
+      "kinds": {
+        "scheduled": "Automatique",
+        "manual": "Manuelle"
+      },
+      "statuses": {
+        "running": "En cours",
+        "verified": "Vérifiée",
+        "failed": "Échec",
+        "pruned": "Supprimée (conservation)",
+        "missing": "Fichier introuvable"
+      },
+      "verify": "Revérifier",
+      "verifyResults": {
+        "verified": "Le fichier est intact.",
+        "missing": "Le fichier est introuvable.",
+        "damaged": "Le fichier est endommagé."
+      },
+      "removedDestination": "Dossier retiré"
+    },
+    "restoreTitle": "Restaurer une sauvegarde",
+    "restoreDescription": "Remplace toutes les données de ce poste par celles de la sauvegarde. L'application redémarre ensuite.",
+    "quitPrompt": {
+      "title": "Sauvegarde",
+      "message": "Aucune sauvegarde vérifiée depuis plus de 24 heures. Faire une sauvegarde avant de quitter ?",
+      "backUp": "Sauvegarder maintenant",
+      "skip": "Quitter sans sauvegarder"
+    }
+  },
+  "restore": {
+    "chooseFile": "Choisir un fichier de sauvegarde",
+    "chooseAnother": "Choisir un autre fichier",
+    "file": "Fichier : {{name}}",
+    "createdAt": "Sauvegarde du {{date}}",
+    "appVersion": "Version de l’application : {{version}}",
+    "incompatible": "Cette sauvegarde vient d'une version plus récente de l'application. Mettez d'abord l'application à jour.",
+    "otherClinic": "Attention : cette sauvegarde provient d'un autre cabinet que celui configuré sur ce poste.",
+    "codeLabel": "Code de récupération",
+    "codeHint": "Le code noté lors de la configuration du cabinet (ou de son dernier changement avant cette sauvegarde).",
+    "codeNotNeeded": "Ce poste peut ouvrir cette sauvegarde sans le code de récupération.",
+    "confirmReplace": "Je comprends que toutes les données actuelles de ce poste seront remplacées par celles de la sauvegarde.",
+    "start": "Restaurer",
+    "working": "Déchiffrement et vérification de la sauvegarde…",
+    "stagedTitle": "Restauration prête",
+    "stagedBody": "La sauvegarde a été vérifiée et préparée. Elle sera mise en place au redémarrage ; les données actuelles sont conservées jusqu'à ce que la restauration réussisse.",
+    "restartNow": "Redémarrer maintenant",
+    "appliedNotice": "La sauvegarde a été restaurée. Connectez-vous avec un compte de la sauvegarde.",
+    "rolledBackNotice": "La restauration n'a pas pu être terminée : les données précédentes ont été remises en place.",
+    "cancel": "Annuler"
+  },
+  "recoveryMode": {
+    "title": "Récupération des données",
+    "description": "L'application ne peut pas ouvrir les données de ce poste. Rien n'a été effacé.",
+    "reasons": {
+      "key_unavailable": "La clé de chiffrement de ce poste est absente ou illisible (par exemple après un changement de compte Windows ou macOS).",
+      "database_unreadable": "La base de données de ce poste est illisible ou endommagée.",
+      "integrity_failed": "La vérification d'intégrité de la base de données a échoué.",
+      "migration_failed": "La mise à jour de la base de données n'a pas pu être appliquée.",
+      "restore_journal_corrupt": "Une restauration précédente a été interrompue et son journal est illisible."
+    },
+    "whatToDo": "Restaurez la dernière sauvegarde avec le code de récupération du cabinet. Si vous n'avez ni sauvegarde ni code, ne réinstallez pas l'application et contactez le support : les fichiers actuels sont conservés.",
+    "restore": "Restaurer une sauvegarde"
+  },
+  "firstRun": {
+    "preparingTitle": "Sécurisation de la clé de chiffrement",
+    "preparingBody": "Premier démarrage : l'application enregistre la clé de chiffrement de la base de données auprès du système et vérifie qu'elle peut être relue. Cela peut prendre jusqu'à une minute. La configuration s'affichera ensuite automatiquement.",
+    "failedTitle": "Configuration impossible pour le moment",
+    "failedDescription": "La clé de chiffrement de cet ordinateur n'a pas pu être vérifiée. La configuration reste bloquée pour éviter une base de données illisible.",
+    "reasons": {
+      "key_not_persisted": "Le système n'a pas enregistré la clé de chiffrement de façon durable : elle ne pourrait pas être relue au prochain démarrage.",
+      "key_verification_failed": "La clé de chiffrement enregistrée n'a pas permis d'ouvrir la base de données lors de la vérification."
+    },
+    "whatToDo": "Que faire :",
+    "stepRestart": "Cliquez sur « Réessayer » : l'application redémarre et recommence la vérification.",
+    "stepAccount": "Windows : ouvrez une session avec votre propre compte Windows (pas un profil temporaire) et vérifiez que le disque n'est pas plein.",
+    "stepKeychain": "macOS : si le système demande l'accès au trousseau, choisissez « Toujours autoriser ».",
+    "stepSupport": "Si le problème persiste, contactez le support en indiquant le code affiché ci-dessus. Ne réinstallez pas l'application et ne supprimez aucun fichier.",
+    "nothingLost": "Aucune donnée n'a encore été saisie : rien n'est perdu.",
+    "retry": "Réessayer"
   }
 }

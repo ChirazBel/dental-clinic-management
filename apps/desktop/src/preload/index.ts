@@ -1,6 +1,24 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS as C, SESSION_CHANGED_EVENT } from '../shared/channels';
-import type { DcmBridge } from '../shared/ipc';
+import {
+  IPC_CHANNELS as C,
+  RECOVERY_MODE_CHANNELS as R,
+  SESSION_CHANGED_EVENT,
+} from '../shared/channels';
+import type { DcmBridge, RestoreContext } from '../shared/ipc';
+
+const RESTORE_CHANNELS: Record<RestoreContext, { choose: string; inspect: string; start: string }> =
+  {
+    setup: {
+      choose: C.setupRestoreChooseFile,
+      inspect: C.setupRestoreInspect,
+      start: C.setupRestoreStart,
+    },
+    admin: { choose: C.restoreChooseFile, inspect: C.restoreInspect, start: C.restoreStart },
+    recovery: { choose: R.chooseFile, inspect: R.inspect, start: R.restore },
+  };
+const restoreChannels = (context: RestoreContext) =>
+  // Unknown contexts fall back to the most restricted (administrator) channels.
+  Object.hasOwn(RESTORE_CHANNELS, context) ? RESTORE_CHANNELS[context] : RESTORE_CHANNELS.admin;
 
 const bridge: DcmBridge = {
   system: { status: () => ipcRenderer.invoke(C.systemStatus) },
@@ -35,6 +53,26 @@ const bridge: DcmBridge = {
     acknowledge: (keyId, groups) => ipcRenderer.invoke(C.recoveryAcknowledge, keyId, groups),
   },
   dataProtection: { status: () => ipcRenderer.invoke(C.dataProtectionStatus) },
+  app: {
+    mode: () => ipcRenderer.invoke(C.appMode),
+    restart: () => ipcRenderer.invoke(C.appRestart),
+  },
+  backup: {
+    destinations: () => ipcRenderer.invoke(C.backupDestinations),
+    addDestination: (label) => ipcRenderer.invoke(C.backupAddDestination, label),
+    removeDestination: (id) => ipcRenderer.invoke(C.backupRemoveDestination, id),
+    runNow: () => ipcRenderer.invoke(C.backupRunNow),
+    history: () => ipcRenderer.invoke(C.backupHistory),
+    verify: (id) => ipcRenderer.invoke(C.backupVerify, id),
+    schedule: () => ipcRenderer.invoke(C.backupGetSchedule),
+    setSchedule: (schedule) => ipcRenderer.invoke(C.backupSetSchedule, schedule),
+  },
+  restore: {
+    chooseFile: (context) => ipcRenderer.invoke(restoreChannels(context).choose),
+    inspect: (context, handle) => ipcRenderer.invoke(restoreChannels(context).inspect, handle),
+    start: (context, handle, code) =>
+      ipcRenderer.invoke(restoreChannels(context).start, handle, code),
+  },
   clinic: {
     profile: () => ipcRenderer.invoke(C.clinicProfileGet),
     saveProfile: (profile) => ipcRenderer.invoke(C.clinicProfileSave, profile),

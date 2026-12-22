@@ -122,12 +122,25 @@ Append-only, hash-chained **per device** (`prev_hash` is the previous entry of t
 
 Note: password hashes never enter the sync outbox. The sync contract rejects events for local-only entities and any payload carrying secret material (SECURITY_REVIEW §5).
 
+## 2b. Implemented tables (migration `0003_backup`, Phase 2 PR 2b)
+
+Both tables are **local** (never synchronised, no `recordChange()`): destinations and backup history describe this computer's media. Changes are audited (`backup.*` actions, ids and codes only).
+
+| Table | Columns | Notes |
+|---|---|---|
+| `backup_destination` | `id` PK, `label` (1–120), `path` (1–1024), `created_at`, `created_by`, `removed_at` | Unique on `path` among active rows; removal is a soft delete (`removed_at`), files already written stay |
+| `backup_record` | `id` PK (= backup id in the file header), `destination_id` FK, `file_name`, `kind` (scheduled/manual), `started_at`, `completed_at`, `status` (running/verified/failed/pruned/missing), `size`, `sha256` (64 hex), `error_code`, `schema_version`, `key_id`, `anchors` (JSON audit heads), `verified_at` | Index (`destination_id`, `started_at`). `running` rows left by a crash become `failed`/`interrupted` at the next start; retention marks deleted files `pruned` |
+
+`app_setting` keys added: `backup.schedule` (`{enabled, time}` in Africa/Tunis, default 13:00) and `integrity.last_full_check_at`. `login_throttle` key `#recovery` also throttles recovery-code attempts during a restore.
+
+After a restore, the restored database keeps its history but: gets a new `local_device` id (HLC kept), has its `auth_session` rows deleted, marks `running` backup records `failed`, and records `restore.completed` as the first audit entry of the new device chain.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
 
 ### Phase 2 — security and administration
-Implemented in migration `0002_security` (§2a below). Still planned for PR 2b: `backup_record` (local): `id, created_at, file_name, size, sha256, kind (scheduled/manual), status, verified_at`.
+Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
 - `patient` ⇄ (field-merge): `id, file_number UNIQUE, first_name, last_name, first_name_ar, last_name_ar, sex, birth_date, phone_primary, phone_secondary, email, address, city, national_id_type (cin/passport/none), national_id, cnam_regime, cnam_number, mutual_name, guardian_patient_id NULL, guardian_name, notes_admin, search_text` (normalised, for search).
@@ -216,6 +229,18 @@ create table server_audit (
 
 The server never updates or deletes `sync_event` rows; compaction (snapshots) is a later optimisation.
 
-## 5. Backup format (Phase 2)
+## 5. Backup format v1 (Phase 2, implemented)
 
-An encrypted archive containing a consistent SQLite snapshot (`VACUUM INTO` / backup API), the documents directory and a manifest (`app version, schema version, device id, created_at, sha256 of each part`). Encrypted with a backup key derived from a recovery passphrase held by the clinic owner (so a backup can be restored on a new computer even when the original OS-protected key is lost). Restore verifies hashes and schema version before replacing data.
+File `dcm-backup-YYYYMMDDTHHMMSSZ-<8 hex>.dcmbackup` (`backup/format.ts`):
+
+```
+magic "DCMBKP\0\1" (8 bytes) | header length u32 BE | header (canonical JSON, ≤ 64 KiB)
+| encrypted stream: chunks of ≤ 1 MiB, each AES-256-GCM ciphertext ‖ 16-byte tag
+```
+
+- **Header** (strict schema): format version, backup id, clinic id, source device id, created_at, app and schema versions, `key_id` of the recovery key, Argon2id parameters and salt, the BMK wrapped by the recovery-code KEK, the 8-byte nonce prefix, the chunk size, and the per-backup DEK wrapped by the BMK. `H` = SHA-256 of the canonical JSON of every header field except the wrapped DEK; the DEK wrap is bound to it (AAD `dcm-dek-v1:` ‖ H), so changing any header field makes the DEK unrecoverable.
+- **Stream**: chunk `i` uses nonce = prefix ‖ u32 `i` and AAD = H ‖ u64 `i` ‖ last-chunk flag, so reordering, truncation, appending and header substitution are detected.
+- **Plaintext of the stream**: framed parts; the first is `manifest.json` (≤ 1 MiB: backup and clinic ids, created_at, schema version, snapshot key SK, size and SHA-256 of each part, table row counts, per-device audit heads and chain validity), then `database.sqlite`, the SQLCipher snapshot encrypted under SK.
+- **Keys**: recovery code → Argon2id → KEK → BMK (also stored raw inside the encrypted database, `recovery_key.bmk`) → DEK. The database key of the source computer is never in a backup.
+- **Restore** refuses unknown formats, newer schemas, tampered content, a wrong code and anchor mismatches before touching the live database; then re-keys the snapshot to a new key, migrates it, and swaps it in through the restore journal (`backup/restore-journal.ts`).
+- Documents (Phase 3) will be added as further parts.

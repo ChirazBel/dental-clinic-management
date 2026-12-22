@@ -1,44 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useTempDir } from '../test-utils';
-import { KeystoreError, loadOrCreateDatabaseKey, type OsCredentialProtection } from './keystore';
-
-/**
- * Reversible fake of Electron's asynchronous safeStorage API. `generation` simulates an OS
- * key rotation: ciphertext from an older generation still decrypts but asks to be re-encrypted,
- * like Electron's `shouldReEncrypt`.
- */
-function fakeOs(
-  options: {
-    available?: boolean;
-    backend?: string;
-    generation?: number;
-    failEncrypt?: boolean;
-  } = {},
-): OsCredentialProtection & { encryptCalls: number } {
-  const generation = options.generation ?? 1;
-  const os = {
-    encryptCalls: 0,
-    isAsyncEncryptionAvailable: () => Promise.resolve(options.available ?? true),
-    encryptStringAsync: (s: string) => {
-      os.encryptCalls += 1;
-      if (options.failEncrypt) return Promise.reject(new Error('os failure'));
-      return Promise.resolve(Buffer.from(`g${generation}:${s}`).reverse());
-    },
-    decryptStringAsync: (b: Buffer) => {
-      const text = Buffer.from(b).reverse().toString();
-      const match = /^g(\d+):(.*)$/.exec(text);
-      if (!match) return Promise.reject(new Error('cannot decrypt'));
-      return Promise.resolve({
-        shouldReEncrypt: Number(match[1]) < generation,
-        result: match[2]!,
-      });
-    },
-    ...(options.backend ? { getSelectedStorageBackend: () => options.backend! } : {}),
-  };
-  return os;
-}
+import { fakeOs, useTempDir } from '../test-utils';
+import { KeystoreError, loadOrCreateDatabaseKey, writeProtectedKeyFile } from './keystore';
 
 describe('database keystore', () => {
   const tempDir = useTempDir();
@@ -219,5 +183,32 @@ describe('database keystore', () => {
     }).catch((e: unknown) => e);
     expect(error).toMatchObject({ code: 'corrupt_key_file' });
     expect(String((error as Error).message)).not.toContain(hex);
+  });
+
+  it('writes a key file for a given key that loads back, refusing invalid keys', async () => {
+    const dir = tempDir();
+    const file = join(dir, 'staged.json');
+    const hex = 'cd'.repeat(32);
+    expect(
+      await writeProtectedKeyFile({ file, os: fakeOs(), allowInsecureDevKey: false, hex }),
+    ).toBe('os');
+    expect(readFileSync(file, 'utf8')).not.toContain(hex);
+    const loaded = await loadOrCreateDatabaseKey({
+      file,
+      os: fakeOs(),
+      allowInsecureDevKey: false,
+    });
+    expect(loaded.hex).toBe(hex);
+    await expect(
+      writeProtectedKeyFile({ file, os: fakeOs(), allowInsecureDevKey: false, hex: 'zz' }),
+    ).rejects.toMatchObject({ code: 'corrupt_key_file' });
+    await expect(
+      writeProtectedKeyFile({
+        file: join(dir, 'other.json'),
+        os: fakeOs({ available: false }),
+        allowInsecureDevKey: false,
+        hex,
+      }),
+    ).rejects.toMatchObject({ code: 'os_protection_unavailable' });
   });
 });

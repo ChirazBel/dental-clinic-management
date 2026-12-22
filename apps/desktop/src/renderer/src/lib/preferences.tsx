@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import type { SessionView, ThemePreference, UiPreferences } from '../../../shared/ipc';
+import type { AppModeView, SessionView, ThemePreference, UiPreferences } from '../../../shared/ipc';
 import { call } from './bridge';
 import { useSession } from './session';
 
@@ -161,6 +161,29 @@ export async function loadInitialState(): Promise<{
   const i18n = await createI18n(preferences.language);
   applyDocumentPreferences(preferences, systemPrefersDark());
   return { session, i18n };
+}
+
+/** The application mode (normal, recovery, restart required) decides what is rendered. */
+export async function loadAppMode(): Promise<AppModeView> {
+  try {
+    return await call(window.dcm.app.mode());
+  } catch {
+    return { mode: 'normal', restore: null };
+  }
+}
+
+/** i18n for the recovery screen: workstation defaults only (no database may be readable). */
+export async function loadRecoveryState(): Promise<{ i18n: I18nInstance }> {
+  let preferences: UiPreferences = { language: 'fr', theme: 'system' };
+  try {
+    preferences = await call(window.dcm.preferences.get());
+  } catch {
+    // defaults
+  }
+  const i18n = await createI18n(preferences.language);
+  applyDocumentPreferences(preferences, systemPrefersDark());
+  document.title = i18n.t('app.name');
+  return { i18n };
 }
 
 export function intlLocale(language: Language): string {

@@ -90,7 +90,7 @@ Events received from the server, keyed by `event_id` so re-delivery is a no-op.
 | error_code | TEXT NULL | |
 
 ### `audit_log`
-Append-only, hash-chained **per device** (`prev_hash` is the previous entry of the same `device_id`), so entries received from other computers can interleave without breaking any chain. `UPDATE`/`DELETE` are blocked by triggers; `hash = SHA-256(canonical(fields) incl. prev_hash)`; each device's first entry links to 64 zeros. Truncation of the newest entries is detected only against an anchor (latest hash) kept outside the database. Indexes: `(device_id, seq)`, `(entity_type, entity_id)`. `details` holds identifiers and field names only — never patient data values.
+Append-only, hash-chained **per device** (`prev_hash` is the previous entry of the same `device_id`), so entries received from other computers can interleave without breaking any chain. `UPDATE`/`DELETE` are blocked by triggers; `hash = SHA-256(canonical(fields) incl. prev_hash)`; each device's first entry links to 64 zeros. Truncation of the newest entries is detected only against an anchor (latest hash) kept outside the database. Indexes: `(device_id, seq)`, `(entity_type, entity_id)`. `details` holds identifiers and field names only — never patient data values. Since PR 2c, `backup.created` details also carry `anchors_sha256`, the SHA-256 of the canonical anchors stored in that backup's `backup_record` (checked by the audit verification; never displayed). Only allow-listed detail fields are shown in the audit viewer (`shared/audit-actions.ts`).
 
 | Column | Type |
 |---|---|

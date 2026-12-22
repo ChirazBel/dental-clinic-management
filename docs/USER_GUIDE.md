@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.2 — phase 2 (comptes, sauvegardes chiffrées et restauration). Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Le guide complet de l'administrateur (gestion des comptes, garde du code de récupération) arrive avec la PR 2c.
+> Version 0.3 — phase 2 terminée côté logiciel (comptes et rôles, sauvegardes chiffrées et restauration, administration, journal d'audit). Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -14,61 +14,144 @@ Avant d'afficher l'assistant de configuration, l'application vérifie que le sys
 
 L'application fonctionne **sans connexion Internet**. Le bandeau en bas de la fenêtre le rappelle : « Mode hors ligne : toutes les fonctions locales restent disponibles ».
 
-## 2. Écran principal
+## 2. Comptes, connexion et verrouillage
 
-- **Menu de gauche** (à droite en arabe) : accès aux modules. Les modules marqués d'un badge « P2 », « P3 », etc. sont en préparation ; leur page indique la phase prévue et ne permet aucune saisie.
-- **En-tête** : titre de la page, choix rapide de la langue (FR · ع · EN) et bouton de changement de thème clair/sombre.
+### 2.1 Un compte par personne
+Chaque membre du cabinet a **son propre compte** (identifiant et mot de passe). Ne partagez jamais un compte : le journal d'audit enregistre qui a fait quoi. Les comptes sont créés par un administrateur (§5.1).
+
+Rôles (un compte peut en avoir plusieurs) :
+
+| Rôle | Peut |
+|---|---|
+| **Dentiste** | dossiers cliniques, plans de traitement, facturation et rapports financiers |
+| **Assistant(e) dentaire** | consulter les dossiers cliniques, documents et stock ; écrire en clinique selon les options choisies par l'administrateur |
+| **Secrétaire / accueil** | patients, coordonnées, rendez-vous, factures et encaissements ; aucun accès clinique |
+| **Administrateur** | comptes, paramètres, journal d'audit, sauvegardes et code de récupération ; aucun accès clinique à lui seul |
+
+Le menu n'affiche que les pages autorisées pour vos rôles ; l'application vérifie de toute façon chaque action.
+
+### 2.2 Se connecter
+- Saisissez votre identifiant et votre mot de passe puis **Se connecter**.
+- Après **5 essais erronés**, le compte est bloqué **1 minute**, puis le blocage double à chaque nouvel échec, jusqu'à **30 minutes**. Un administrateur peut débloquer le compte (§5.1).
+- **Mot de passe oublié ?** Demandez à un administrateur de le réinitialiser. Si **aucun administrateur** ne peut plus se connecter : lien « Aucun administrateur ne peut se connecter ? Utiliser le code de récupération » (voir le guide de récupération).
+- À la première connexion avec un mot de passe provisoire, l'application demande d'en choisir un nouveau.
+
+### 2.3 Mot de passe
+- **Au moins 12 caractères** (128 au maximum). Les lettres arabes et accentuées sont acceptées. Une phrase de plusieurs mots est la plus facile à retenir.
+- Refusés : mots de passe trop courants, trop répétitifs, contenant l'identifiant ou le nom du cabinet.
+- Pour le changer : **Paramètres → Changer le mot de passe**.
+
+### 2.4 Verrouillage et fin de session
+- La session se **verrouille après 5 minutes d'inactivité** de l'ordinateur, et immédiatement quand l'ordinateur est verrouillé ou mis en veille. L'écran verrouillé n'affiche que votre nom ; **Déverrouiller** demande votre mot de passe. **Changer d'utilisateur** ferme votre session.
+- Une session dure **12 heures au maximum** ; il faut ensuite se reconnecter.
+- Pour les actions sensibles (restauration, nouveau code de récupération, changement de rôles, réinitialisation du mot de passe d'un autre utilisateur, retrait d'un dossier de sauvegarde), l'application demande de **confirmer votre mot de passe** s'il n'a pas été saisi dans les 5 dernières minutes.
+- Le bouton de déconnexion se trouve en haut à droite (à gauche en arabe).
+
+## 3. Écran principal
+
+- **Menu de gauche** (à droite en arabe) : accès aux modules autorisés pour vos rôles. Les modules marqués d'un badge « P3 », « P4 », etc. sont en préparation ; leur page indique la phase prévue et ne permet aucune saisie.
+- **En-tête** : titre de la page, choix rapide de la langue (FR · ع · EN), thème clair/sombre, nom de l'utilisateur connecté, boutons de verrouillage et de déconnexion.
+- **Notifications** : la confirmation d'une action (« Informations du cabinet enregistrées. ») s'affiche quelques secondes en bas de l'écran ; un message d'erreur reste affiché jusqu'à ce que vous le fermiez. Les lecteurs d'écran les annoncent.
 - **Tableau de bord** : date du jour (heure de Tunis) et état du poste de travail :
   - base de données locale et version du schéma ;
   - chiffrement au repos ;
   - identifiant unique du poste (utilisé plus tard pour la synchronisation) ;
   - synchronisation (pas encore configurable) et nombre de modifications en attente d'envoi ;
-  - version de l'application.
+  - version de l'application ;
+  - **Protection des données** (état des sauvegardes et du code de récupération, §8.4).
 
-## 3. Paramètres
+## 4. Paramètres
 
 Menu **Paramètres** :
 
 - **Langue de l'interface** : Français, العربية ou English. Le changement est immédiat, sans redémarrage. En arabe, toute l'interface passe de droite à gauche.
 - **Thème** : Clair, Sombre ou Système (suit le réglage de Windows/macOS).
 
-Ces préférences sont enregistrées sur ce poste et conservées après redémarrage. À partir de la phase 2, elles seront propres à chaque utilisateur.
+- **Changer le mot de passe** (§2.3).
 
-## 4. Sauvegardes chiffrées
+La langue et le thème sont **propres à chaque utilisateur** : ils reviennent à chaque connexion. L'écran de connexion garde la langue choisie pour le poste lors de la configuration.
+
+## 5. Administration
+
+Menu **Administration** (administrateurs).
+
+### 5.1 Utilisateurs
+- **Ajouter un utilisateur** : nom affiché, identifiant (3 à 32 caractères : lettres latines minuscules, chiffres, point, tiret, tiret bas), mot de passe provisoire et rôles. Communiquez le mot de passe provisoire **en personne** ; l'utilisateur devra le changer à sa première connexion.
+- Pour chaque compte : modifier le nom affiché ou les rôles, **Réinitialiser le mot de passe** (nouveau mot de passe provisoire), **Débloquer** un compte bloqué après des essais erronés, **Désactiver** / **Réactiver**. Un compte désactivé ne peut plus se connecter ; sa session en cours se ferme. Les comptes ne sont jamais supprimés, pour que le journal d'audit reste lisible.
+- Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire. L'application refuse toute modification qui laisserait le cabinet sans administrateur actif.
+
+### 5.2 Droits cliniques de l'assistant(e)
+Choisissez ce que les comptes assistant(e) peuvent écrire en aidant au traitement (antécédents, schéma dentaire, notes cliniques). L'assistant(e) n'a jamais accès aux rapports financiers, à l'administration des utilisateurs ni aux sauvegardes.
+
+### 5.3 Informations du cabinet
+Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, téléphone, e-mail, matricule fiscal et numéro de convention CNAM. Les erreurs (e-mail invalide, caractères non autorisés dans le téléphone, texte trop long) s'affichent sous le champ concerné avant l'enregistrement. Chaque modification est inscrite au journal d'audit avec **le nom des champs modifiés, jamais leur contenu**.
+
+### 5.4 Code de récupération
+**Générer un nouveau code de récupération** remplace le code du cabinet (confirmation du mot de passe demandée). Lisez d'abord le guide de récupération : après un changement de code, **faites tout de suite une sauvegarde** (§8.3), car les anciennes sauvegardes restent protégées par l'ancien code.
+
+## 6. Sécurité
+
+Menu **Sécurité** (administrateurs). Cette page est **en lecture seule** : elle montre la configuration réellement en vigueur sur cet ordinateur, relue à chaque ouverture et avec **Vérifier à nouveau**. Les règles sont fixées par le logiciel et ne peuvent pas être assouplies.
+
+- **Protection des données** : chiffrement de la base, protection de la clé par le système (Windows : compte utilisateur ; macOS : trousseau) et **résultat d'un contrôle fait à l'instant** (le système chiffre puis déchiffre un test). « Protection insuffisante » indique la raison ; contactez alors le support et n'utilisez pas l'ordinateur pour de vraies données.
+- **Règles en vigueur** : longueur des mots de passe, méthode de stockage des mots de passe, blocage après échecs, verrouillage après inactivité, durée maximale de session, durée de validité d'une confirmation de mot de passe.
+- **Code de récupération** : configuré ou non, dates de création et de remplacement. **Le code lui-même n'est jamais affiché.**
+- **Comptes et journal** : comptes actifs, administrateurs, comptes bloqués, mots de passe provisoires, et date et résultat de la dernière vérification du journal.
+
+## 7. Journal d'audit
+
+Menu **Journal d'audit** (administrateurs). Le journal enregistre les connexions et échecs de connexion, verrouillages, refus d'accès, sauvegardes, restaurations, opérations sur le code de récupération, vérifications du journal et toutes les modifications de données. Il ne contient **que des identifiants et des noms de champs, jamais les valeurs saisies** (pas de nom de patient, pas de mot de passe). Il ne peut être ni modifié ni effacé depuis l'application.
+
+### 7.1 Consulter
+- Les entrées les plus récentes s'affichent en premier ; **Afficher les entrées plus anciennes** charge la suite.
+- Filtres : dates (jours de Tunis), utilisateur (ou « Système » pour les opérations automatiques), type d'action (connexions et accès, sauvegardes, restaurations, code de récupération, vérifications du journal, modifications de données) et, si plusieurs ordinateurs ont écrit dans le journal, ordinateur.
+- La colonne **Détails** affiche les informations autorisées (par exemple les champs modifiés). « Détails non affichés : N » signale des informations que la page n'affiche pas par sécurité.
+- Ouvrir ou filtrer le journal n'est pas enregistré dans le journal.
+
+### 7.2 Vérifier l'intégrité
+**Vérifier maintenant** contrôle que le journal n'a pas été modifié, raccourci ou remplacé, en le comparant aux sauvegardes chiffrées (branchez le disque de sauvegarde avant). Chaque vérification est elle-même inscrite au journal.
+
+- **Journal intègre, confirmé par les sauvegardes** : tout concorde ; la date de la sauvegarde la plus récente utilisée est indiquée.
+- **Journal cohérent, mais non confirmé** : aucune sauvegarde n'existe encore, ou les fichiers de sauvegarde récents sont introuvables (disque débranché). Faites une sauvegarde ou branchez le disque, puis vérifiez à nouveau.
+- **Altération du journal détectée** : la raison et la date de la première entrée concernée s'affichent. **Ne modifiez rien sur l'ordinateur, conservez toutes les sauvegardes et prévenez le responsable du cabinet** : une altération peut signaler un accès non autorisé.
+
+Limite : les entrées postérieures à la dernière sauvegarde ne peuvent être contrôlées que pour leur cohérence interne, jusqu'à la sauvegarde suivante. Des sauvegardes régulières renforcent donc aussi la protection du journal.
+
+## 8. Sauvegardes chiffrées
 
 Menu **Sauvegardes** (administrateurs uniquement ; les autres utilisateurs voient l'état des sauvegardes sur le tableau de bord et doivent prévenir l'administrateur).
 
-### 4.1 Principe
+### 8.1 Principe
 - Chaque sauvegarde est un fichier `dcm-backup-AAAAMMJJTHHMMSSZ-xxxxxxxx.dcmbackup`, **entièrement chiffré**. Il ne peut être ouvert qu'avec le **code de récupération** du cabinet (ou par l'installation qui l'a créé).
 - Une sauvegarde n'est déclarée réussie qu'**après avoir été relue, déchiffrée et vérifiée** en entier. Un fichier inachevé (coupure de courant, disque débranché) porte l'extension `.partial` ; il est ignoré puis supprimé automatiquement.
 - Toute modification d'un fichier de sauvegarde (même d'un seul octet) est détectée : le fichier est alors refusé.
 - Aucune sauvegarde n'est envoyée sur Internet.
 
-### 4.2 Choisir un dossier de sauvegarde
+### 8.2 Choisir un dossier de sauvegarde
 - À la fin de la configuration du cabinet, **Choisir un dossier de sauvegarde** ajoute le premier dossier et fait immédiatement une première sauvegarde vérifiée.
 - Ensuite : **Sauvegardes → Dossiers de sauvegarde → Ajouter un dossier**. Préférez un **disque externe ou une clé USB** rangés hors du cabinet. Un dossier réseau peut recevoir des sauvegardes, jamais la base de données elle-même.
 - Le dossier des données de l'application ne peut pas servir de dossier de sauvegarde.
 - Retirer un dossier demande de confirmer son mot de passe ; les fichiers déjà écrits restent dans le dossier.
 
-### 4.3 Sauvegarde automatique et manuelle
+### 8.3 Sauvegarde automatique et manuelle
 - **Sauvegarder maintenant** fait une sauvegarde vérifiée dans chaque dossier accessible.
 - La sauvegarde automatique a lieu **chaque jour à l'heure choisie** (heure de Tunis, 13:00 par défaut) tant que l'application est ouverte ; si l'heure est passée alors que l'application était fermée, elle est faite au démarrage suivant. Un échec est retenté une heure plus tard.
 - Conservation des sauvegardes automatiques : **7 quotidiennes, 4 hebdomadaires, 12 mensuelles** par dossier. Les sauvegardes manuelles ne sont jamais supprimées automatiquement.
 - À la fermeture, si la dernière sauvegarde vérifiée a plus de 24 heures, l'application propose d'en faire une.
 - L'**historique** indique pour chaque sauvegarde son état (vérifiée, échouée, supprimée par la conservation, fichier introuvable) ; **Vérifier à nouveau** relit un fichier existant.
 
-### 4.4 Tableau de bord : « Protection des données »
+### 8.4 Tableau de bord : « Protection des données »
 - **Vert** : une sauvegarde vérifiée de moins de 26 heures.
 - **Orange** : dernière sauvegarde entre 26 et 72 heures, dernière tentative échouée, dossier inaccessible (disque débranché ?) ou code de récupération changé depuis la dernière sauvegarde.
 - **Rouge** : aucun dossier, aucune sauvegarde réussie, plus de 72 heures sans sauvegarde, ou code de récupération non confirmé.
 
-## 5. Restaurer une sauvegarde
+## 9. Restaurer une sauvegarde
 
 La restauration **remplace toutes les données de cet ordinateur** par celles de la sauvegarde. Trois points d'entrée :
 
 1. **Nouvel ordinateur ou réinstallation** : au premier lancement, **Restaurer une sauvegarde** (au lieu de configurer un nouveau cabinet).
 2. **Administrateur** : **Sauvegardes → Restaurer une sauvegarde** (confirmation du mot de passe demandée).
-3. **Écran de récupération** : affiché automatiquement si les données ne peuvent pas être ouvertes (voir §6).
+3. **Écran de récupération** : affiché automatiquement si les données ne peuvent pas être ouvertes (voir §10).
 
 Étapes : choisir le fichier `.dcmbackup` → vérifier la date et la version affichées → saisir le **code de récupération** (demandé si cet ordinateur ne connaît pas la sauvegarde ; majuscules et minuscules indifférentes) → cocher la confirmation → **Restaurer** → **Redémarrer maintenant**.
 
@@ -78,7 +161,7 @@ La restauration **remplace toutes les données de cet ordinateur** par celles de
 - Les sauvegardes faites sous Windows se restaurent sous macOS et inversement.
 - Après plusieurs codes erronés, la saisie est bloquée quelques minutes.
 
-## 6. Écran de récupération
+## 10. Écran de récupération
 
 Au démarrage, l'application vérifie l'intégrité de la base (vérification rapide à chaque démarrage, complète une fois par semaine et après un arrêt brutal). Si les données ne peuvent pas être utilisées, l'écran **Récupération des données** s'affiche au lieu de l'application, avec la raison :
 
@@ -88,10 +171,10 @@ Au démarrage, l'application vérifie l'intégrité de la base (vérification ra
 - échec de la mise à jour de la base ;
 - restauration précédente interrompue dont le journal est illisible.
 
-**Rien n'est effacé.** La seule action proposée est de restaurer la dernière sauvegarde avec le code de récupération (§5). Sans sauvegarde ni code, ne réinstallez pas l'application et contactez le support : les fichiers actuels sont conservés.
+**Rien n'est effacé.** La seule action proposée est de restaurer la dernière sauvegarde avec le code de récupération (§9). Sans sauvegarde ni code, ne réinstallez pas l'application et contactez le support : les fichiers actuels sont conservés.
 
 Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_protection_unavailable`), l'application affiche un message puis se ferme sans rien modifier : contactez le support technique.
 
-## 7. Ce qui n'existe pas encore
+## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs, et aucun module de gestion (patients, rendez-vous, dossiers dentaires, finances, documents, stock). Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Le journal d'audit sera consultable avec la PR 2c.
+Pas de synchronisation entre ordinateurs, et aucun module de gestion (patients, rendez-vous, dossiers dentaires, finances, documents, stock). Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).

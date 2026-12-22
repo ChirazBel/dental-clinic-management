@@ -657,3 +657,34 @@ All are added to the pinned authorization matrix test.
 | T2.32 first start held until the key is verified | `first-run.test.ts` (14), `first-run-crash.test.ts` (5: SIGKILL before the key, during verification, before `clinic.db`; never-persisted key; simulated lazy OS key persistence with separate verification processes), `ipc-backup-routes.test.ts` (first-run routes), `first-run-ui.test.tsx` (4), E2E (diagnostic order `first_run_started` < `first_run_key_verified` < `database_opened`; first start killed, completed, killed again → login), packaged-app test (Windows, macOS) |
 | S14 cross-OS | CI jobs `backup-create` and `backup-restore` (Windows, macOS, Linux) |
 
+
+## 18. PR 2c as built (plan approved 2026-12-22, from `main` at `9abe3ed`)
+
+### 18.1 Owner's decisions applied
+1. **Security settings are read-only.** The approved policy stays fixed in code; the page displays it with the live configuration. There is no settings table and no write channel.
+2. **T2.14 bundle analysis** moved to Phase 9.
+3. **Audit trail of the viewer:** only explicit verifications are recorded (`audit.verified`), not page openings, listings or filters.
+4. **Build-only advisories:** no non-breaking electron-builder upgrade exists, so they are accepted one by one in `.github/audit-allowlist.json` with reason, mitigation and expiry; `npm audit fix --force` was not used.
+5. **Recovery guide** in fr/ar/en, Arabic marked pending native review.
+
+### 18.2 Differences from the plan's names
+- IPC channels as built: `clinic:profile-get` / `clinic:profile-save` (§11 said `clinic:get/update`; they existed since PR 2a and are unchanged); `audit:list`, `audit:filters` (users and devices for the filters), `audit:verify`; `security:status` (new, read-only). There is no `settings:*` channel.
+- `admin.audit` guards the three audit channels; `admin.settings` guards the profile and the security page; both are administrator-only (§3.4, unchanged).
+
+### 18.3 Design as built
+- **Anchored verification** (`backup/audit-integrity.ts`): backup records ↔ `backup.created` entries (with a new `anchors_sha256` digest in the entry) ↔ the manifests of the newest 3 backup files per device in active destinations (manifest-only decryption, `readBackupManifest`) ↔ the re-hashed chains, each anchor at its position. Problem codes: `broken_link`, `hash_mismatch`, `anchor_missing`, `anchor_record_invalid`, `anchor_record_mismatch`, `backup_record_missing`, `backup_entry_missing`. Results `intact`, `intact_unconfirmed` (`no_backups`, `files_unavailable`) or `broken`. Limits in SECURITY_REVIEW §4e.
+- **Viewer** (`services/audit-review.ts`): newest first, `before` cursor, at most 100 per page; filters from/to (Tunis days), user (or system), action group (`auth`, `backup`, `restore`, `recovery`, `audit`, `data`), device, entity type. Details pass an allow-list by kind (`shared/audit-actions.ts`); `anchors_sha256` is internal and never shown.
+- **Security status** (`services/security-status.ts`): policy from the enforcing constants, `PRAGMA cipher`, live `assessOsProtection` probe (none with the development key), launch-guard state, recovery state, account counts, last verification.
+- **Renderer:** `components/ui/toast.tsx` (polite successes dismissed after 5 s, assertive persistent errors, at most 3), `lib/validation.ts` (shared zod schemas → translated keys; zod jitless under the CSP), pages `AuditLogPage` and `SecurityPage`, navigation entries Security and Audit log.
+- **CI:** job `audit` (`npm run audit:gate`), Dependabot weekly for npm and GitHub Actions.
+- No migration: the PR adds no table or column.
+
+### 18.4 Evidence (test files; counts at commit time)
+| Requirement | Tests |
+|---|---|
+| Tampering, deletion, truncation, missing anchors, rewritten or removed records, damaged files, foreign and abandoned backups ignored, no secret in results | `backup/audit-integrity.test.ts` (18) |
+| Viewer: allow-listed details, paging, filters, Tunis day ranges, query validation, every action labelled | `services/audit-review.test.ts`, `services/audit.test.ts` (batching, position anchors), `backup/format.test.ts` (manifest-only reader) |
+| RBAC, verification recorded only on verify, security status values and live probe, no write path, profile audited by field names | `ipc-admin-routes.test.ts` (7), `ipc-authorization.test.ts` (4 channels pinned) |
+| Toasts, validation, audit and security pages in fr/ar/en, RTL, read-only page, label coverage | `admin-2c-ui.test.tsx` (27), `SetupWizard.test.tsx` |
+| Audit gate | `scripts/audit-gate.test.mjs` (8) |
+| End to end | `e2e/app.spec.ts`: profile field error and toast, change in the trail by field name, verification `intact`, no 64-hex in bridge responses, security page values with no input; receptionist refused all audit and security channels through the bridge |

@@ -208,6 +208,21 @@ Recommendation at review: READY AFTER FIXES. Each finding, its fix and its regre
 
 Not fixed here, tracked: real macOS Keychain on the security page in E2E (the packaged app refuses the debugging protocol by design, T2.33, and unpackaged macOS E2E must use the development keystore because Playwright adds the mock keychain), T2.35; per-field value enums for detail codes, T2.36.
 
+## 4g. Controls implemented in Phase 3: patient register (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Reading needs `patient.admin.read`, writing `patient.admin.write`, checked on every call; an administrator without a clinic role has neither | `ipc-authorization.test.ts` (generated matrix) |
+| Patient rows and the search index (names, phones, ID numbers) exist only inside the encrypted database and encrypted backups | E2E scans `clinic.db` and its WAL for the patient's name, phone and normalised name |
+| The audit log records which fields changed, never their values; search text is not logged and not put in the page address | `services/patients.test.ts`, `patients-ui.test.tsx` |
+| Search text cannot carry FTS5 operators: only letters and digits reach the expression, which is a bound parameter | `packages/shared/src/patients/text.test.ts` |
+| Input is bounded and re-validated in the main process; control and bidi-override characters are removed (a name cannot be displayed as another) | `services/patients.test.ts` |
+| A concurrent edit is refused (`stale_version`), not overwritten | `services/patients.test.ts` |
+| Administrative notes are visible to reception: the form states that no medical information belongs there | `patients.notesHint` in the three catalogues |
+| Every patient screen shows "Test version: do not enter any real patient data" until the go-live gate (§6) is passed. This is a notice, not a technical block | `patients-ui.test.tsx`, E2E |
+
+Known limits: viewing a patient file is not audited (only changes are); whether consultation must be traced is part of Q-L6.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

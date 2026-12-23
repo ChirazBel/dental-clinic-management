@@ -10,6 +10,13 @@ import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
 import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
+import type {
+  PatientCreateResult,
+  PatientInput,
+  PatientSearchQuery,
+  PatientSearchResult,
+  PatientView,
+} from './patients';
 
 export { IPC_CHANNELS, RECOVERY_MODE_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
 
@@ -566,5 +573,15 @@ export interface DcmBridge {
   };
   security: {
     status(): Promise<IpcResult<SecurityStatusView>>;
+  };
+  patients: {
+    search(query: PatientSearchQuery): Promise<IpcResult<PatientSearchResult>>;
+    get(id: string): Promise<IpcResult<PatientView>>;
+    create(
+      input: PatientInput,
+      options: { confirmedNew: boolean },
+    ): Promise<IpcResult<PatientCreateResult>>;
+    /** Refused with `stale_version` if the patient changed since `version` was read. */
+    update(id: string, version: number, input: PatientInput): Promise<IpcResult<PatientView>>;
   };
 }

@@ -28,6 +28,12 @@ import {
   type SessionView,
   type UserView,
 } from '../shared/ipc';
+import {
+  PatientCreateOptionsSchema,
+  PatientInputSchema,
+  PatientSearchQuerySchema,
+  VersionInput,
+} from '../shared/patients';
 import { recordAuditVerification, verifyAuditIntegrity } from './backup/audit-integrity';
 import { BackupError } from './backup/backup-service';
 import { backupHealth } from './backup/health';
@@ -63,6 +69,8 @@ import {
   saveClinicProfile,
 } from './services/clinic';
 import type { DeviceContext } from './services/device';
+import { searchPatients } from './services/patient-search';
+import { createPatient, getPatient, updatePatient } from './services/patients';
 import { getPreferences, updatePreferences } from './services/preferences';
 import {
   acknowledgeRecoveryCode,
@@ -379,6 +387,28 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
           probe: ctx.security,
           now: clock(),
         }),
+    ),
+
+    // --- Patients (Phase 3) ----------------------------------------------------------------------
+    [IPC_CHANNELS.patientsSearch]: route(
+      { kind: 'permission', permission: 'patient.admin.read' },
+      z.tuple([PatientSearchQuerySchema]),
+      (_call, query) => searchPatients(db, query),
+    ),
+    [IPC_CHANNELS.patientsGet]: route(
+      { kind: 'permission', permission: 'patient.admin.read' },
+      z.tuple([IdInput]),
+      (_call, id) => getPatient(db, id),
+    ),
+    [IPC_CHANNELS.patientsCreate]: route(
+      { kind: 'permission', permission: 'patient.admin.write' },
+      z.tuple([PatientInputSchema, PatientCreateOptionsSchema]),
+      (call, input, { confirmedNew }) => write(call, (w) => createPatient(w, input, confirmedNew)),
+    ),
+    [IPC_CHANNELS.patientsUpdate]: route(
+      { kind: 'permission', permission: 'patient.admin.write' },
+      z.tuple([IdInput, VersionInput, PatientInputSchema]),
+      (call, id, version, input) => write(call, (w) => updatePatient(w, id, version, input)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

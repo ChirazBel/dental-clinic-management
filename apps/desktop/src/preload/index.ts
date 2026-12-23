@@ -100,6 +100,12 @@ const bridge: DcmBridge = {
   security: {
     status: () => ipcRenderer.invoke(C.securityStatus),
   },
+  patients: {
+    search: (query) => ipcRenderer.invoke(C.patientsSearch, query),
+    get: (id) => ipcRenderer.invoke(C.patientsGet, id),
+    create: (input, options) => ipcRenderer.invoke(C.patientsCreate, input, options),
+    update: (id, version, input) => ipcRenderer.invoke(C.patientsUpdate, id, version, input),
+  },
 };
 
 contextBridge.exposeInMainWorld('dcm', bridge);

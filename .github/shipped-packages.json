@@ -1,0 +1,18 @@
+{
+  "$comment": "Packages whose code ships in the application although npm lists them as development dependencies (Vite bundles them; Electron is the runtime). Together with every workspace's `dependencies` and everything they depend on, they are treated as production by scripts/audit-gate.mjs: any advisory in them fails CI and can never be allow-listed. scripts/audit-gate.test.mjs fails if application code imports a package missing here. `runtime` packages ship themselves only (Electron's binary; its install-time downloader does not ship); `bundled` packages ship with everything they depend on.",
+  "runtime": ["electron"],
+  "bundled": [
+    "react",
+    "react-dom",
+    "react-router",
+    "react-i18next",
+    "lucide-react",
+    "@radix-ui/react-slot",
+    "class-variance-authority",
+    "clsx",
+    "tailwind-merge",
+    "tailwindcss",
+    "@fontsource-variable/inter",
+    "@fontsource/ibm-plex-sans-arabic"
+  ]
+}

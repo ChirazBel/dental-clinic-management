@@ -388,6 +388,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     process: 'undefined',
     bridge: [
       'app',
+      'audit',
       'backup',
       'clinic',
       'dataProtection',
@@ -395,6 +396,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'recovery',
       'restore',
       'roleOptions',
+      'security',
       'session',
       'setup',
       'system',
@@ -578,6 +580,17 @@ test('runs setup in Arabic RTL, and the login screen stays Arabic after a restar
   await window.screenshot({ path: `test-results/login-ar-${process.platform}.png` });
   await login(window, ADMIN.username, ADMIN.password);
   await expect(window.getByTestId('device-id')).toHaveText(deviceId!);
+
+  // The administration pages of PR 2c, right to left.
+  await window.getByRole('link', { name: 'سجل التدقيق' }).click();
+  await window.getByTestId('audit-verify').click();
+  await expect(window.getByTestId('audit-result')).toBeVisible({ timeout: 60_000 });
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.screenshot({ path: `test-results/audit-ar-${process.platform}.png` });
+  await window.getByRole('link', { name: 'الأمان' }).click();
+  await expect(window.getByTestId('security-page')).toBeVisible();
+  await expect(window.getByTestId('security-os-limit')).toBeVisible();
+  await window.screenshot({ path: `test-results/security-ar-${process.platform}.png` });
   await app.close();
 });
 
@@ -594,12 +607,24 @@ test('locks on the OS lock screen and only the same user can unlock', async () =
   await expect(window.getByTestId('device-id')).toHaveCount(0);
   await expect(window.getByRole('navigation')).toHaveCount(0);
   // While locked, protected calls are refused by the main process.
-  const locked = await window.evaluate(() =>
-    (
-      globalThis as unknown as { dcm: { dataProtection: { status(): Promise<unknown> } } }
-    ).dcm.dataProtection.status(),
-  );
-  expect(locked).toEqual({ ok: false, error: { code: 'session_locked' } });
+  const locked = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: {
+          dataProtection: { status(): Promise<unknown> };
+          audit: { verify(): Promise<unknown>; list(q: unknown): Promise<unknown> };
+          security: { status(): Promise<unknown> };
+        };
+      }
+    ).dcm;
+    return [
+      await dcm.dataProtection.status(),
+      await dcm.audit.verify(),
+      await dcm.audit.list({ limit: 10 }),
+      await dcm.security.status(),
+    ];
+  });
+  expect(locked).toEqual(Array(4).fill({ ok: false, error: { code: 'session_locked' } }));
 
   await window.locator('input[type="password"]').fill('pas-le-bon-mot-de-passe');
   await window.locator('main form button[type="submit"]').click();
@@ -626,7 +651,58 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
   await form.getByLabel(/Secrétaire/).check();
   await form.getByRole('button', { name: 'Créer le compte' }).click();
   await expect(window.getByTestId('user-accueil.e2e')).toBeVisible();
+  // A dentist and an assistant: clinical roles, no administration either.
+  for (const [username, role] of [
+    ['dentiste.e2e', /^Dentiste/],
+    ['assistant.e2e', /^Assistant\(e\) dentaire/],
+  ] as const) {
+    await window.getByRole('button', { name: 'Ajouter un utilisateur' }).click();
+    const more = window.getByRole('form', { name: 'Ajouter un utilisateur' });
+    await more.getByLabel('Nom affiché').fill(`Compte ${username}`);
+    await more.getByLabel('Identifiant').fill(username);
+    await more.locator('input[type="password"]').nth(0).fill('temporaire-clinique-1');
+    await more.locator('input[type="password"]').nth(1).fill('temporaire-clinique-1');
+    await more.getByLabel(role).check();
+    await more.getByRole('button', { name: 'Créer le compte' }).click();
+    await expect(window.getByTestId(`user-${username}`)).toBeVisible();
+  }
   await window.getByRole('button', { name: 'Se déconnecter' }).click();
+
+  for (const username of ['dentiste.e2e', 'assistant.e2e']) {
+    await login(window, username, 'temporaire-clinique-1');
+    await expect(window.getByRole('heading', { level: 1 })).toHaveText(
+      'Choisissez votre mot de passe',
+    );
+    const fields = window.locator('input[type="password"]');
+    await fields.nth(0).fill('temporaire-clinique-1');
+    await fields.nth(1).fill('olivier-sable-phare');
+    await fields.nth(2).fill('olivier-sable-phare');
+    await window.locator('main form button[type="submit"]').click();
+    await expect(window.getByTestId('current-user')).toHaveText(`Compte ${username}`);
+    await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
+    const clinical = await window.evaluate(async () => {
+      const dcm = (
+        globalThis as unknown as {
+          dcm: {
+            audit: {
+              list(q: unknown): Promise<unknown>;
+              filters(): Promise<unknown>;
+              verify(): Promise<unknown>;
+            };
+            security: { status(): Promise<unknown> };
+          };
+        }
+      ).dcm;
+      return [
+        await dcm.audit.list({ limit: 10 }),
+        await dcm.audit.filters(),
+        await dcm.audit.verify(),
+        await dcm.security.status(),
+      ];
+    });
+    expect(clinical).toEqual(Array(4).fill({ ok: false, error: { code: 'forbidden' } }));
+    await window.getByRole('button', { name: 'Se déconnecter' }).click();
+  }
 
   // First login: the temporary password must be replaced.
   await login(window, 'accueil.e2e', 'temporaire-accueil-1');
@@ -647,15 +723,26 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
         dcm: {
           users: { list(): Promise<unknown> };
           recovery: { issue(): Promise<unknown> };
+          audit: {
+            list(q: unknown): Promise<unknown>;
+            filters(): Promise<unknown>;
+            verify(): Promise<unknown>;
+          };
+          security: { status(): Promise<unknown> };
         };
       }
     ).dcm;
-    return [await dcm.users.list(), await dcm.recovery.issue()];
+    return [
+      await dcm.users.list(),
+      await dcm.recovery.issue(),
+      await dcm.audit.list({ limit: 10 }),
+      await dcm.audit.filters(),
+      await dcm.audit.verify(),
+      await dcm.security.status(),
+    ];
   });
-  expect(refused).toEqual([
-    { ok: false, error: { code: 'forbidden' } },
-    { ok: false, error: { code: 'forbidden' } },
-  ]);
+  expect(refused).toEqual(Array(6).fill({ ok: false, error: { code: 'forbidden' } }));
+  await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
   // workstation language (French); logging in again brings English back.
@@ -667,6 +754,97 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
   await login(window, 'accueil.e2e', 'palmier-orange-port');
   await expect(window.locator('html')).toHaveAttribute('lang', 'en');
   await expect(window.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
+  await app.close();
+});
+
+test('the administrator edits the clinic, verifies the audit trail and reviews security', async () => {
+  test.setTimeout(240_000);
+  const backupFolder = tempDir('dcm-e2e-audit-backups-');
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await stubDialogs(app, backupFolder);
+  const recoveryCode = await completeSetup(window, 'fr', async () => {
+    await window.getByTestId('setup-choose-backup-folder').click();
+    await expect(window.getByTestId('setup-backup-result')).toHaveAttribute(
+      'data-status',
+      'verified',
+      { timeout: 60_000 },
+    );
+  });
+
+  // Clinic profile: a translated field error first, then a saved change announced by a toast.
+  await window.getByRole('link', { name: /Administration/ }).click();
+  const email = window.getByLabel('Adresse e-mail');
+  await email.fill('pas-une-adresse');
+  const profile = window.locator('form', { has: email });
+  await profile.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(profile.getByText('Adresse e-mail invalide.')).toBeVisible();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await email.fill('contact@exemple.test');
+  await profile.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(window.getByTestId('toast-success')).toContainText(
+    'Informations du cabinet enregistrées.',
+  );
+
+  // Audit trail: the change appears by field name; verification on request is confirmed by
+  // the encrypted backup made during setup.
+  await window.getByRole('link', { name: /Journal d'audit/ }).click();
+  const change = window.locator('[data-testid="audit-entry"][data-action="clinic_profile.update"]');
+  await expect(change.first()).toContainText('Informations du cabinet : modification');
+  await expect(change.first()).toContainText('email');
+  await expect(change.first()).not.toContainText('contact@exemple.test');
+  await window.getByTestId('audit-verify').click();
+  await expect(window.getByTestId('audit-result')).toHaveAttribute('data-status', 'intact', {
+    timeout: 60_000,
+  });
+  const page = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: { audit: { list(q: unknown): Promise<{ ok: boolean; value: unknown }> } };
+      }
+    ).dcm;
+    return JSON.stringify(await dcm.audit.list({ limit: 100 }));
+  });
+  expect(page).toContain('"audit.verified"');
+  expect(page).not.toMatch(/[0-9a-f]{64}/);
+  expect(page).not.toContain('contact@exemple.test');
+  // What the verification and the security overview send to the renderer: codes and counts,
+  // never a hash, a key or the recovery code (or any of its groups).
+  const responses = await window.evaluate(async () => {
+    const dcm = (
+      globalThis as unknown as {
+        dcm: { audit: { verify(): Promise<unknown> }; security: { status(): Promise<unknown> } };
+      }
+    ).dcm;
+    return JSON.stringify([await dcm.audit.verify(), await dcm.security.status()]);
+  });
+  expect(responses).toContain('"ok":true');
+  expect(responses).not.toMatch(/[0-9a-f]{64}/i);
+  expect(responses).not.toContain(recoveryCode);
+  // Each 6-character group too; an all-digit group could match a timestamp by chance.
+  for (const group of recoveryCode.split('-').filter((g) => /[A-Z]/.test(g))) {
+    expect(responses).not.toContain(group);
+  }
+
+  // Security overview: what the main process reports, with nothing to edit.
+  await window.getByRole('link', { name: /Sécurité/ }).click();
+  await expect(window.getByTestId('security-cipher')).toContainText('sqlcipher');
+  // Read from the database file itself (M1), not only from the connection's cipher setting.
+  await expect(window.getByTestId('security-cipher')).toContainText('Contrôlé sur le fichier');
+  await expect(window.getByTestId('security-key-check')).toContainText(
+    osProtected ? 'Protection effective' : 'Protection insuffisante',
+  );
+  await expect(window.getByTestId('security-last-verification')).toContainText(
+    'Aucune altération trouvée',
+  );
+  await expect(window.getByTestId('security-last-verification')).toContainText(
+    'pas un état actuel',
+  );
+  await expect(window.getByTestId('security-page').locator('input, select, textarea')).toHaveCount(
+    0,
+  );
+  await window.screenshot({ path: `test-results/security-fr-${process.platform}.png` });
+  await stubDialogs(app, null);
   await app.close();
 });
 

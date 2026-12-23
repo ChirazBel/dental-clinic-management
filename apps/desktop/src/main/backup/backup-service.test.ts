@@ -406,7 +406,8 @@ describe('BackupService', () => {
       expect(scheduled.length).toBeGreaterThanOrEqual(12);
       expect(scheduled.length).toBeLessThanOrEqual(23);
       expect(history.filter((h) => h.status === 'pruned').length).toBe(134 - scheduled.length);
-    }, 60_000);
+      // 134 real encrypted, verified backups: 43 s alone on the Windows runner, more under load.
+    }, 180_000);
   });
 
   it('summarises the state for the dashboard', async () => {

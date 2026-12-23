@@ -15,7 +15,9 @@
     "documents": "Documents",
     "administration": "Administration",
     "settings": "Settings",
-    "backups": "Backups"
+    "backups": "Backups",
+    "security": "Security",
+    "audit": "Audit log"
   },
   "module": {
     "plannedBadge": "In preparation",
@@ -136,7 +138,8 @@
     }
   },
   "admin": {
-    "clinicProfile": "Clinic information"
+    "clinicProfile": "Clinic information",
+    "profileSaved": "Clinic information saved."
   },
   "session": {
     "lock": "Lock session",
@@ -286,7 +289,9 @@
     "disable": "Disable",
     "enable": "Enable",
     "selfAdminNote": "You cannot remove your own administrator role: another administrator must do it.",
-    "unlock": "Unlock"
+    "unlock": "Unlock",
+    "created": "User created. They must change the password at first login.",
+    "updated": "Change saved."
   },
   "roles": {
     "dentist": "Dentist",
@@ -421,5 +426,303 @@
     "stepSupport": "If the problem persists, contact support and give the code shown above. Do not reinstall the application or delete any file.",
     "nothingLost": "No data has been entered yet: nothing is lost.",
     "retry": "Try again"
+  },
+  "toast": {
+    "region": "Notifications",
+    "dismiss": "Dismiss notification"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "tooLong": "At most {{max}} characters.",
+    "tooShort": "At least {{min}} characters.",
+    "email": "Invalid e-mail address.",
+    "phone": "Digits, spaces and + ( ) . - only.",
+    "format": "Invalid format.",
+    "date": "Invalid date.",
+    "dateRange": "The end date is before the start date.",
+    "invalid": "Invalid value."
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Every security and administration action, and every data change (field names only, never their values). The log cannot be changed or erased.",
+    "empty": "No entry matches these filters.",
+    "more": "Show older entries",
+    "system": "System",
+    "deletedUser": "Unknown user",
+    "thisDevice": "This computer",
+    "otherDevice": "Other computer ({{id}})",
+    "dataChange": "{{entity}}: {{operation}}",
+    "withheld": "Details not shown: {{n}}",
+    "yes": "yes",
+    "no": "no",
+    "columns": {
+      "when": "Date and time",
+      "user": "User",
+      "action": "Action",
+      "details": "Details"
+    },
+    "filters": {
+      "title": "Log filters",
+      "from": "From",
+      "to": "To",
+      "user": "User",
+      "group": "Action type",
+      "device": "Computer",
+      "all": "All",
+      "reset": "Clear filters"
+    },
+    "groups": {
+      "auth": "Logins and access",
+      "backup": "Backups",
+      "restore": "Restores",
+      "recovery": "Recovery code",
+      "audit": "Log verifications",
+      "data": "Data changes"
+    },
+    "actions": {
+      "auth": {
+        "login": "Login",
+        "login_failed": "Failed login",
+        "logout": "Logout",
+        "locked": "Session locked",
+        "unlocked": "Session unlocked",
+        "unlock_failed": "Failed unlock",
+        "reauth_failed": "Failed password confirmation",
+        "denied": "Access denied",
+        "unlocked_by_admin": "Account unlocked by an administrator"
+      },
+      "backup": {
+        "created": "Backup created and verified",
+        "failed": "Backup failed",
+        "verified": "Backup verified again",
+        "verify_failed": "Backup re-verification failed",
+        "pruned": "Old backup deleted (rotation)",
+        "schedule_changed": "Backup schedule changed",
+        "destination_added": "Backup destination added",
+        "destination_removed": "Backup destination removed"
+      },
+      "restore": {
+        "staged": "Restore prepared",
+        "completed": "Restore completed",
+        "failed": "Restore failed",
+        "rolled_back": "Restore rolled back, previous data kept"
+      },
+      "recovery": {
+        "code_created": "Recovery code generated",
+        "code_acknowledged": "Recovery code confirmed",
+        "code_rotated": "Recovery code replaced",
+        "admin_password_reset": "Administrator password reset with the recovery code",
+        "admin_reset_failed": "Failed reset with the recovery code"
+      },
+      "audit": {
+        "verified": "Log verified"
+      }
+    },
+    "entities": {
+      "clinic_profile": "Clinic information",
+      "user_account": "User account",
+      "user_credential": "Password",
+      "user_role": "Role",
+      "user_preference": "Display preferences",
+      "role_option": "Role option",
+      "auth_session": "Session",
+      "backup": "Backup",
+      "backup_destination": "Backup destination",
+      "patient": "Patient",
+      "patient_medical_profile": "Medical profile",
+      "appointment": "Appointment",
+      "clinical_note": "Clinical note",
+      "tooth_condition": "Tooth condition",
+      "treatment_plan": "Treatment plan",
+      "treatment_plan_item": "Treatment plan item",
+      "procedure_record": "Procedure performed",
+      "document": "Document",
+      "invoice": "Invoice",
+      "invoice_line": "Invoice line",
+      "payment": "Payment",
+      "expense": "Expense",
+      "inventory_item": "Stock item",
+      "stock_movement": "Stock movement",
+      "supplier": "Supplier",
+      "audit_entry": "Log entry"
+    },
+    "operations": {
+      "create": "created",
+      "update": "changed",
+      "delete": "deleted"
+    },
+    "details": {
+      "channel": "Function",
+      "code": "Code",
+      "permission": "Permission",
+      "reason": "Reason",
+      "cause": "Cause",
+      "error_code": "Error",
+      "entry_point": "From",
+      "kind": "Type",
+      "result": "Result",
+      "audit": "Log",
+      "schema_version": "Database version",
+      "backup_schema_version": "Backup version",
+      "destination_id": "Destination",
+      "restore_id": "Restore",
+      "key_id": "Recovery key",
+      "previous_device_id": "Replaced computer",
+      "source_device_id": "Source computer",
+      "eventId": "Event",
+      "size": "Size (bytes)",
+      "entries": "Entries",
+      "devices": "Computers",
+      "anchors": "Anchors",
+      "files_confirmed": "Matching backups",
+      "files_unavailable": "Backups not found",
+      "files_damaged": "Damaged or unauthenticated backups",
+      "enabled": "Enabled",
+      "locked": "Locked",
+      "known_user": "Existing user",
+      "synchronised": "Synchronised",
+      "audit_valid": "Log intact",
+      "replaces_confirmed": "Replaces a confirmed code",
+      "abandoned_pending": "Unconfirmed code abandoned",
+      "time": "Time",
+      "fields": "Changed fields",
+      "files_missing": "Backups missing from a connected folder",
+      "folders_unreachable": "Backup folders out of reach"
+    },
+    "values": {
+      "intact": "No alteration found",
+      "intact_unconfirmed": "Not compared with a backup",
+      "broken": "Tampering detected",
+      "verified": "Verified",
+      "missing": "Missing",
+      "damaged": "Damaged",
+      "manual": "Manual",
+      "scheduled": "Scheduled",
+      "attention": "Needs attention",
+      "damaged_files": "Damaged backups",
+      "missing_files": "Missing backups"
+    },
+    "problems": {
+      "broken_link": "An entry was removed or inserted: the chain of the log is broken.",
+      "hash_mismatch": "An entry was changed after it was recorded.",
+      "anchor_missing": "Entries recorded when a backup was made have disappeared: the log was cut off or replaced.",
+      "anchor_record_invalid": "A backup's references in the database are unreadable.",
+      "anchor_record_mismatch": "A backup's references in the database no longer match the backup itself.",
+      "backup_record_missing": "A backup made by this clinic was erased from the history although its file still exists.",
+      "backup_entry_missing": "A backup in the history no longer has its entry in the log."
+    },
+    "verify": {
+      "title": "Log integrity",
+      "description": "Checks that the log was neither changed nor cut off, by comparing it with the encrypted backups. The verification itself is recorded in the log.",
+      "run": "Verify now",
+      "running": "Verifying…",
+      "intact": "No alteration found: the log matches the backups that were read",
+      "unconfirmed": "No internal inconsistency found, but the log could not be compared with any backup",
+      "broken": "Tampering with the log detected",
+      "summary": "{{entries}} entries checked, {{devices}} computer(s).",
+      "confirmedBy": "Matches {{files}} backup file(s) read and authenticated, the most recent from {{date}}.",
+      "reasons": {
+        "no_backups": "No backup exists yet: create one so that the log can be confirmed.",
+        "files_unavailable": "The recent backup files cannot be found (disk unplugged?). Plug in the backup disk and verify again."
+      },
+      "limit": "Entries made after the latest backup that was read can only be checked for internal consistency until the next backup.",
+      "brokenAt": "First entry affected: {{date}}.",
+      "brokenAdvice": "Change nothing on this computer. Keep every backup and tell the person responsible for the clinic: tampering with the log may indicate unauthorised access.",
+      "doneToast": "Log verification finished.",
+      "brokenToast": "Tampering with the log detected.",
+      "attention": "Needs attention: recent backups are damaged or missing",
+      "newestRecorded": "Latest backup recorded in the log: {{date}}.",
+      "newestConfirmed": "Latest backup confirmed by reading its file: {{date}}.",
+      "noneConfirmed": "No backup could be confirmed by reading its file.",
+      "foldersUnreachable": "Backup folder(s) out of reach: {{n}} (disk unplugged?).",
+      "attentionReasons": {
+        "damaged_files": "Recent backup files damaged or not authenticated: {{n}}. They confirm nothing. A damaged backup can also hide deleted entries: keep these files and check them under Backups.",
+        "missing_files": "Recent backups recorded but missing from a connected folder: {{n}}. A deleted backup can hide deleted entries: tell the person responsible for the clinic."
+      },
+      "osLimit": "This check does not protect against someone who controls the operating system or who also erases the backups: only an offline copy (an unplugged disk) can, for the entries it holds.",
+      "attentionToast": "Verification finished: some backups need attention."
+    },
+    "withheldAction": "Action not shown (unexpected format)"
+  },
+  "security": {
+    "readOnly": "Security configuration in force on this computer, read just now. These rules are fixed by the software and cannot be changed here.",
+    "refresh": "Check again",
+    "on": "On",
+    "unknown": "Unknown",
+    "minutes": "{{n}} min",
+    "hours": "{{n}} h",
+    "protection": {
+      "title": "Data protection",
+      "description": "Database encryption and protection of its key by the operating system.",
+      "database": "Database encryption",
+      "keyStore": "Key protection",
+      "keyCheck": "Protection check",
+      "keyOk": "Protection in effect",
+      "keyNotOk": "Protection insufficient",
+      "checkedAt": "Checked at",
+      "launchGuard": "Launch options refused",
+      "launchGuardDev": "Off (development build)",
+      "atRestChecked": "Checked on the file",
+      "atRest": {
+        "plaintext_database": "The database file is readable in plain text.",
+        "plaintext_wal": "The write-ahead log (WAL) holds plaintext pages.",
+        "readable_without_key": "The database can be read without the key.",
+        "unreadable_database": "The database file could not be checked."
+      }
+    },
+    "stores": {
+      "windows_dpapi": "Windows (DPAPI, user account)",
+      "macos_keychain": "macOS Keychain",
+      "linux_secret_service": "GNOME keyring (Secret Service)",
+      "linux_kwallet": "KWallet (KDE)",
+      "linux_other": "Other Linux store",
+      "development_file": "Unprotected file (development only)"
+    },
+    "keyReasons": {
+      "encryption_unavailable": "The operating system offers no encryption.",
+      "basic_text_backend": "No secure keyring is available.",
+      "roundtrip_failed": "The system could not encrypt and decrypt a test.",
+      "weak_format": "The system uses a fixed fallback key.",
+      "public_key": "The system encrypts with a publicly known key.",
+      "insecure_development_key": "Unprotected development key: never for real data.",
+      "other": "Protection not confirmed."
+    },
+    "policy": {
+      "title": "Rules in force",
+      "description": "Rules approved for the clinic and enforced by the application. They cannot be relaxed.",
+      "passwordLength": "Password length",
+      "passwordLengthValue": "{{min}} to {{max}} characters",
+      "hashing": "Password storage",
+      "hashingValue": "Argon2id, {{memory}} MiB, {{iterations}} passes",
+      "lockout": "Lockout after failed logins",
+      "lockoutValue": "after {{attempts}} failures: {{first}} min, then doubled up to {{max}} min",
+      "idleLock": "Lock after inactivity",
+      "maxSession": "Maximum session length",
+      "reauth": "Password confirmation valid for"
+    },
+    "recovery": {
+      "title": "Recovery code",
+      "state": "State",
+      "configured": "Set up and confirmed",
+      "missing": "Not set up",
+      "createdAt": "Created",
+      "rotatedAt": "Replaced",
+      "custody": "The code itself is never shown here. It must be kept away from the computer (see the recovery guide)."
+    },
+    "accounts": {
+      "title": "Accounts and log",
+      "active": "Active accounts",
+      "administrators": "Active administrators",
+      "locked": "Locked accounts",
+      "mustChangePassword": "Password to be changed"
+    },
+    "audit": {
+      "last": "Latest recorded result",
+      "never": "Never verified",
+      "open": "Open the audit log",
+      "pastResult": "The result of the verification shown, not a current state: verify again from the audit log."
+    },
+    "notEncrypted": "Not encrypted on disk",
+    "osLimit": "These checks describe this computer as the application sees it. They cannot detect a compromised operating system: someone who controls it can read the data while the application is open."
   }
 }

@@ -29,6 +29,7 @@ import { DeviceContext } from './services/device';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from './services/recovery';
 import { SessionManager } from './services/session-manager';
 import { testBackupContext } from './test-fixtures/backup-context';
+import { testSecurityProbe } from './test-fixtures/security-probe';
 import { TEST_KEY, useTempDir, useTestDatabase } from './test-utils';
 
 const EXPECTED_ACCESS: Record<string, string> = {
@@ -61,6 +62,10 @@ const EXPECTED_ACCESS: Record<string, string> = {
   [C.usersResetPassword]: 'admin.users+reauth',
   [C.roleOptionsList]: 'admin.users',
   [C.roleOptionsSet]: 'admin.users+reauth',
+  [C.auditList]: 'admin.audit',
+  [C.auditFilters]: 'admin.audit',
+  [C.auditVerify]: 'admin.audit',
+  [C.securityStatus]: 'admin.settings',
   [C.appMode]: 'public',
   [C.appRestart]: 'public',
   [C.backupDestinations]: 'admin.backup.run',
@@ -176,6 +181,7 @@ async function world(local: LocalDatabase, dataDir: () => string) {
     guard,
     clock,
     backup,
+    security: testSecurityProbe(),
   });
   const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard);
 

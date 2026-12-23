@@ -104,6 +104,11 @@ export interface AuditChainHead {
 export interface AuditAnchor {
   deviceId: string;
   hash: string;
+  /**
+   * Position of that hash in the device's chain (1 = first entry), when known. A backup records
+   * it, so an anchor also pins how many entries preceded it.
+   */
+  entries?: number;
 }
 
 export type AuditVerification =
@@ -116,43 +121,71 @@ export type AuditVerification =
       brokenAtSeq?: number;
     };
 
+/** Rows read per query, so memory stays bounded however long the log grows. */
+export const AUDIT_VERIFY_BATCH = 2000;
+
 export async function verifyAuditChain(
   db: Kysely<Database>,
   anchors: AuditAnchor[] = [],
+  options: { batchSize?: number } = {},
 ): Promise<AuditVerification> {
-  const rows = await db.selectFrom('audit_log').selectAll().orderBy('seq', 'asc').execute();
-  const chains = new Map<string, { last: string; entries: number; hashes: Set<string> }>();
-  for (const row of rows) {
-    const { seq, hash, ...fields } = row;
-    const chain = chains.get(fields.device_id) ?? {
-      last: GENESIS_HASH,
-      entries: 0,
-      hashes: new Set(),
-    };
-    if (fields.prev_hash !== chain.last) {
-      return { valid: false, deviceId: fields.device_id, reason: 'broken_link', brokenAtSeq: seq };
+  const batchSize = options.batchSize ?? AUDIT_VERIFY_BATCH;
+  const chains = new Map<string, { last: string; entries: number }>();
+  // Only the anchors' hashes are remembered (with their position), not every hash of the log.
+  const wanted = new Map<string, Map<string, number | null>>();
+  for (const anchor of anchors) {
+    const forDevice = wanted.get(anchor.deviceId) ?? new Map<string, number | null>();
+    forDevice.set(anchor.hash, null);
+    wanted.set(anchor.deviceId, forDevice);
+  }
+  let total = 0;
+  let after = 0;
+  for (;;) {
+    const rows = await db
+      .selectFrom('audit_log')
+      .selectAll()
+      .where('seq', '>', after)
+      .orderBy('seq', 'asc')
+      .limit(batchSize)
+      .execute();
+    for (const row of rows) {
+      const { seq, hash, ...fields } = row;
+      const chain = chains.get(fields.device_id) ?? { last: GENESIS_HASH, entries: 0 };
+      if (fields.prev_hash !== chain.last) {
+        return {
+          valid: false,
+          deviceId: fields.device_id,
+          reason: 'broken_link',
+          brokenAtSeq: seq,
+        };
+      }
+      if (hashAuditEntry(fields) !== hash) {
+        return {
+          valid: false,
+          deviceId: fields.device_id,
+          reason: 'hash_mismatch',
+          brokenAtSeq: seq,
+        };
+      }
+      chain.last = hash;
+      chain.entries += 1;
+      chains.set(fields.device_id, chain);
+      const forDevice = wanted.get(fields.device_id);
+      if (forDevice?.has(hash)) forDevice.set(hash, chain.entries);
     }
-    if (hashAuditEntry(fields) !== hash) {
-      return {
-        valid: false,
-        deviceId: fields.device_id,
-        reason: 'hash_mismatch',
-        brokenAtSeq: seq,
-      };
-    }
-    chain.last = hash;
-    chain.entries += 1;
-    chain.hashes.add(hash);
-    chains.set(fields.device_id, chain);
+    total += rows.length;
+    if (rows.length < batchSize) break;
+    after = rows[rows.length - 1]!.seq;
   }
   for (const anchor of anchors) {
-    if (!chains.get(anchor.deviceId)?.hashes.has(anchor.hash)) {
+    const position = wanted.get(anchor.deviceId)?.get(anchor.hash) ?? null;
+    if (position === null || (anchor.entries !== undefined && position !== anchor.entries)) {
       return { valid: false, deviceId: anchor.deviceId, reason: 'anchor_missing' };
     }
   }
   return {
     valid: true,
-    entries: rows.length,
+    entries: total,
     heads: [...chains].map(([deviceId, c]) => ({ deviceId, entries: c.entries, hash: c.last })),
   };
 }

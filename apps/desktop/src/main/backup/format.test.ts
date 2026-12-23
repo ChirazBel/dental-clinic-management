@@ -11,6 +11,7 @@ import {
   MAGIC,
   readBackupFile,
   readBackupHeader,
+  readBackupManifest,
   SNAPSHOT_PART,
   writeBackupFile,
   type BackupManifest,
@@ -301,6 +302,50 @@ describe('backup container format v1', () => {
       await expect(readBackupHeader(join(f.dir, 'missing.dcmbackup'))).rejects.toMatchObject({
         code: 'not_a_backup',
       });
+    });
+  });
+
+  describe('manifest-only reading (audit anchors, T2.10)', () => {
+    it('authenticates and returns the manifest without reading the later chunks', async () => {
+      const dir = tempDir();
+      const bmk = randomBytes(32);
+      const file = join(dir, 'a.dcmbackup');
+      const { header: h, sk } = await makeBackup(file, bmk);
+      const bytes = readFileSync(file);
+      const bodyOffset = 12 + bytes.readUInt32BE(8);
+      expect(Math.ceil((bytes.length - bodyOffset) / (CHUNK + 16))).toBeGreaterThan(2);
+      // Damage the last chunk: the full reader refuses, the manifest reader does not need it.
+      const b = Buffer.from(bytes);
+      b[b.length - 1] = b[b.length - 1]! ^ 0x01;
+      writeFileSync(file, b);
+      const { header, manifest } = await readBackupManifest(file, bmk);
+      expect(header.backup_id).toBe(h.backup_id);
+      expect(manifest.snapshot_key).toBe(sk);
+      expect(manifest.audit).toEqual({ valid: true, heads: [] });
+      await expect(readBackupFile(file, bmk)).rejects.toMatchObject({ code: 'damaged' });
+    });
+
+    it('refuses a damaged first chunk, a wrong key and a damaged header', async () => {
+      const dir = tempDir();
+      const bmk = randomBytes(32);
+      const file = join(dir, 'a.dcmbackup');
+      await makeBackup(file, bmk);
+      const bytes = readFileSync(file);
+      const bodyOffset = 12 + bytes.readUInt32BE(8);
+      const target = join(dir, 't.dcmbackup');
+      for (const pos of [bodyOffset, bodyOffset + 100, bodyOffset + CHUNK + 15]) {
+        const b = Buffer.from(bytes);
+        b[pos] = b[pos]! ^ 0x01;
+        writeFileSync(target, b);
+        await expect(readBackupManifest(target, bmk)).rejects.toMatchObject({ code: 'damaged' });
+      }
+      await expect(readBackupManifest(file, randomBytes(32))).rejects.toMatchObject({
+        code: 'wrong_key',
+      });
+      const b = Buffer.from(bytes);
+      b[20] = b[20]! ^ 0x01;
+      writeFileSync(target, b);
+      await expect(readBackupManifest(target, bmk)).rejects.toBeInstanceOf(BackupFormatError);
     });
   });
 

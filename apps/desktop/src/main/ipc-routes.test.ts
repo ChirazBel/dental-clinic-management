@@ -10,6 +10,7 @@ import { verifyAuditChain } from './services/audit';
 import { DeviceContext } from './services/device';
 import { SessionManager } from './services/session-manager';
 import { testBackupContext } from './test-fixtures/backup-context';
+import { testSecurityProbe } from './test-fixtures/security-probe';
 import { TEST_KEY, useTempDir, useTestDatabase } from './test-utils';
 
 // Synthetic accounts only.
@@ -52,6 +53,7 @@ async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => stri
       guard,
       clock,
       backup,
+      security: testSecurityProbe(),
     }),
     NULL_DIAGNOSTIC_LOG,
     guard,

@@ -1,0 +1,29 @@
+# Dependency update proposals (T2.13). Every pull request is reviewed and merged by a person:
+# nothing is merged automatically. CI runs the full suite and the npm audit gate on each one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Africa/Tunis
+    open-pull-requests-limit: 10
+    groups:
+      # Patch and minor updates of tooling arrive as one pull request; production
+      # dependencies and every major version get their own.
+      development-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Africa/Tunis
+    commit-message:
+      prefix: ci

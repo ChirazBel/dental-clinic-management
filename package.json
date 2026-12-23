@@ -23,7 +23,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "npm run test:e2e -w @dcm/desktop",
-    "i18n:check": "vitest run --project i18n"
+    "i18n:check": "vitest run --project i18n",
+    "audit:gate": "node scripts/audit-gate.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -2,7 +2,11 @@ import { LANGUAGES, SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { ArchiveRestore, CheckCircle2, FolderPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BackupRunResultView, ClinicProfileInput } from '../../../../shared/ipc';
+import {
+  ClinicProfileSchema,
+  type BackupRunResultView,
+  type ClinicProfileInput,
+} from '../../../../shared/ipc';
 import { newPasswordReady, NewPasswordFields } from '../../components/PasswordFields';
 import { RecoveryCodePanel } from '../../components/RecoveryCodePanel';
 import { RestoreWizard } from '../../components/RestoreWizard';
@@ -13,6 +17,7 @@ import { call } from '../../lib/bridge';
 import { codeMessage, errorMessage } from '../../lib/errors';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
+import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { AuthLayout } from './AuthLayout';
 
 const TOTAL_STEPS = 5;
@@ -265,13 +270,23 @@ export function ClinicProfileForm({
     ...initial,
   }));
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<keyof ProfileForm | '_form'>>({});
   const [busy, setBusy] = useState(false);
   const hasName = form.nameFr.trim() !== '' || form.nameAr.trim() !== '';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // A name in either language: concerns two fields, so it is a form-level message.
     if (!hasName) {
+      setFieldErrors({});
       setError(t('setup.nameRequired'));
+      return;
+    }
+    // The schema the main process applies, with translated messages per field.
+    const checked = validateWith(ClinicProfileSchema, form, { phone: 'validation.phone' });
+    setFieldErrors(checked.ok ? {} : checked.errors);
+    if (!checked.ok) {
+      setError(null);
       return;
     }
     setBusy(true);
@@ -289,7 +304,7 @@ export function ClinicProfileForm({
     <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         {PROFILE_FIELDS.map(([key, label, dir]) => (
-          <Field key={key} label={t(label)}>
+          <Field key={key} label={t(label)} error={fieldMessage(t, fieldErrors[key])}>
             {(props) => (
               <Input
                 {...props}

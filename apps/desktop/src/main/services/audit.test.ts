@@ -141,4 +141,39 @@ describe('audit log', () => {
       entries: 3,
     });
   });
+
+  it('verifies in bounded batches across devices with the same result', async () => {
+    const local = await openDb();
+    for (let i = 0; i < 7; i++) {
+      await append(local, DEVICE_A, i);
+      await append(local, DEVICE_B, i);
+    }
+    const whole = await verifyAuditChain(local.db);
+    expect(whole).toMatchObject({ valid: true, entries: 14 });
+    for (const batchSize of [1, 2, 3, 13, 14, 15]) {
+      expect(await verifyAuditChain(local.db, [], { batchSize })).toEqual(whole);
+    }
+    local.raw.exec('drop trigger audit_log_no_update;');
+    local.raw.exec(`update audit_log set details = '{"n":99}' where seq = 9`);
+    for (const batchSize of [1, 4, 8, 9, 100]) {
+      expect(await verifyAuditChain(local.db, [], { batchSize })).toMatchObject({
+        valid: false,
+        reason: 'hash_mismatch',
+        brokenAtSeq: 9,
+      });
+    }
+  });
+
+  it('checks the position an anchor was recorded at, not only its hash', async () => {
+    const local = await seed(4);
+    const result = await verifyAuditChain(local.db);
+    if (!result.valid) throw new Error('expected a valid chain');
+    const head = result.heads[0]!;
+    expect(await verifyAuditChain(local.db, [{ ...head }])).toMatchObject({ valid: true });
+    expect(await verifyAuditChain(local.db, [{ ...head, entries: 3 }])).toEqual({
+      valid: false,
+      deviceId: DEVICE_A,
+      reason: 'anchor_missing',
+    });
+  });
 });

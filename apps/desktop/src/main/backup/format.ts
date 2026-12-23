@@ -32,6 +32,8 @@ export const MAGIC = Buffer.from([0x44, 0x43, 0x4d, 0x42, 0x4b, 0x50, 0x00, 0x01
 export const FORMAT_VERSION = 1;
 export const DEFAULT_CHUNK_SIZE = 1024 * 1024;
 export const BACKUP_EXTENSION = '.dcmbackup';
+/** Name of a backup file this application wrote (also used by the audit check). */
+export const BACKUP_FILE_RE = /^dcm-backup-\d{8}T\d{6}Z-[0-9a-f]{8}\.dcmbackup$/;
 const TAG_LENGTH = 16;
 const MAX_HEADER_LENGTH = 64 * 1024;
 const MAX_MANIFEST_LENGTH = 1024 * 1024;
@@ -394,6 +396,11 @@ export interface PartSink {
 export interface ReadOptions {
   /** Called for every part after the manifest; return a sink to keep its bytes. */
   onPart?: (info: { name: string; size: number }, manifest: BackupManifest) => PartSink | null;
+  /**
+   * Stop as soon as the manifest has been authenticated and parsed. Only the chunks that carry
+   * the manifest are read; the rest of the file is not checked (see readBackupManifest).
+   */
+  manifestOnly?: boolean;
 }
 
 /**
@@ -441,12 +448,29 @@ export async function readBackupFile(
         throw new BackupFormatError('damaged');
       }
       await parser.push(plain);
+      if (options.manifestOnly && parser.parsedManifest) {
+        return { header, manifest: parser.parsedManifest };
+      }
     }
     return { header, manifest: await parser.finish() };
   } finally {
     dek.fill(0);
     await file.close();
   }
+}
+
+/**
+ * Authenticates and returns a backup's manifest without reading the rest of the file: the chunks
+ * that carry it are decrypted with the BMK and authenticated (AES-GCM, header hash and chunk index
+ * in the AAD), and the manifest must name the header's backup, clinic and schema. Used to read the
+ * audit anchors recorded in a backup (T2.10) without decrypting the database snapshot. Whether
+ * the remaining chunks are intact is not checked here: use readBackupFile for that.
+ */
+export async function readBackupManifest(
+  path: string,
+  bmk: Buffer,
+): Promise<{ header: BackupHeader; manifest: BackupManifest }> {
+  return readBackupFile(path, bmk, { manifestOnly: true, onPart: () => null });
 }
 
 /** Parses the decrypted stream into parts and checks them against the manifest. */
@@ -568,6 +592,11 @@ class ContainerParser {
       throw new BackupFormatError('invalid_content');
     }
     this.seen.push({ name: part.name, size: part.size, sha256: digest });
+  }
+
+  /** The manifest once its part has been fully read and validated. */
+  get parsedManifest(): BackupManifest | null {
+    return this.manifest;
   }
 
   async finish(): Promise<BackupManifest> {

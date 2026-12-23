@@ -5,7 +5,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
-| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 PR 2a in review; PR 2b, 2c to do |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | 🟡 PR 2a, 2b and T2.33 merged; PR 2c in review |
 | 3 | Patients, documents, appointments | ⬜ |
 | 4 | Dental records and odontogram | ⬜ |
 | 5 | Invoices, payments, finance | ⬜ |
@@ -30,9 +30,9 @@ Exit criteria: PR approved and merged by the owner; CI green on all three OSes (
 ## Phase 2 — Security foundation and administration basics 🟡
 Plan approved 2026-12-21: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md). Delivered in three pull requests:
 - **PR 2a** ✅ merged — Argon2id accounts, four roles (dentist, dental assistant with configurable clinical access, receptionist, administrator), permission enforcement in the IPC layer, login / 5-min idle lock / 12-h sessions, first-run clinic setup with recovery code, per-user language and theme, users administration, dashboard data-protection card.
-- **PR 2b** 🟡 in review — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip; first-run setup held until the OS has saved the database key and a new process has verified it (T2.32).
-- **T2.33** 🟡 in review, CI green on Windows, macOS and Linux (separate PR, stacked on PR 2b) — Installed builds refuse any command-line argument except their internal first-run check, before any key, window or debugging port; the OS key protection is verified against Chromium's published fallback keys instead of trusted by name (first start, re-wrap, restore, read).
-- **PR 2c** ⬜ — Audit log viewer, clinic profile and security settings, Dependabot, user and recovery guides.
+- **PR 2b** ✅ merged (PR #3) — Encrypted backups (manual and daily, retention 7/4/12), verified restore on any computer and OS with the recovery code, new device id on restore, startup integrity check and recovery screen, cross-OS CI round trip; first-run setup held until the OS has saved the database key and a new process has verified it (T2.32).
+- **T2.33** ✅ merged (PR #4) — Installed builds refuse any command-line argument except their internal first-run check, before any key, window or debugging port; the OS key protection is verified against Chromium's published fallback keys instead of trusted by name (first start, re-wrap, restore, read).
+- **PR 2c** 🟡 in review (pre-merge security review fixes applied, T2.34) — Audit log viewer with verification on request against the encrypted backups (reports tampering, deletion, truncation and missing anchors whenever the computer and its connected disks disagree, and damaged or missing backups as needing attention; cannot detect a consistent removal of every local trace, which an unplugged disk or the Phase 6 server anchors can reveal), clinic profile editing, read-only security overview with encryption at rest read from the files and a live OS key-protection check, toasts and translated form validation, Dependabot and an npm audit gate, French user guide and administrator recovery guide in fr/ar/en (Arabic pending native review). Bundle analysis (T2.14) moved to Phase 9.
 
 Exit: no screen or data channel reachable without login; permission matrix tested exhaustively; backup → restore round trip tested on CI across Windows, macOS and Linux. Real patient data stays disabled (legal gate, SECURITY_REVIEW.md §6).
 
@@ -59,7 +59,7 @@ Items, lots, expiry, movements, suppliers, stock alerts; clinic settings complet
 Dashboard KPIs, financial and clinical activity reports, exports for the accountant (Q-T5), notification centre (conflicts, stock, backups, reminders), document templates (certificates, prescriptions, estimates).
 
 ## Phase 9 — Release
-Full security review and penetration test of IPC/sync, dependency audit, code signing and notarisation, installers for Windows and macOS, auto-update strategy (offline-friendly), performance tests, accessibility audit, native Arabic review, user guide in fr/ar/en, pilot and go-live checklist (legal gate in SECURITY_REVIEW.md §6).
+Full security review and penetration test of IPC/sync, dependency audit (re-review of the accepted build-chain advisories, `.github/audit-allowlist.json`), renderer bundle analysis and code-splitting (T2.14), code signing and notarisation, installers for Windows and macOS, auto-update strategy (offline-friendly), performance tests, accessibility audit, native Arabic review, user guide in fr/ar/en, pilot and go-live checklist (legal gate in SECURITY_REVIEW.md §6).
 
 ## Final delivery criteria
 Windows and macOS installers; fr/ar/en complete with RTL tested; all essential modules working; reliable offline operation; multi-computer sync tested; safe conflict handling; backup and restore working; security review complete; clinic workflows validated; documentation complete.

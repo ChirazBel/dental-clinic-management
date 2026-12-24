@@ -223,6 +223,20 @@ Not fixed here, tracked: real macOS Keychain on the security page in E2E (the pa
 
 Known limits: viewing a patient file is not audited (only changes are); whether consultation must be traced is part of Q-L6.
 
+## 4h. Controls implemented in Phase 3: medical history and allergies (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Reading needs `clinical.history.read`, writing `clinical.history.write`. Reception and administrators have neither; an assistant writes only if the clinic switched the option on | `ipc-authorization.test.ts`; E2E calls the bridge as a receptionist and is refused |
+| The patient register sends no clinical data: medical records have their own channels, and the interface does not call them for other roles | `medical-ui.test.tsx` |
+| Nothing is overwritten or deleted: versions are only added, allergies are ended with a reason | `services/medical.test.ts` |
+| A version based on an outdated one is refused (`stale_version`) | `services/medical.test.ts` |
+| A missing answer or a loading failure is never shown as "no allergies" | `services/medical.test.ts`, `medical-ui.test.tsx` |
+| The audit log holds field names only: no condition, substance, severity or reason | `services/medical.test.ts` |
+| Clinical text is encrypted at rest | E2E scans `clinic.db` and its WAL |
+
+Known limits: as for the register, viewing is not audited (Q-L6). The allergy banner is an aid: it does not check prescriptions against allergies.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

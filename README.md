@@ -20,6 +20,7 @@ Offline-first desktop application for managing a dental practice in Tunisia — 
 | Dashboard: workstation status (database, encryption, device ID, pending changes, version) | ✅ Working |
 | User accounts, roles, login and locking, administration, encrypted backup and restore | ✅ Working, tested |
 | Patient register: registration, duplicate detection, search in French and Arabic | ✅ Working, tested (invented patients only) |
+| Medical history and allergies, with a permanent allergy banner | ✅ Working, tested (invented patients only) |
 | Appointments, dental records, finance, documents, inventory | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
 | Synchronisation between computers | ⬜ Phase 6 (sync server is a skeleton with a health endpoint) |
 | Signed installers | ⬜ Phase 9 (current installers are unsigned, internal testing only) |

@@ -9,12 +9,12 @@ import { z } from 'zod';
 /** Control characters and bidi overrides, which could disguise what a field contains. */
 const UNSAFE_CHARS = /(?![\n\t])\p{Cc}|[\u202a-\u202e\u2066-\u2069]/gu;
 
-const clean = (text: string) => text.normalize('NFC').replace(UNSAFE_CHARS, '');
-const oneLine = (text: string) => clean(text).replace(/\s+/g, ' ').trim();
+export const clean = (text: string) => text.normalize('NFC').replace(UNSAFE_CHARS, '');
+export const oneLine = (text: string) => clean(text).replace(/\s+/g, ' ').trim();
 const digitsAscii = (text: string) => toAsciiDigits(oneLine(text));
 
 /** Raw input is bounded before any processing; empty text means "not given". */
-function field(schema: z.ZodString, normalize: (text: string) => string = oneLine) {
+export function field(schema: z.ZodString, normalize: (text: string) => string = oneLine) {
   return z
     .string()
     .max(4000)
@@ -34,7 +34,7 @@ export const PATIENT_SEX = ['female', 'male'] as const;
 export const NATIONAL_ID_TYPES = ['cin', 'passport'] as const;
 export const CNAM_REGIMES = ['public', 'private', 'reimbursement'] as const;
 
-const choice = <const T extends readonly [string, ...string[]]>(values: T) =>
+export const choice = <const T extends readonly [string, ...string[]]>(values: T) =>
   z
     .union([z.literal(''), z.enum(values)])
     .nullish()

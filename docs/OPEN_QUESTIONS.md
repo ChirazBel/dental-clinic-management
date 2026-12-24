@@ -46,6 +46,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) — **2026-12-21: retention 7 daily / 4 weekly / 12 monthly, manual backups any time; media rotation still to decide** | Dentist |
 | Q-B12 | Multiple practitioners sharing patients? Separate financial reports per practitioner? | Dentist |
 | Q-B13 | Hardware for X-ray/imaging — is integration needed in version 1? (currently out of scope) | Dentist |
+| Q-B14 | Medical questionnaire: are the 17 questions, the pregnancy and smoking answers and the allergy severities right and complete? **Provisional list in the software since 2026-12-24 (`apps/desktop/src/shared/medical.ts`). Questions can be added later; existing codes are never reused.** Should HIV status be asked at all, or only a general question about blood-borne infections as now? | Dentist (and lawyer for the last part) |
 
 ## Technical risks
 

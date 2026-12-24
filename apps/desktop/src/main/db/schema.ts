@@ -216,6 +216,52 @@ export interface BackupRecordTable {
   verified_at: string | null;
 }
 
+export interface PatientTable extends SyncColumns {
+  id: string;
+  file_number: string;
+  last_name: string | null;
+  first_name: string | null;
+  last_name_ar: string | null;
+  first_name_ar: string | null;
+  sex: 'female' | 'male' | null;
+  birth_date: string | null;
+  phone_primary: string | null;
+  phone_secondary: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  national_id_type: 'cin' | 'passport' | null;
+  national_id: string | null;
+  cnam_regime: 'public' | 'private' | 'reimbursement' | null;
+  cnam_number: string | null;
+  mutual_name: string | null;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+  /** Administrative notes only; clinical information belongs to the medical record. */
+  notes_admin: string | null;
+}
+
+export interface NumberSeriesTable {
+  series_code: string;
+  device_id: string;
+  next_value: number;
+  created_at: string;
+}
+
+/** Normalised text derived from `patient` (services/patient-search.ts). Local, rebuildable. */
+export interface PatientSearchIndexTable {
+  doc_id: Generated<number>;
+  patient_id: string;
+  names: string;
+  numbers: string;
+  sort_key: string;
+  name_key: string | null;
+  name_key_ar: string | null;
+  phone_key: string | null;
+  phone_key_2: string | null;
+  national_id_key: string | null;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
@@ -234,6 +280,9 @@ export interface Database {
   recovery_key: RecoveryKeyTable;
   backup_destination: BackupDestinationTable;
   backup_record: BackupRecordTable;
+  patient: PatientTable;
+  number_series: NumberSeriesTable;
+  patient_search_index: PatientSearchIndexTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

@@ -62,6 +62,11 @@ const KNOWN = new Set([
   'recovery_mode',
   'first_run_pending',
   'restart_not_required',
+  'patient_not_found',
+  'stale_version',
+  'file_number_taken',
+  'file_number_required',
+  'series_exhausted',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

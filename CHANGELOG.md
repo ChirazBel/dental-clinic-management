@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 3: patient register
+- **Patients page** (dentist and reception; read-only for the assistant): registration and editing of the administrative file, with names in French and/or Arabic, contact details, identity document, CNAM and mutual insurance, and the person responsible for a minor.
+- **Search** by name in either script (accents, tashkeel, alef forms, the article and "Ben Salah / Bensalah" do not matter), phone in any format, file number, CIN or passport.
+- **Duplicate detection** before saving: same identity document, same name and birth date, or same phone.
+- **File numbers** are assigned automatically and stay unique offline (`A-00001`, provisional format, Q-B1); an existing paper number can be typed instead.
+- Database migration `0004_patients`. Older backups are migrated when restored.
+- Every patient screen reminds users that real patient data is not allowed yet.
+
+### Changed
+- The translation tests require every plural form each language needs (six in Arabic).
+
 ### Added — Phase 2 PR 2c: administration completeness
 - **Audit log page** (administrators): newest entries first, filters by day (Tunis time), user, action type and computer, and "show older entries". Details are limited to an allow-list (codes, identifiers, counts, yes/no, names of changed fields); hashes and raw details are never shown. Every action, entity and field has a French, Arabic and English label.
 - **Audit log verification on request**: each computer's hash chain is checked against the anchors stored with every backup record and inside the newest encrypted backup files of each backup folder and computer. When these disagree, a changed, deleted, reordered or inserted entry, a cut-off or replaced log, a rewritten or deleted backup record and a missing anchor are reported, with the date of the first affected entry. A damaged, unauthenticated or missing recent backup is reported as needing attention, never as intact. The page shows the newest backup recorded in the log and the newest one confirmed by reading its file. It cannot detect a change when every trace on the computer and its connected disks is removed consistently; a backup disk kept unplugged can reveal it when connected. Each verification is recorded as `audit.verified`; viewing the log is not recorded. Never runs during a backup.

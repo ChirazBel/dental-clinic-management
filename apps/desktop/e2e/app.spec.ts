@@ -345,7 +345,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0003_backup');
+  await expect(status).toContainText('0004_patients');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -392,6 +392,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'backup',
       'clinic',
       'dataProtection',
+      'patients',
       'preferences',
       'recovery',
       'restore',
@@ -845,6 +846,70 @@ test('the administrator edits the clinic, verifies the audit trail and reviews s
   );
   await window.screenshot({ path: `test-results/security-fr-${process.platform}.png` });
   await stubDialogs(app, null);
+  await app.close();
+});
+
+test('registers, searches and edits patients in both scripts, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.getByRole('link', { name: /^Patients/ }).click();
+  await expect(window.getByText('Aucun patient enregistré.')).toBeVisible();
+  await expect(window.getByTestId('synthetic-only')).toBeVisible();
+
+  // An invented patient, with a deliberate mistake first.
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  const form = window.getByRole('form', { name: 'Nouveau patient' });
+  await form.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(form.getByLabel('Prénom', { exact: true })).toBeFocused();
+  await form.getByLabel('Prénom', { exact: true }).fill('Éléonore');
+  await form.getByLabel('Nom (en arabe)', { exact: true }).fill('بن مثال');
+  await form.getByLabel('Prénom (en arabe)').fill('إيناس');
+  await form.getByLabel('Date de naissance').fill('1990-05-01');
+  await form.getByLabel('Téléphone', { exact: true }).fill('+216 98 000 111');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('A-00001');
+
+  // The same person typed differently is recognised; nothing is saved until confirmed.
+  await window.getByRole('link', { name: 'Retour à la liste' }).click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await form.getByLabel('Nom', { exact: true }).fill('ELEONORE');
+  await form.getByLabel('Prénom', { exact: true }).fill('benexemple');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(window.getByTestId('possible-duplicates')).toContainText('A-00001');
+  await window.getByRole('link', { name: 'Ouvrir ce dossier' }).click();
+  await window.getByRole('link', { name: 'Modifier' }).click();
+  await window.getByLabel('Ville').fill('Sousse');
+  await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('Sousse');
+  await app.close();
+
+  // The files on disk never hold the patient in clear.
+  for (const name of readdirSync(dataDir).filter((f) => f.startsWith('clinic.db'))) {
+    const bytes = readFileSync(join(dataDir, name));
+    for (const text of ['Ben Exemple', 'eleonore', 'مثال', '98000111']) {
+      expect(bytes.includes(Buffer.from(text)), `${name}: ${text}`).toBe(false);
+    }
+  }
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').click();
+  const search = window.locator('input[type="search"]');
+  for (const text of ['ايناس', 'benexemple', '98 000', 'a-00001']) {
+    await search.fill('zzzz');
+    await expect(window.getByTestId('patient-list')).toHaveCount(0);
+    await search.fill(text);
+    await expect(window.getByRole('link', { name: 'بن مثال إيناس' })).toBeVisible();
+  }
+  await window.screenshot({ path: `test-results/patients-ar-${process.platform}.png` });
+  await window.getByRole('link', { name: 'بن مثال إيناس' }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('Sousse');
+  await window.screenshot({ path: `test-results/patient-file-ar-${process.platform}.png` });
   await app.close();
 });
 

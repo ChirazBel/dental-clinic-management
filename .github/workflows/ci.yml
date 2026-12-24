@@ -83,7 +83,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-screenshots-${{ matrix.os }}
           path: apps/desktop/test-results/
@@ -176,7 +176,7 @@ jobs:
       - name: Create and verify a backup of a synthetic clinic
         working-directory: apps/desktop
         run: npx tsx scripts/cross-os-backup.ts create ${{ runner.temp }}/cross-os
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-os-backup-${{ matrix.os }}
           path: ${{ runner.temp }}/cross-os/

@@ -67,6 +67,9 @@ const KNOWN = new Set([
   'file_number_taken',
   'file_number_required',
   'series_exhausted',
+  'allergies_recorded',
+  'allergy_exists',
+  'allergy_not_found',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

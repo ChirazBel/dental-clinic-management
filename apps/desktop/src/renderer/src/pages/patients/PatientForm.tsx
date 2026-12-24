@@ -91,7 +91,7 @@ const FORMAT_HINTS = {
   nationalId: 'validation.nationalId',
 };
 
-const controlClass =
+export const controlClass =
   'w-full min-w-0 rounded-md border bg-card px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive';
 
 export function PatientForm({

@@ -12,6 +12,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Database migration `0004_patients`. Older backups are migrated when restored.
 - Every patient screen reminds users that real patient data is not allowed yet.
 
+### Added — Phase 3: medical history and allergies
+- **Medical questionnaire** on the patient file: conditions (yes, no or not asked), details, current medication, pregnancy and smoking. Every save adds a version; earlier versions stay readable.
+- **Allergies** with severity and reaction. An allergy is withdrawn with a reason, never deleted.
+- **Allergy banner** above the patient file. It distinguishes "no known allergies (patient asked)" from "not recorded".
+- Dentists and assistants only; reception sees none of it. Assistants can edit if the clinic allows it.
+- Database migration `0005_medical_history`.
+
 ### Changed
 - The translation tests require every plural form each language needs (six in Arabic).
 

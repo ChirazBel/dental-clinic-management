@@ -19,6 +19,12 @@ import { currentAge, formatCalendarDate, patientNames } from '../../lib/patient-
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
+import {
+  AllergyBanner,
+  MedicalProfileForm,
+  MedicalRecord,
+  useMedicalRecord,
+} from './MedicalRecord';
 import { PatientForm } from './PatientForm';
 
 /** Patient register: list and search, registration, administrative file, editing. */
@@ -28,6 +34,7 @@ export function PatientsPage() {
   // Kept here so the search is still there when coming back from a file. Never put in the URL.
   const [search, setSearch] = useState('');
   const write = can('patient.admin.write');
+  const clinical = can('clinical.history.read') && can('clinical.history.write');
   return (
     <div className="flex flex-col gap-4">
       {/* Go-live gate (docs/SECURITY_REVIEW.md §6): entry works before real data is allowed. */}
@@ -44,7 +51,11 @@ export function PatientsPage() {
         <Route path=":id" element={<PatientFile />} />
         <Route
           path=":id/edit"
-          element={write ? <PatientFile edit /> : <Navigate to="/patients" replace />}
+          element={write ? <PatientFile view="edit" /> : <Navigate to="/patients" replace />}
+        />
+        <Route
+          path=":id/medical"
+          element={clinical ? <PatientFile view="medical" /> : <Navigate to="/patients" replace />}
         />
         <Route path="*" element={<Navigate to="/patients" replace />} />
       </Routes>
@@ -230,16 +241,17 @@ function NewPatient() {
   );
 }
 
-function PatientFile({ edit = false }: { edit?: boolean }) {
+type FileView = 'file' | 'edit' | 'medical';
+
+function PatientFile({ view = 'file' }: { view?: FileView }) {
   const { id } = useParams();
   // Keyed: opening another file never shows data of the previous one.
-  return <LoadedPatient key={id} id={id ?? ''} edit={edit} />;
+  return <LoadedPatient key={id} id={id ?? ''} view={view} />;
 }
 
-function LoadedPatient({ id, edit }: { id: string; edit: boolean }) {
+function LoadedPatient({ id, view }: { id: string; view: FileView }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const toast = useToast();
+  const { can } = useSession();
   const fetchPatient = useCallback(() => call(window.dcm.patients.get(id)), [id]);
   const [loaded, reload] = useLoader(fetchPatient);
 
@@ -261,10 +273,79 @@ function LoadedPatient({ id, edit }: { id: string; edit: boolean }) {
     );
   }
   const patient = loaded.data;
-  if (!edit) return <PatientDetails patient={patient} />;
+  if (can('clinical.history.read')) {
+    return <ClinicalPatientFile patient={patient} view={view} onChanged={reload} />;
+  }
+  return view === 'edit' ? (
+    <EditPatient patient={patient} onLeave={reload} />
+  ) : (
+    <PatientDetails patient={patient} />
+  );
+}
+
+/** The file for clinical roles: the allergy banner stays above every view of it. */
+function ClinicalPatientFile({
+  patient,
+  view,
+  onChanged,
+}: {
+  patient: PatientView;
+  view: FileView;
+  onChanged(): void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { preferences } = usePreferences();
+  const [record, reloadRecord] = useMedicalRecord(patient.id);
+  // The router keeps this component between the views of a file: without reloading, the banner
+  // would go on showing the answers from before the questionnaire was opened.
+  const back = () => {
+    reloadRecord();
+    void navigate(`/patients/${patient.id}`, { replace: true });
+  };
+  return (
+    <>
+      <AllergyBanner record={record} />
+      {view === 'edit' && <EditPatient patient={patient} onLeave={onChanged} />}
+      {view === 'file' && <PatientDetails patient={patient} />}
+      {record.kind === 'error' && <FormAlert>{errorMessage(t, record.error)}</FormAlert>}
+      {view === 'file' && record.kind === 'ready' && (
+        <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
+      )}
+      {view === 'medical' && record.kind === 'ready' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('medical.history.title')}</CardTitle>
+            <CardDescription>
+              <bdi>{patientNames(patient, preferences.language).primary}</bdi>{' '}
+              <span className="ltr-isolate">{patient.fileNumber}</span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MedicalProfileForm
+              patient={patient}
+              record={record.data}
+              onCancel={back}
+              onSaved={() => {
+                toast.success(t('medical.history.saved'));
+                back();
+              }}
+            />
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function EditPatient({ patient, onLeave }: { patient: PatientView; onLeave(): void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const toast = useToast();
   const leave = () => {
-    reload();
-    void navigate(`/patients/${id}`, { replace: true });
+    onLeave();
+    void navigate(`/patients/${patient.id}`, { replace: true });
   };
   return (
     <Card>

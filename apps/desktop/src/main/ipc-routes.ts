@@ -28,6 +28,7 @@ import {
   type SessionView,
   type UserView,
 } from '../shared/ipc';
+import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   PatientCreateOptionsSchema,
   PatientInputSchema,
@@ -69,6 +70,13 @@ import {
   saveClinicProfile,
 } from './services/clinic';
 import type { DeviceContext } from './services/device';
+import {
+  addAllergy,
+  endAllergy,
+  getMedicalRecord,
+  medicalHistoryVersions,
+  saveMedicalProfile,
+} from './services/medical';
 import { searchPatients } from './services/patient-search';
 import { createPatient, getPatient, updatePatient } from './services/patients';
 import { getPreferences, updatePreferences } from './services/preferences';
@@ -409,6 +417,34 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'patient.admin.write' },
       z.tuple([IdInput, VersionInput, PatientInputSchema]),
       (call, id, version, input) => write(call, (w) => updatePatient(w, id, version, input)),
+    ),
+
+    // --- Medical history and allergies (clinical roles only) -------------------------------------
+    [IPC_CHANNELS.medicalGet]: route(
+      { kind: 'permission', permission: 'clinical.history.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => getMedicalRecord(db, patientId),
+    ),
+    [IPC_CHANNELS.medicalVersions]: route(
+      { kind: 'permission', permission: 'clinical.history.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => medicalHistoryVersions(db, patientId),
+    ),
+    [IPC_CHANNELS.medicalSave]: route(
+      { kind: 'permission', permission: 'clinical.history.write' },
+      z.tuple([IdInput, IdInput.nullable(), MedicalProfileInputSchema]),
+      (call, patientId, replacesId, input) =>
+        write(call, (w) => saveMedicalProfile(w, patientId, replacesId, input)),
+    ),
+    [IPC_CHANNELS.allergyAdd]: route(
+      { kind: 'permission', permission: 'clinical.history.write' },
+      z.tuple([IdInput, AllergyInputSchema]),
+      (call, patientId, input) => write(call, (w) => addAllergy(w, patientId, input)),
+    ),
+    [IPC_CHANNELS.allergyEnd]: route(
+      { kind: 'permission', permission: 'clinical.history.write' },
+      z.tuple([IdInput, VersionInput, AllergyEndReason]),
+      (call, id, version, reason) => write(call, (w) => endAllergy(w, id, version, reason)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

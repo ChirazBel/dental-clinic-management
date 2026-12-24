@@ -146,6 +146,15 @@ After a restore, the restored database keeps its history but: gets a new `local_
 
 Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those rules requires a migration that rebuilds `patient_search_index`.
 
+## 2d. Implemented tables (migration `0005_medical_history`, Phase 3)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `patient_medical_profile` | ⇄ manual-review | `id`, `patient_id` FK, `replaces_id` FK self, `conditions` JSON object (code → yes/no), `condition_details`, `medications`, `pregnancy` (no/pregnant/possible/breastfeeding), `smoking` (never/former/current), `other_notes`, `no_known_allergies` | One row per save; rows are never updated. The current version is the one with the latest `last_hlc`, so saving it does not touch the `patient` row that reception reads. `replaces_id` is not unique: two computers may replace the same version offline, both rows are kept, and Phase 6 flags them. A condition not asked about is absent from `conditions`; NULL means "not recorded" |
+| `allergy` | ⇄ manual-review | `id`, `patient_id` FK, `substance`, `reaction`, `severity` (unknown/mild/moderate/severe/anaphylaxis), `ended_at`, `end_reason` (entered_in_error/ruled_out) | Never deleted or reworded: ended with a reason, then recorded anew. CHECK: end date and reason together |
+
+"No known allergies" only counts if it was saved after the last change to the patient's allergies; otherwise the status is "not recorded" and the patient must be asked again.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -154,9 +163,7 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c).
-- `patient_medical_profile` ⇄ (manual-review): `id, patient_id, conditions JSON, medications JSON, pregnancy, smoker, other_notes, recorded_by`; each save creates a new version row (history preserved), the current one referenced by `patient.current_medical_profile_id`.
-- `allergy` ⇄: `id, patient_id, substance, reaction, severity (mild/moderate/severe/anaphylaxis), recorded_at`.
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d).
 - `document` ⇄ (append-only): `id, patient_id, category, title, mime_type, size, sha256, storage_key, captured_at`. Files stored encrypted in `<userData>/documents/<sha256>` (AES-256-GCM with a key derived from the database key); content synced as blobs (Phase 6).
 - `practitioner` ⇄, `chair` ⇄, `appointment_type` ⇄ (duration, colour).
 - `appointment` ⇄ (field-merge, with time/chair overlap flagged as conflict): `id, patient_id, practitioner_id, chair_id, type_id, starts_at, ends_at, status, cancel_reason, notes, reminder_status`.

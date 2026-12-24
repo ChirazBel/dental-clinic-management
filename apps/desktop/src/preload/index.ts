@@ -100,6 +100,14 @@ const bridge: DcmBridge = {
   security: {
     status: () => ipcRenderer.invoke(C.securityStatus),
   },
+  medical: {
+    get: (patientId) => ipcRenderer.invoke(C.medicalGet, patientId),
+    versions: (patientId) => ipcRenderer.invoke(C.medicalVersions, patientId),
+    save: (patientId, replacesId, input) =>
+      ipcRenderer.invoke(C.medicalSave, patientId, replacesId, input),
+    addAllergy: (patientId, input) => ipcRenderer.invoke(C.allergyAdd, patientId, input),
+    endAllergy: (id, version, reason) => ipcRenderer.invoke(C.allergyEnd, id, version, reason),
+  },
   patients: {
     search: (query) => ipcRenderer.invoke(C.patientsSearch, query),
     get: (id) => ipcRenderer.invoke(C.patientsGet, id),

@@ -139,7 +139,10 @@
       "stale_version": "Ce dossier a été modifié entre-temps. Annulez, vérifiez les nouvelles informations, puis refaites votre modification.",
       "file_number_taken": "Ce numéro de dossier est déjà utilisé.",
       "file_number_required": "Le numéro de dossier est obligatoire.",
-      "series_exhausted": "Aucune série de numéros de dossier n'est disponible. Saisissez un numéro."
+      "series_exhausted": "Aucune série de numéros de dossier n'est disponible. Saisissez un numéro.",
+      "allergies_recorded": "Des allergies sont enregistrées pour ce patient : impossible d'indiquer « aucune allergie connue ».",
+      "allergy_exists": "Cette allergie est déjà enregistrée.",
+      "allergy_not_found": "Cette allergie est introuvable."
     }
   },
   "admin": {
@@ -453,7 +456,8 @@
     "nationalIdType": "Choisissez le type de pièce d'identité.",
     "cin": "Le numéro de CIN comporte 8 chiffres.",
     "nationalId": "Lettres latines et chiffres uniquement.",
-    "fileNumber": "Lettres latines et chiffres, séparés par - ou /."
+    "fileNumber": "Lettres latines et chiffres, séparés par - ou /.",
+    "medicalEmpty": "Répondez à au moins une question avant d'enregistrer."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -557,7 +561,8 @@
       "inventory_item": "Article de stock",
       "stock_movement": "Mouvement de stock",
       "supplier": "Fournisseur",
-      "audit_entry": "Entrée du journal"
+      "audit_entry": "Entrée du journal",
+      "allergy": "Allergie"
     },
     "operations": {
       "create": "création",
@@ -817,6 +822,95 @@
         "name": "même nom, date de naissance à vérifier",
         "phone": "même téléphone"
       }
+    }
+  },
+  "medical": {
+    "choose": "Choisir…",
+    "allergies": {
+      "title": "Allergies",
+      "loading": "Chargement des allergies…",
+      "unavailable": "Les allergies n'ont pas pu être chargées. Interrogez le patient avant tout soin.",
+      "none": "Aucune allergie connue (patient interrogé)",
+      "ask": "Allergies non renseignées : interrogez le patient.",
+      "empty": "Aucune allergie enregistrée.",
+      "add": "Ajouter une allergie",
+      "added": "Allergie enregistrée.",
+      "end": "Retirer",
+      "endNamed": "Retirer l'allergie : {{substance}}",
+      "endQuestion": "Pourquoi retirer cette allergie ? Elle restera visible dans le dossier.",
+      "ended": "Allergie retirée.",
+      "noneCheckbox": "Patient interrogé : aucune allergie connue",
+      "onFile": "Des allergies sont enregistrées ; elles se modifient depuis le dossier du patient."
+    },
+    "severity": {
+      "anaphylaxis": "Choc anaphylactique",
+      "severe": "Sévère",
+      "unknown": "Gravité inconnue",
+      "moderate": "Modérée",
+      "mild": "Légère"
+    },
+    "endReasons": {
+      "entered_in_error": "Saisie par erreur",
+      "ruled_out": "Écartée après vérification"
+    },
+    "history": {
+      "title": "Antécédents médicaux",
+      "empty": "Aucun questionnaire médical enregistré.",
+      "record": "Remplir le questionnaire",
+      "update": "Mettre à jour",
+      "recordedOn": "Enregistré le {{date}}",
+      "earlier": "Versions précédentes",
+      "noEarlier": "Aucune version précédente.",
+      "saved": "Antécédents médicaux enregistrés.",
+      "formHint": "Chaque enregistrement crée une nouvelle version ; les précédentes sont conservées. Laissez « Non demandé » si la question n'a pas été posée."
+    },
+    "answers": {
+      "yes": "Oui",
+      "no": "Non",
+      "notAsked": "Non demandé"
+    },
+    "fields": {
+      "yes": "Signalés par le patient",
+      "no": "Absents selon le patient",
+      "notAsked": "Questions non posées",
+      "conditionDetails": "Précisions",
+      "medications": "Médicaments en cours",
+      "pregnancy": "Grossesse et allaitement",
+      "smoking": "Tabac",
+      "otherNotes": "Autres informations médicales",
+      "substance": "Substance",
+      "severity": "Gravité",
+      "reaction": "Réaction observée"
+    },
+    "pregnancy": {
+      "no": "Non",
+      "pregnant": "Enceinte",
+      "possible": "Grossesse possible",
+      "breastfeeding": "Allaitement"
+    },
+    "smoking": {
+      "never": "Jamais fumé",
+      "former": "Ancien fumeur",
+      "current": "Fumeur"
+    },
+    "conditions": {
+      "hypertension": "Hypertension artérielle",
+      "heart_disease": "Maladie cardiaque ou AVC",
+      "heart_valve": "Prothèse valvulaire ou antécédent d'endocardite",
+      "pacemaker": "Stimulateur ou défibrillateur cardiaque",
+      "anticoagulant": "Traitement anticoagulant ou antiagrégant",
+      "bleeding_disorder": "Trouble de la coagulation ou saignements prolongés",
+      "diabetes": "Diabète",
+      "respiratory": "Asthme ou maladie respiratoire",
+      "epilepsy": "Épilepsie",
+      "thyroid": "Maladie de la thyroïde",
+      "liver": "Maladie du foie",
+      "kidney": "Maladie des reins",
+      "bone_treatment": "Traitement par bisphosphonates ou dénosumab",
+      "cancer_treatment": "Radiothérapie ou chimiothérapie",
+      "immunosuppression": "Déficit immunitaire ou traitement immunosuppresseur",
+      "blood_borne_infection": "Infection transmissible par le sang (hépatite B ou C, VIH)",
+      "anaesthesia_problem": "Incident lors d'une anesthésie"
     }
   }
 }

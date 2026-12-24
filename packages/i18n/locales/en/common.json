@@ -139,7 +139,10 @@
       "stale_version": "This file was changed in the meantime. Cancel, check the new information, then make your change again.",
       "file_number_taken": "This file number is already in use.",
       "file_number_required": "The file number is required.",
-      "series_exhausted": "No file number series is available. Enter a number."
+      "series_exhausted": "No file number series is available. Enter a number.",
+      "allergies_recorded": "This patient has recorded allergies, so \"no known allergies\" cannot be saved.",
+      "allergy_exists": "This allergy is already recorded.",
+      "allergy_not_found": "This allergy could not be found."
     }
   },
   "admin": {
@@ -453,7 +456,8 @@
     "nationalIdType": "Choose the type of identity document.",
     "cin": "A CIN number has 8 digits.",
     "nationalId": "Latin letters and digits only.",
-    "fileNumber": "Latin letters and digits, separated by - or /."
+    "fileNumber": "Latin letters and digits, separated by - or /.",
+    "medicalEmpty": "Answer at least one question before saving."
   },
   "audit": {
     "title": "Audit log",
@@ -557,7 +561,8 @@
       "inventory_item": "Stock item",
       "stock_movement": "Stock movement",
       "supplier": "Supplier",
-      "audit_entry": "Log entry"
+      "audit_entry": "Log entry",
+      "allergy": "Allergy"
     },
     "operations": {
       "create": "created",
@@ -816,6 +821,95 @@
         "name": "same name, date of birth to be checked",
         "phone": "same phone"
       }
+    }
+  },
+  "medical": {
+    "choose": "Choose…",
+    "allergies": {
+      "title": "Allergies",
+      "loading": "Loading allergies…",
+      "unavailable": "Allergies could not be loaded. Ask the patient before any treatment.",
+      "none": "No known allergies (patient asked)",
+      "ask": "Allergies not recorded: ask the patient.",
+      "empty": "No allergy recorded.",
+      "add": "Add an allergy",
+      "added": "Allergy recorded.",
+      "end": "Withdraw",
+      "endNamed": "Withdraw allergy: {{substance}}",
+      "endQuestion": "Why withdraw this allergy? It stays visible in the file.",
+      "ended": "Allergy withdrawn.",
+      "noneCheckbox": "Patient asked: no known allergies",
+      "onFile": "Allergies are recorded; change them from the patient's file."
+    },
+    "severity": {
+      "anaphylaxis": "Anaphylaxis",
+      "severe": "Severe",
+      "unknown": "Severity unknown",
+      "moderate": "Moderate",
+      "mild": "Mild"
+    },
+    "endReasons": {
+      "entered_in_error": "Recorded by mistake",
+      "ruled_out": "Ruled out after checking"
+    },
+    "history": {
+      "title": "Medical history",
+      "empty": "No medical questionnaire recorded.",
+      "record": "Fill in the questionnaire",
+      "update": "Update",
+      "recordedOn": "Recorded on {{date}}",
+      "earlier": "Earlier versions",
+      "noEarlier": "No earlier version.",
+      "saved": "Medical history saved.",
+      "formHint": "Each save adds a new version; earlier ones are kept. Leave \"Not asked\" if the question was not asked."
+    },
+    "answers": {
+      "yes": "Yes",
+      "no": "No",
+      "notAsked": "Not asked"
+    },
+    "fields": {
+      "yes": "Reported by the patient",
+      "no": "Denied by the patient",
+      "notAsked": "Questions not asked",
+      "conditionDetails": "Details",
+      "medications": "Current medication",
+      "pregnancy": "Pregnancy and breastfeeding",
+      "smoking": "Smoking",
+      "otherNotes": "Other medical information",
+      "substance": "Substance",
+      "severity": "Severity",
+      "reaction": "Observed reaction"
+    },
+    "pregnancy": {
+      "no": "No",
+      "pregnant": "Pregnant",
+      "possible": "Possibly pregnant",
+      "breastfeeding": "Breastfeeding"
+    },
+    "smoking": {
+      "never": "Never smoked",
+      "former": "Former smoker",
+      "current": "Smoker"
+    },
+    "conditions": {
+      "hypertension": "High blood pressure",
+      "heart_disease": "Heart disease or stroke",
+      "heart_valve": "Artificial heart valve or past endocarditis",
+      "pacemaker": "Pacemaker or defibrillator",
+      "anticoagulant": "Anticoagulant or antiplatelet treatment",
+      "bleeding_disorder": "Clotting disorder or prolonged bleeding",
+      "diabetes": "Diabetes",
+      "respiratory": "Asthma or respiratory disease",
+      "epilepsy": "Epilepsy",
+      "thyroid": "Thyroid disease",
+      "liver": "Liver disease",
+      "kidney": "Kidney disease",
+      "bone_treatment": "Bisphosphonate or denosumab treatment",
+      "cancer_treatment": "Radiotherapy or chemotherapy",
+      "immunosuppression": "Weakened immunity or immunosuppressive treatment",
+      "blood_borne_infection": "Blood-borne infection (hepatitis B or C, HIV)",
+      "anaesthesia_problem": "Problem during an anaesthetic"
     }
   }
 }

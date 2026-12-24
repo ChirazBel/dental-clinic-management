@@ -76,7 +76,7 @@ describe('application shell', () => {
   it('marks unbuilt modules as planned, with no data entry controls', async () => {
     const user = userEvent.setup();
     await renderApp(activeView(['dentist'], { language: 'en', theme: 'light' }));
-    await user.click(screen.getByRole('link', { name: /Patients/ }));
+    await user.click(screen.getByRole('link', { name: /Appointments/ }));
     expect(await screen.findByText('This module is not available yet')).toBeInTheDocument();
     expect(screen.getByText(/phase 3/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

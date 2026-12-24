@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { LATEST_SCHEMA_VERSION } from '../db/migrations';
 import { openEncryptedRaw } from '../db/connection';
 import { verifyAuditChain } from '../services/audit';
 import {
@@ -199,7 +200,7 @@ describe('BackupService', () => {
         clinic_id: fixture.clinicId,
         source_device_id: fixture.device.deviceId,
         key_id: fixture.keyId,
-        schema_version: '0003_backup',
+        schema_version: LATEST_SCHEMA_VERSION,
         app_version: '0.1.0-test',
       });
 

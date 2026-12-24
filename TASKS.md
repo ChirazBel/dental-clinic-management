@@ -86,17 +86,18 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 
 ## Phase 3 — Patients and appointments
 
-- [ ] T3.1 P0 Patient schema + repository via `recordChange`; zod validation; file-number series (Q-B1)
-- [ ] T3.2 P0 Patient registration/edit forms (Arabic + Latin names, `dir="auto"`), duplicate detection
-- [ ] T3.3 P0 Search: FTS5 with Arabic/Latin normalisation; performance test at 50k synthetic patients
-- [ ] T3.4 P0 Medical history (versioned) and allergies with persistent alert banner
+- [x] T3.1 P0 Patient schema (migration `0004_patients`) + repository via `recordChange`; one zod schema for form and main process; edits refused when the file changed since it was read; file-number series per device (`A-00001`, provisional until Q-B1 is answered; existing paper numbers can be typed; a restored installation starts a new letter). Evidence: `services/patients.test.ts`, `backup/restore-service.test.ts` (register, search index and new series after a restore), `scripts/cross-os-backup.ts` (CI, all OS pairs)
+- [x] T3.2 P0 Patient registration/edit forms (Arabic + Latin names), guardian (FR-PAT-9, prompted under 18, never required), duplicate detection before saving (same ID document, same name with same or unknown birth date in either script, same phone). Evidence: `patients-ui.test.tsx`, E2E "registers, searches and edits patients"
+- [x] T3.3 P0 Search: FTS5 with Arabic/Latin normalisation (`@dcm/shared` `patients/text.ts`); 50 000 synthetic patients: about 10 ms or less per search on the development container (requirement: 200 ms, asserted in `services/patients.test.ts`)
+- [x] T3.4 P0 Medical history (every save is a new version, earlier ones kept and readable) and allergies (never deleted: withdrawn with a reason), migration `0005_medical_history`; allergy banner above every view of the patient file, which tells "none known" (patient asked) from "not recorded"; clinical roles only. The list of questions is provisional (Q-B14). The banner must be added to each clinical screen of Phase 4 (FR-PAT-4). Evidence: `services/medical.test.ts`, `medical-ui.test.tsx`, `backup/restore-service.test.ts`, E2E "registers, searches and edits patients" and "a receptionist cannot reach administration"
 - [ ] T3.5 P0 Appointment schema, calendar day/week/month views, create/move/cancel/no-show
 - [ ] T3.6 P1 Patient documents: encrypted file store, viewer, categories
 - [ ] T3.7 P1 Waiting list; opening hours; holidays
 - [ ] T3.8 P1 Visit history timeline
 - [ ] T3.9 P1 Reminder lists (call list for tomorrow)
 - [ ] T3.10 P2 Patient merge (audited)
-- [ ] T3.11 P1 Synthetic data generator for demos and performance tests (never real data)
+- [~] T3.11 P1 Synthetic data generator for demos and performance tests (never real data). Done: deterministic generator for tests (`test-fixtures/synthetic-patients.ts`). Open: filling a demo clinic in a development build
+- [ ] T3.12 P1 Take the backup snapshot off the main thread: with 50 000 patients the window freezes for about 3.3 s during a backup (measured on the development container: 0.7 s `VACUUM INTO`, the rest re-keying and integrity check). Not noticeable for a small register; needed before documents (T3.6) and years of history
 
 ## Phase 4 — Dental records
 - [ ] T4.1 P0 Odontogram component (SVG, accessible, keyboard navigable; permanent/primary/mixed; surfaces)
@@ -120,6 +121,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [ ] T6.3 P0 Client sync worker: backoff, batching, cursor, recovery after server/workstation restore
 - [ ] T6.4 P0 Inbox application with version checks and conflict policies
 - [ ] T6.5 P0 Multi-device fault-injection test suite (SYNCHRONIZATION.md §9) with PostgreSQL in CI
+- [ ] T6.13 P0 Device registration assigns each computer its file-number letter: two installations set up separately both start at `A` today (`allocateFileNumber`). The inbox must flag, not reject, two patients received with the same file number (the column is UNIQUE), and rebuild `patient_search_index` rows for patients received
 - [ ] T6.6 P1 Conflict review UI and resolution events
 - [ ] T6.7 P1 End-to-end payload encryption with clinic data key
 - [ ] T6.12 P1 Account synchronisation design (accounts, roles, credentials across workstations), reviewed explicitly before implementation: end-to-end encrypted, no password hash readable by the server, revocation and conflict rules. Until it is approved, `user_credential` stays in `LOCAL_ONLY_ENTITIES` and the contract tests pin it there

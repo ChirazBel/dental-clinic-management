@@ -40,6 +40,16 @@ export const IPC_CHANNELS = {
   auditVerify: 'audit:verify',
   securityStatus: 'security:status',
 
+  patientsSearch: 'patients:search',
+  patientsGet: 'patients:get',
+  patientsCreate: 'patients:create',
+  patientsUpdate: 'patients:update',
+  medicalGet: 'medical:get',
+  medicalVersions: 'medical:versions',
+  medicalSave: 'medical:save',
+  allergyAdd: 'medical:allergy-add',
+  allergyEnd: 'medical:allergy-end',
+
   appMode: 'app:mode',
   appRestart: 'app:restart',
 

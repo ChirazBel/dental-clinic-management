@@ -2,7 +2,7 @@
 
 Offline-first desktop application for managing a dental practice in Tunisia — patients, appointments, dental charts, treatment plans, invoices and payments, inventory and administration — in **French, Arabic (RTL) and English**, on **Windows and macOS**, with secure synchronisation between the clinic's computers.
 
-> **Status: Phase 1 (foundation).** The architecture, security foundations, encrypted local database, multilingual shell and specifications are in place. Clinical and administrative modules are built in later phases (see [ROADMAP.md](ROADMAP.md)). **Do not use with real patient data** — authentication, backups and the legal review are not complete yet.
+> **Status: Phase 3 (patients and appointments) in progress.** Accounts and roles, encrypted backups, administration and the patient register work; the other clinical and administrative modules are built in later phases (see [ROADMAP.md](ROADMAP.md)). **Do not use with real patient data** — the legal review and the go-live checks are not complete yet.
 
 | Français | العربية (RTL) |
 |---|---|
@@ -15,11 +15,13 @@ Offline-first desktop application for managing a dental practice in Tunisia — 
 | Area | Status |
 |---|---|
 | Encrypted local database (SQLCipher, OS-protected key), migrations, crash recovery | ✅ Working, tested |
-| Tamper-evident audit log, change outbox for future synchronisation | ✅ Working (no module writes clinical data yet) |
+| Tamper-evident audit log, change outbox for future synchronisation | ✅ Working |
 | Interface in French / Arabic (RTL) / English, light/dark theme, preferences saved | ✅ Working |
 | Dashboard: workstation status (database, encryption, device ID, pending changes, version) | ✅ Working |
-| Patients, appointments, dental records, finance, documents, inventory, administration | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
-| User accounts, login, permissions, backups | ⬜ Phase 2 |
+| User accounts, roles, login and locking, administration, encrypted backup and restore | ✅ Working, tested |
+| Patient register: registration, duplicate detection, search in French and Arabic | ✅ Working, tested (invented patients only) |
+| Medical history and allergies, with a permanent allergy banner | ✅ Working, tested (invented patients only) |
+| Appointments, dental records, finance, documents, inventory | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
 | Synchronisation between computers | ⬜ Phase 6 (sync server is a skeleton with a health endpoint) |
 | Signed installers | ⬜ Phase 9 (current installers are unsigned, internal testing only) |
 

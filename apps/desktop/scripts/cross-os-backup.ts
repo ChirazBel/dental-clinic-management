@@ -38,12 +38,16 @@ import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { authenticate } from '../src/main/services/accounts';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
+import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
+import { searchPatients } from '../src/main/services/patient-search';
+import { createPatient } from '../src/main/services/patients';
 import {
   createClinicFixture,
   FIXTURE_MARKER,
   FIXTURE_PASSWORD,
 } from '../src/main/test-fixtures/clinic-fixture';
 import { fakeOs } from '../src/main/test-fixtures/fake-os';
+import { patientData } from '../src/main/test-fixtures/synthetic-patients';
 
 interface Expected {
   platform: string;
@@ -76,6 +80,18 @@ async function create(outDir: string): Promise<void> {
     mkdirSync(dataDir);
     const keyHex = randomBytes(32).toString('hex');
     const fixture = await createClinicFixture(dataDir, keyHex, new Date());
+    // An invented patient, named in both scripts.
+    await fixture.local.db.transaction().execute(async (trx) => {
+      const w = { trx, device: fixture.device, userId: null, now: new Date() };
+      const input = patientData({ lastName: 'Kéfi', lastNameAr: 'الكافي', firstNameAr: 'تجربة' });
+      const created = await createPatient(w, input, true);
+      if (created.status !== 'created') throw new Error('patient not created');
+      await addAllergy(w, created.patient.id, {
+        substance: 'Pénicilline',
+        reaction: null,
+        severity: 'severe',
+      });
+    });
     const target = join(outDir, `${process.platform}-${process.arch}`);
     mkdirSync(target, { recursive: true });
     const service = new BackupService({
@@ -184,6 +200,14 @@ async function restoreOne(dir: string): Promise<void> {
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .executeTakeFirstOrThrow();
       if (Number(users.n) !== expected.users) fail(`${label}: user count differs`);
+      for (const text of ['kefi', 'كافي']) {
+        const found = (await searchPatients(local.db, { text })).patients;
+        if (found.length !== 1 || found[0]!.lastName !== 'Kéfi')
+          fail(`${label}: the patient register or its search index differs`);
+        const { allergyStatus, allergies } = await getMedicalRecord(local.db, found[0]!.id);
+        if (allergyStatus !== 'recorded' || allergies[0]?.substance !== 'Pénicilline')
+          fail(`${label}: the medical record differs`);
+      }
     } finally {
       await local.close();
     }

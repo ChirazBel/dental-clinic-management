@@ -216,6 +216,78 @@ export interface BackupRecordTable {
   verified_at: string | null;
 }
 
+export interface PatientTable extends SyncColumns {
+  id: string;
+  file_number: string;
+  last_name: string | null;
+  first_name: string | null;
+  last_name_ar: string | null;
+  first_name_ar: string | null;
+  sex: 'female' | 'male' | null;
+  birth_date: string | null;
+  phone_primary: string | null;
+  phone_secondary: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  national_id_type: 'cin' | 'passport' | null;
+  national_id: string | null;
+  cnam_regime: 'public' | 'private' | 'reimbursement' | null;
+  cnam_number: string | null;
+  mutual_name: string | null;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+  /** Administrative notes only; clinical information belongs to the medical record. */
+  notes_admin: string | null;
+}
+
+export interface NumberSeriesTable {
+  series_code: string;
+  device_id: string;
+  next_value: number;
+  created_at: string;
+}
+
+/** Normalised text derived from `patient` (services/patient-search.ts). Local, rebuildable. */
+export interface PatientSearchIndexTable {
+  doc_id: Generated<number>;
+  patient_id: string;
+  names: string;
+  numbers: string;
+  sort_key: string;
+  name_key: string | null;
+  name_key_ar: string | null;
+  phone_key: string | null;
+  phone_key_2: string | null;
+  national_id_key: string | null;
+}
+
+/** One row per saved version; rows are never updated (services/medical.ts). */
+export interface PatientMedicalProfileTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  /** The version this one replaces; null for the first. */
+  replaces_id: string | null;
+  /** JSON object: condition code to 'yes' or 'no'. A condition not asked about is absent. */
+  conditions: string;
+  condition_details: string | null;
+  medications: string | null;
+  pregnancy: 'no' | 'pregnant' | 'possible' | 'breastfeeding' | null;
+  smoking: 'never' | 'former' | 'current' | null;
+  other_notes: string | null;
+  no_known_allergies: 0 | 1;
+}
+
+export interface AllergyTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  substance: string;
+  reaction: string | null;
+  severity: 'unknown' | 'mild' | 'moderate' | 'severe' | 'anaphylaxis';
+  ended_at: string | null;
+  end_reason: 'entered_in_error' | 'ruled_out' | null;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
@@ -234,6 +306,11 @@ export interface Database {
   recovery_key: RecoveryKeyTable;
   backup_destination: BackupDestinationTable;
   backup_record: BackupRecordTable;
+  patient: PatientTable;
+  number_series: NumberSeriesTable;
+  patient_search_index: PatientSearchIndexTable;
+  patient_medical_profile: PatientMedicalProfileTable;
+  allergy: AllergyTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

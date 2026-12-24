@@ -26,6 +26,15 @@ export type FormatHints<K extends string> = Partial<Record<K, string>>;
 /** Messages for the codes that shared schemas put in `refine()` checks. */
 const CUSTOM_MESSAGES: Record<string, string> = {
   name_required: 'setup.nameRequired',
+  patient_name_required: 'validation.patientName',
+  birth_date_future: 'validation.birthDateFuture',
+  birth_date_too_old: 'validation.birthDateTooOld',
+  phone_too_short: 'validation.phoneTooShort',
+  national_id_required: 'validation.required',
+  national_id_type_required: 'validation.nationalIdType',
+  field_required: 'validation.required',
+  medical_profile_empty: 'validation.medicalEmpty',
+  cin_format: 'validation.cin',
 };
 
 /** The message for one zod issue. Unknown issue kinds fall back to a generic message. */

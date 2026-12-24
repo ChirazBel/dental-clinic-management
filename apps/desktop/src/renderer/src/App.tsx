@@ -7,7 +7,7 @@ import { AppShell } from './layout/AppShell';
 import { ReauthProvider } from './lib/reauth';
 import { useSession } from './lib/session';
 import { useVisibleNav } from './lib/use-visible-nav';
-import { NAV_ITEMS } from './navigation';
+import { NAV_ITEMS, type NavItem } from './navigation';
 import { AdministrationPage } from './pages/admin/AdministrationPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { BackupsPage } from './pages/BackupsPage';
@@ -16,6 +16,7 @@ import { LockScreen } from './pages/auth/LockScreen';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SetupWizard } from './pages/auth/SetupWizard';
 import { DashboardPage } from './pages/DashboardPage';
+import { PatientsPage } from './pages/patients/PatientsPage';
 import { PlannedModulePage } from './pages/PlannedModulePage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -27,13 +28,20 @@ const IMPLEMENTED: Record<string, () => React.JSX.Element> = {
   '/backups': BackupsPage,
   '/security': SecurityPage,
   '/audit': AuditLogPage,
+  '/patients': PatientsPage,
 };
+
+const routePath = (item: NavItem) => (item.nested ? `${item.path}/*` : item.path);
 
 function Routed() {
   const { t } = useTranslation();
   const location = useLocation();
   const items = useVisibleNav();
-  const current = NAV_ITEMS.find((item) => item.path === location.pathname);
+  const current = NAV_ITEMS.find(
+    (item) =>
+      item.path === location.pathname ||
+      (item.nested && location.pathname.startsWith(`${item.path}/`)),
+  );
   const title = current ? t(`nav.${current.labelKey}`) : t('errors.notFound');
   return (
     <AppShell title={title}>
@@ -45,11 +53,11 @@ function Routed() {
           ) : (
             <PlannedModulePage labelKey={item.labelKey} phase={item.plannedPhase ?? 0} />
           );
-          return <Route key={item.path} path={item.path} element={element} />;
+          return <Route key={item.path} path={routePath(item)} element={element} />;
         })}
         {/* A route the user may not see (e.g. after losing a role) leads back to the dashboard. */}
         {NAV_ITEMS.filter((i) => !items.includes(i)).map((item) => (
-          <Route key={item.path} path={item.path} element={<Navigate to="/" replace />} />
+          <Route key={item.path} path={routePath(item)} element={<Navigate to="/" replace />} />
         ))}
         <Route path="*" element={<p className="text-muted-foreground">{t('errors.notFound')}</p>} />
       </Routes>

@@ -345,7 +345,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0003_backup');
+  await expect(status).toContainText('0005_medical_history');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -392,6 +392,8 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'backup',
       'clinic',
       'dataProtection',
+      'medical',
+      'patients',
       'preferences',
       'recovery',
       'restore',
@@ -729,6 +731,10 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             verify(): Promise<unknown>;
           };
           security: { status(): Promise<unknown> };
+          medical: Record<
+            'get' | 'versions' | 'save' | 'addAllergy',
+            (...a: unknown[]) => Promise<unknown>
+          >;
         };
       }
     ).dcm;
@@ -739,9 +745,14 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.audit.filters(),
       await dcm.audit.verify(),
       await dcm.security.status(),
+      // Medical history and allergies: clinical roles only (T3.4).
+      await dcm.medical.get('01900000-0000-7000-8000-000000000001'),
+      await dcm.medical.versions('01900000-0000-7000-8000-000000000001'),
+      await dcm.medical.save('01900000-0000-7000-8000-000000000001', null, {}),
+      await dcm.medical.addAllergy('01900000-0000-7000-8000-000000000001', {}),
     ];
   });
-  expect(refused).toEqual(Array(6).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(10).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -845,6 +856,106 @@ test('the administrator edits the clinic, verifies the audit trail and reviews s
   );
   await window.screenshot({ path: `test-results/security-fr-${process.platform}.png` });
   await stubDialogs(app, null);
+  await app.close();
+});
+
+test('registers, searches and edits patients in both scripts, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.getByRole('link', { name: /^Patients/ }).click();
+  await expect(window.getByText('Aucun patient enregistré.')).toBeVisible();
+  await expect(window.getByTestId('synthetic-only')).toBeVisible();
+
+  // An invented patient, with a deliberate mistake first.
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  const form = window.getByRole('form', { name: 'Nouveau patient' });
+  await form.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(form.getByLabel('Prénom', { exact: true })).toBeFocused();
+  await form.getByLabel('Prénom', { exact: true }).fill('Éléonore');
+  await form.getByLabel('Nom (en arabe)', { exact: true }).fill('بن مثال');
+  await form.getByLabel('Prénom (en arabe)').fill('إيناس');
+  await form.getByLabel('Date de naissance').fill('1990-05-01');
+  await form.getByLabel('Téléphone', { exact: true }).fill('+216 98 000 111');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('A-00001');
+
+  // The same person typed differently is recognised; nothing is saved until confirmed.
+  await window.getByRole('link', { name: 'Retour à la liste' }).click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await form.getByLabel('Nom', { exact: true }).fill('ELEONORE');
+  await form.getByLabel('Prénom', { exact: true }).fill('benexemple');
+  await form.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await expect(window.getByTestId('possible-duplicates')).toContainText('A-00001');
+  await window.getByRole('link', { name: 'Ouvrir ce dossier' }).click();
+  await window.getByRole('link', { name: 'Modifier' }).click();
+  await window.getByLabel('Ville').fill('Sousse');
+  await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('Sousse');
+
+  // Medical history and allergies (T3.4): the banner follows, and says when nobody asked.
+  const banner = window.getByTestId('allergy-banner');
+  await expect(banner).toHaveAttribute('data-status', 'not_recorded');
+  await window.getByRole('link', { name: 'Remplir le questionnaire' }).click();
+  await window.getByRole('group', { name: 'Diabète' }).getByRole('radio', { name: 'Oui' }).check();
+  await window.getByLabel('Médicaments en cours').fill('Traitement inventé');
+  await window.getByRole('checkbox', { name: /aucune allergie connue/ }).check();
+  await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(banner).toHaveAttribute('data-status', 'none_known');
+  await expect(window.getByTestId('medical-history')).toContainText('Diabète');
+  await window.getByRole('button', { name: 'Ajouter une allergie' }).click();
+  const allergyForm = window.getByRole('form', { name: 'Ajouter une allergie' });
+  await allergyForm.getByLabel('Substance').fill('Substance inventée');
+  await allergyForm.getByLabel('Gravité').selectOption('anaphylaxis');
+  await allergyForm.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(banner).toContainText('Substance inventée · Choc anaphylactique');
+  await app.close();
+
+  // The files on disk never hold the patient in clear.
+  for (const name of readdirSync(dataDir).filter((f) => f.startsWith('clinic.db'))) {
+    const bytes = readFileSync(join(dataDir, name));
+    for (const text of [
+      'Ben Exemple',
+      'eleonore',
+      'مثال',
+      '98000111',
+      'Substance inventée',
+      'Traitement inventé',
+    ]) {
+      expect(bytes.includes(Buffer.from(text)), `${name}: ${text}`).toBe(false);
+    }
+  }
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').click();
+  const search = window.locator('input[type="search"]');
+  for (const text of ['ايناس', 'benexemple', '98 000', 'a-00001']) {
+    await search.fill('zzzz');
+    await expect(window.getByTestId('patient-list')).toHaveCount(0);
+    await search.fill(text);
+    await expect(window.getByRole('link', { name: 'بن مثال إيناس' })).toBeVisible();
+  }
+  await window.screenshot({ path: `test-results/patients-ar-${process.platform}.png` });
+  await window.getByRole('link', { name: 'بن مثال إيناس' }).click();
+  await expect(window.getByTestId('patient-file')).toContainText('Sousse');
+  await expect(window.getByTestId('allergy-banner')).toContainText('صدمة تأقية');
+  await window.screenshot({
+    path: `test-results/patient-file-ar-${process.platform}.png`,
+    fullPage: true,
+  });
+  await window.locator('a[href$="/medical"]').click();
+  // The allergies stay in view at the bottom of the longest form.
+  await window.locator('form textarea').last().scrollIntoViewIfNeeded();
+  await expect(window.getByTestId('allergy-banner')).toBeInViewport({ ratio: 1 });
+  await window.screenshot({
+    path: `test-results/medical-form-ar-${process.platform}.png`,
+    fullPage: true,
+  });
   await app.close();
 });
 

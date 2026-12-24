@@ -10,6 +10,20 @@ import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
 import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
+import type {
+  AllergyEndReason,
+  AllergyInput,
+  MedicalProfileInput,
+  MedicalProfileView,
+  MedicalRecordView,
+} from './medical';
+import type {
+  PatientCreateResult,
+  PatientInput,
+  PatientSearchQuery,
+  PatientSearchResult,
+  PatientView,
+} from './patients';
 
 export { IPC_CHANNELS, RECOVERY_MODE_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
 
@@ -566,5 +580,33 @@ export interface DcmBridge {
   };
   security: {
     status(): Promise<IpcResult<SecurityStatusView>>;
+  };
+  /** Medical history and allergies: clinical roles only. */
+  medical: {
+    get(patientId: string): Promise<IpcResult<MedicalRecordView>>;
+    /** Every saved version of the medical history, the latest first. */
+    versions(patientId: string): Promise<IpcResult<MedicalProfileView[]>>;
+    /** Adds a version. `replacesId`: the version it is based on, or null for the first. */
+    save(
+      patientId: string,
+      replacesId: string | null,
+      input: MedicalProfileInput,
+    ): Promise<IpcResult<MedicalRecordView>>;
+    addAllergy(patientId: string, input: AllergyInput): Promise<IpcResult<MedicalRecordView>>;
+    endAllergy(
+      id: string,
+      version: number,
+      reason: AllergyEndReason,
+    ): Promise<IpcResult<MedicalRecordView>>;
+  };
+  patients: {
+    search(query: PatientSearchQuery): Promise<IpcResult<PatientSearchResult>>;
+    get(id: string): Promise<IpcResult<PatientView>>;
+    create(
+      input: PatientInput,
+      options: { confirmedNew: boolean },
+    ): Promise<IpcResult<PatientCreateResult>>;
+    /** Refused with `stale_version` if the patient changed since `version` was read. */
+    update(id: string, version: number, input: PatientInput): Promise<IpcResult<PatientView>>;
   };
 }

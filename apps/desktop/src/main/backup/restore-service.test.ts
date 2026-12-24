@@ -6,7 +6,7 @@ import type Sqlite from 'better-sqlite3-multiple-ciphers';
 import { Migrator } from 'kysely/migration';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, openEncryptedRaw, type LocalDatabase } from '../db/connection';
-import { bundledMigrationProvider } from '../db/migrations';
+import { bundledMigrationProvider, LATEST_SCHEMA_VERSION, MIGRATIONS } from '../db/migrations';
 import { loadOrCreateDatabaseKey, writeProtectedKeyFile } from '../security/keystore';
 import { authenticate } from '../services/accounts';
 import { verifyAuditChain } from '../services/audit';
@@ -17,6 +17,11 @@ import {
   FIXTURE_PASSWORD,
   type ClinicFixture,
 } from '../test-fixtures/clinic-fixture';
+import { patientData } from '../test-fixtures/synthetic-patients';
+import { MedicalProfileInputSchema } from '../../shared/medical';
+import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
+import { searchPatients } from '../services/patient-search';
+import { createPatient } from '../services/patients';
 import { fakeOs, useTempDir } from '../test-utils';
 import { BackupService } from './backup-service';
 import {
@@ -106,7 +111,7 @@ describe('restore', () => {
       expect(summary).toMatchObject({
         clinicId: a.clinicId,
         sourceDeviceId: a.device.deviceId,
-        schemaVersion: '0003_backup',
+        schemaVersion: LATEST_SCHEMA_VERSION,
         compatible: true,
         needsRecoveryCode: true,
         sameClinic: null,
@@ -166,7 +171,7 @@ describe('restore', () => {
         previous_device_id: a.device.deviceId,
         source_device_id: a.device.deviceId,
         entry_point: 'setup',
-        backup_schema_version: '0003_backup',
+        backup_schema_version: LATEST_SCHEMA_VERSION,
         audit: 'valid',
       });
       expect(await local.db.selectFrom('auth_session').selectAll().execute()).toEqual([]);
@@ -180,6 +185,62 @@ describe('restore', () => {
           .filter((f) => !/-(wal|shm)$/.test(f))
           .sort(),
       ).toEqual(['clinic.db', 'keystore.json']);
+    });
+
+    it('brings back the patient register, medical records, search index, and a new number series', async () => {
+      const a = await installation();
+      const names = ['Trabelsi', 'Gharbi', 'Jaziri'];
+      const create = (local: LocalDatabase, device: DeviceContext, lastName: string) =>
+        local.db
+          .transaction()
+          .execute((trx) =>
+            createPatient({ trx, device, userId: null, now: T0 }, patientData({ lastName }), true),
+          );
+      for (const name of names) await create(a.local, a.device, name);
+      // A gap in the index keys: VACUUM must not shift the search index against its rows.
+      const first = await a.local.db
+        .selectFrom('patient')
+        .select('id')
+        .where('last_name', '=', 'Trabelsi')
+        .executeTakeFirstOrThrow();
+      await a.local.db.deleteFrom('patient').where('id', '=', first.id).execute();
+
+      const { id } = await a.local.db
+        .selectFrom('patient')
+        .select('id')
+        .where('last_name', '=', 'Gharbi')
+        .executeTakeFirstOrThrow();
+      const medical = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const input = MedicalProfileInputSchema.parse({
+          conditions: { diabetes: 'yes' },
+          noKnownAllergies: false,
+        });
+        await saveMedicalProfile(w, id, null, input);
+        return addAllergy(w, id, { substance: 'Latex', reaction: null, severity: 'severe' });
+      });
+
+      const file = await backupOf(a);
+      const target = newComputer();
+      await service(target, null).stage({
+        file,
+        recoveryCode: a.recoveryCode,
+        entryPoint: 'setup',
+        userId: null,
+      });
+      const applied = await applyPendingRestore(target, {
+        verify: () => verifyInstallation(target, access),
+      });
+      expect(applied.outcome).toBe('applied');
+      const local = await start(target);
+      const find = async (text: string) =>
+        (await searchPatients(local.db, { text })).patients.map((p) => p.lastName);
+      expect(await find('trab')).toEqual([]);
+      expect(await find('ghar')).toEqual(['Gharbi']);
+      expect(await find('jaz')).toEqual(['Jaziri']);
+      expect(await getMedicalRecord(local.db, id)).toEqual(medical);
+      const added = await create(local, await DeviceContext.load(local.db), 'Mejri');
+      expect(added).toMatchObject({ status: 'created', patient: { fileNumber: 'B-00001' } });
     });
 
     it('refuses a wrong code, then locks after repeated failures, staging nothing', async () => {
@@ -504,7 +565,7 @@ describe('restore', () => {
             .select('name' as never)
             .execute()
         ).length,
-      ).toBe(3);
+      ).toBe(Object.keys(MIGRATIONS).length);
       expect(await local.db.selectFrom('backup_destination').selectAll().execute()).toEqual([]);
       const entry = await local.db
         .selectFrom('audit_log')

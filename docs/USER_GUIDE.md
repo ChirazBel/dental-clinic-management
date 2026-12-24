@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.3 — phase 2 terminée côté logiciel (comptes et rôles, sauvegardes chiffrées et restauration, administration, journal d'audit). Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.4 — phase 3 en cours : dossiers des patients avec antécédents médicaux et allergies (§12), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -181,4 +181,34 @@ Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_
 
 ## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs, et aucun module de gestion (patients, rendez-vous, dossiers dentaires, finances, documents, stock). Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies) sont décrits au §12. Les autres modules de gestion (rendez-vous, dossiers dentaires, finances, documents, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+
+## 12. Patients
+
+Menu **Patients** (dentiste et accueil ; consultation seule pour l'assistant(e)). **N'enregistrez que des patients fictifs** : la bannière en haut de la page le rappelle tant que la mise en service n'est pas autorisée.
+
+### 12.1 Rechercher
+Tapez le début du nom ou du prénom, en français ou en arabe, un téléphone, un numéro de dossier, une CIN ou un passeport. Les accents, les majuscules, les voyelles arabes et l'article « ال » ne comptent pas, et « Bensalah » trouve aussi « Ben Salah ». Sans recherche, la page affiche les dossiers modifiés récemment.
+
+### 12.2 Enregistrer un patient
+- **Nouveau patient** : le nom **et** le prénom sont obligatoires en français ou en arabe (les deux si possible). Tout le reste est facultatif.
+- **Numéro de dossier** : laissez vide pour attribuer le numéro suivant (par exemple `A-00012`), ou saisissez le numéro du dossier papier existant. Un ordinateur restauré à partir d'une sauvegarde utilise une nouvelle lettre, pour ne jamais redonner un numéro déjà attribué.
+- **Patient de moins de 18 ans** : l'application propose d'indiquer le responsable à contacter.
+- **Notes administratives** : visibles par l'accueil. N'y écrivez aucune information médicale.
+- **« Ce patient est peut-être déjà enregistré »** : rien n'est encore sauvegardé. Ouvrez le dossier proposé pour vérifier, ou confirmez qu'il s'agit d'une autre personne.
+
+### 12.3 Modifier
+Ouvrez le dossier puis **Modifier**. Si le dossier a été changé entre-temps, l'application refuse d'écraser la modification : annulez, vérifiez les nouvelles informations, puis recommencez. Chaque modification est inscrite au journal d'audit (noms des champs seulement).
+
+### 12.4 Allergies (dentiste et assistant(e))
+Un bandeau reste affiché en haut du dossier :
+- **rouge** : les allergies enregistrées, de la plus grave à la moins grave ;
+- **orange, « Allergies non renseignées »** : personne n'a noté de réponse, il faut interroger le patient ;
+- **neutre, « Aucune allergie connue (patient interrogé) »** : le patient a été interrogé et n'en connaît aucune.
+
+**Ajouter une allergie** demande la substance et la gravité. Une allergie ne se supprime pas : **Retirer** demande un motif (saisie par erreur, ou écartée après vérification) et elle reste visible, barrée. Après un retrait, il faut de nouveau confirmer « aucune allergie connue ».
+
+Le bandeau est une aide : l'application ne compare pas les ordonnances aux allergies.
+
+### 12.5 Antécédents médicaux (dentiste et assistant(e))
+**Remplir le questionnaire** ou **Mettre à jour** ouvre les questions avec les dernières réponses. Laissez « Non demandé » si la question n'a pas été posée. Chaque enregistrement crée une nouvelle version datée, avec le nom de son auteur ; les **Versions précédentes** restent consultables. L'assistant(e) ne peut modifier que si l'administrateur a activé cette option. L'accueil ne voit ni les antécédents ni les allergies.

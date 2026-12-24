@@ -24,6 +24,8 @@ export interface NavItem {
   plannedPhase: number | null;
   /** Shown only to users holding at least one of these (display only; enforced in main). */
   anyOf?: Permission[];
+  /** The page has its own sub-routes (`/patients/:id`). */
+  nested?: boolean;
   /** Reachable by path but not listed in the sidebar. */
   hidden?: boolean;
 }
@@ -31,7 +33,14 @@ export interface NavItem {
 /** Modules in the order clinic staff use them most. Paths are stable identifiers. */
 export const NAV_ITEMS: NavItem[] = [
   { path: '/', labelKey: 'dashboard', icon: LayoutDashboard, plannedPhase: null },
-  { path: '/patients', labelKey: 'patients', icon: Users, plannedPhase: 3 },
+  {
+    path: '/patients',
+    labelKey: 'patients',
+    icon: Users,
+    plannedPhase: null,
+    anyOf: ['patient.admin.read'],
+    nested: true,
+  },
   { path: '/appointments', labelKey: 'appointments', icon: CalendarDays, plannedPhase: 3 },
   { path: '/dental-records', labelKey: 'dentalRecords', icon: Smile, plannedPhase: 4 },
   { path: '/finance', labelKey: 'finance', icon: Wallet, plannedPhase: 5 },

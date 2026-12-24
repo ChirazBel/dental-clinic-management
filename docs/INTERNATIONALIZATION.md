@@ -25,9 +25,9 @@
 5. Wrap identifiers, codes, phone numbers, amounts and Latin-script fragments inside Arabic text with `.ltr-isolate` (`unicode-bidi: isolate; direction: ltr`) or `<bdi>` so bidi reordering cannot scramble them.
 6. Format numbers, money and dates only through `@dcm/i18n` / `@dcm/shared` helpers (`formatDate`, `formatTime`, `formatMoney`, …). All dates are rendered in **Africa/Tunis**, whatever the OS timezone.
 7. Inputs accept Arabic-Indic digits (`٠-٩`, `۰-۹`) and the Arabic decimal separator `٫` and normalise them (`parseAmount` does this for money).
-8. Plurals use i18next plural suffixes (`_zero`, `_one`, `_two`, `_few`, `_many`, `_other` — Arabic needs all six).
+8. Plurals use i18next plural suffixes (`_zero`, `_one`, `_two`, `_few`, `_many`, `_other` — Arabic needs all six). `locales.test.ts` fails when a language lacks a form it needs.
 9. Text fields that may contain Arabic or French (names, notes) use `dir="auto"`.
-10. Search must be script-aware: normalise Arabic (remove tashkeel, unify alef forms `أإآ→ا`, `ى→ي`, `ة→ه`) and Latin (remove accents, lower-case) for matching (Phase 3).
+10. Search must be script-aware: normalise Arabic (remove tashkeel, unify alef forms `أإآ→ا`, `ى→ي`, `ة→ه`) and Latin (remove accents, lower-case) for matching. Implemented in `packages/shared/src/patients/text.ts`; use it for every search on names.
 
 ## Typography
 

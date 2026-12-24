@@ -12,9 +12,9 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-L1 | What prior formalities apply to this processing under Organic Law 2004-63: declaration to the INPDP, prior authorisation for health data, or both? Who files them (the dentist as data controller)? | Tunisian lawyer / INPDP | Go-live |
 | Q-L2 | Required retention periods for dental records, X-rays, invoices and audit logs, and what must happen at the end of the period (destruction, anonymisation, archiving) | Lawyer; Ordre des médecins dentistes; accountant for invoices | Phase 7 retention module |
 | Q-L3 | Is remote synchronisation (between sites, or to a server not on clinic premises) permitted, under what conditions, and with which hosting (Tunisian hosting provider? certified?) Cross-border transfer requires INPDP authorisation — confirm. | Lawyer / INPDP | Remote sync (C) |
-| Q-L4 | Patient consent and information notice: wording, languages, whether written consent is needed for health data processing and for attaching images | Lawyer | Phase 3 |
+| Q-L4 | Patient consent and information notice: wording, languages, whether written consent is needed for health data processing and for attaching images. *The patient register records no consent until this is answered.* | Lawyer | Go-live of Phase 3 |
 | Q-L5 | Data-subject rights procedures (access, rectification, opposition): response times and formats | Lawyer | Phase 3 |
-| Q-L6 | Who may access what: does a receptionist accessing appointment data conflict with medical secrecy rules (Code de déontologie)? Confirm the default role matrix. **Clinic owner approved the matrix on 2026-12-21 (PHASE2_PLAN §3.4: receptionist without clinical data, dental assistant with configurable clinical access, administrator without patient data); legal confirmation still required before real data.** | Lawyer / Ordre | Go-live |
+| Q-L6 | Who may access what: does a receptionist accessing appointment data conflict with medical secrecy rules (Code de déontologie)? Confirm the default role matrix. **Clinic owner approved the matrix on 2026-12-21 (PHASE2_PLAN §3.4: receptionist without clinical data, dental assistant with configurable clinical access, administrator without patient data); legal confirmation still required before real data.** Also: must each consultation of a patient file be traced, not only changes? | Lawyer / Ordre | Go-live |
 | Q-L7 | Requirements for electronic medical records and electronic signatures of clinical notes/prescriptions (is an electronic record legally sufficient, or must paper be kept?) | Lawyer | Phase 4 |
 | Q-L8 | Status of the draft law intended to replace Law 2004-63 and any new obligations (breach notification, DPO) | Lawyer | Ongoing |
 | Q-L9 | Breach notification obligations and procedure | Lawyer | Phase 9 incident plan |
@@ -33,7 +33,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 
 | ID | Question | Who |
 |---|---|---|
-| Q-B1 | Patient file number format (keep an existing paper numbering? per-year? prefix?) | Dentist |
+| Q-B1 | Patient file number format (keep an existing paper numbering? per-year? prefix?) **Provisional default in the software since 2026-12-23, awaiting the dentist's answer: one letter per computer and a counter (`A-00001`); an existing paper number can be typed instead. A different format would apply to new numbers only.** | Dentist |
 | Q-B2 | Product name and branding; clinic logo for documents | Dentist |
 | Q-B3 | Number of computers, which one hosts the sync server, and whether a dedicated always-on machine/NAS is possible | Dentist |
 | Q-B4 | Existing data to migrate (paper files, Excel, another software)? Format? | Dentist |
@@ -46,6 +46,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) — **2026-12-21: retention 7 daily / 4 weekly / 12 monthly, manual backups any time; media rotation still to decide** | Dentist |
 | Q-B12 | Multiple practitioners sharing patients? Separate financial reports per practitioner? | Dentist |
 | Q-B13 | Hardware for X-ray/imaging — is integration needed in version 1? (currently out of scope) | Dentist |
+| Q-B14 | Medical questionnaire: are the 17 questions, the pregnancy and smoking answers and the allergy severities right and complete? **Provisional list in the software since 2026-12-24 (`apps/desktop/src/shared/medical.ts`). Questions can be added later; existing codes are never reused.** Should HIV status be asked at all, or only a general question about blood-borne infections as now? | Dentist (and lawyer for the last part) |
 
 ## Technical risks
 

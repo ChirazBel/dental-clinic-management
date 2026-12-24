@@ -134,7 +134,15 @@
       "restart_required": "Redémarrez l'application pour terminer la restauration.",
       "restart_not_required": "Aucun redémarrage n'est nécessaire.",
       "recovery_mode": "L'application est en mode récupération : restaurez une sauvegarde.",
-      "first_run_pending": "Premier démarrage en cours : la clé de chiffrement n'est pas encore vérifiée."
+      "first_run_pending": "Premier démarrage en cours : la clé de chiffrement n'est pas encore vérifiée.",
+      "patient_not_found": "Ce patient est introuvable.",
+      "stale_version": "Ce dossier a été modifié entre-temps. Annulez, vérifiez les nouvelles informations, puis refaites votre modification.",
+      "file_number_taken": "Ce numéro de dossier est déjà utilisé.",
+      "file_number_required": "Le numéro de dossier est obligatoire.",
+      "series_exhausted": "Aucune série de numéros de dossier n'est disponible. Saisissez un numéro.",
+      "allergies_recorded": "Des allergies sont enregistrées pour ce patient : impossible d'indiquer « aucune allergie connue ».",
+      "allergy_exists": "Cette allergie est déjà enregistrée.",
+      "allergy_not_found": "Cette allergie est introuvable."
     }
   },
   "admin": {
@@ -440,7 +448,16 @@
     "format": "Format invalide.",
     "date": "Date invalide.",
     "dateRange": "La date de fin précède la date de début.",
-    "invalid": "Valeur invalide."
+    "invalid": "Valeur invalide.",
+    "patientName": "Nom et prénom sont obligatoires en français ou en arabe.",
+    "birthDateFuture": "La date de naissance est dans le futur.",
+    "birthDateTooOld": "Vérifiez l'année de naissance.",
+    "phoneTooShort": "Numéro incomplet : 8 chiffres au minimum.",
+    "nationalIdType": "Choisissez le type de pièce d'identité.",
+    "cin": "Le numéro de CIN comporte 8 chiffres.",
+    "nationalId": "Lettres latines et chiffres uniquement.",
+    "fileNumber": "Lettres latines et chiffres, séparés par - ou /.",
+    "medicalEmpty": "Répondez à au moins une question avant d'enregistrer."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -544,7 +561,8 @@
       "inventory_item": "Article de stock",
       "stock_movement": "Mouvement de stock",
       "supplier": "Fournisseur",
-      "audit_entry": "Entrée du journal"
+      "audit_entry": "Entrée du journal",
+      "allergy": "Allergie"
     },
     "operations": {
       "create": "création",
@@ -724,5 +742,175 @@
     },
     "notEncrypted": "Non chiffrée sur le disque",
     "osLimit": "Ces contrôles décrivent cet ordinateur tel que l'application le voit. Ils ne peuvent pas détecter un système d'exploitation compromis : une personne qui le contrôle peut lire les données pendant que l'application est ouverte."
+  },
+  "patients": {
+    "title": "Patients",
+    "description": "Dossiers administratifs : identité, coordonnées et couverture sociale.",
+    "testDataOnly": "Version de test : n'enregistrez aucune donnée de patient réel.",
+    "new": "Nouveau patient",
+    "edit": "Modifier le dossier administratif",
+    "register": "Enregistrer le patient",
+    "search": "Rechercher un patient",
+    "searchHint": "Nom en français ou en arabe, téléphone, numéro de dossier, CIN ou passeport.",
+    "empty": "Aucun patient enregistré.",
+    "noMatch": "Aucun patient ne correspond à cette recherche.",
+    "matches": "Patients correspondants",
+    "recent": "Dossiers modifiés récemment",
+    "more": "Afficher la suite",
+    "backToList": "Retour à la liste",
+    "created": "Patient enregistré, dossier {{number}}.",
+    "saved": "Dossier du patient enregistré.",
+    "notRecorded": "Non renseigné",
+    "age_one": "({{count}} an)",
+    "age_many": "({{count}} ans)",
+    "age_other": "({{count}} ans)",
+    "nameHint": "Nom et prénom sont obligatoires en français ou en arabe ; les deux si possible.",
+    "fileNumberHint": "Laissez vide pour attribuer le numéro suivant, ou saisissez le numéro du dossier papier existant.",
+    "notesHint": "Informations administratives uniquement : aucune information médicale ici.",
+    "guardianPrompt": "Patient mineur : indiquez le responsable à contacter.",
+    "sections": {
+      "identity": "Identité",
+      "contact": "Coordonnées",
+      "guardian": "Responsable du patient",
+      "insurance": "Couverture sociale",
+      "notes": "Notes"
+    },
+    "fields": {
+      "name": "Nom et prénom",
+      "fileNumber": "Numéro de dossier",
+      "lastName": "Nom",
+      "firstName": "Prénom",
+      "lastNameAr": "Nom (en arabe)",
+      "firstNameAr": "Prénom (en arabe)",
+      "sex": "Sexe",
+      "birthDate": "Date de naissance",
+      "phonePrimary": "Téléphone",
+      "phoneSecondary": "Autre téléphone",
+      "email": "E-mail",
+      "address": "Adresse",
+      "city": "Ville",
+      "nationalIdType": "Pièce d'identité",
+      "nationalId": "Numéro de la pièce d'identité",
+      "cnamRegime": "Filière CNAM",
+      "cnamNumber": "Numéro d'affiliation CNAM",
+      "mutualName": "Mutuelle ou assurance",
+      "guardianName": "Nom du responsable",
+      "guardianPhone": "Téléphone du responsable",
+      "notesAdmin": "Notes administratives"
+    },
+    "sex": {
+      "female": "Femme",
+      "male": "Homme"
+    },
+    "idTypes": {
+      "cin": "CIN",
+      "passport": "Passeport"
+    },
+    "cnam": {
+      "public": "Filière publique",
+      "private": "Filière privée",
+      "reimbursement": "Remboursement des frais"
+    },
+    "duplicates": {
+      "title": "Ce patient est peut-être déjà enregistré",
+      "description": "Rien n'a encore été enregistré. Vérifiez ces dossiers avant de continuer.",
+      "open": "Ouvrir ce dossier",
+      "confirm": "C'est une autre personne : enregistrer",
+      "reasons": {
+        "national_id": "même pièce d'identité",
+        "name_birth_date": "même nom et même date de naissance",
+        "name": "même nom, date de naissance à vérifier",
+        "phone": "même téléphone"
+      }
+    }
+  },
+  "medical": {
+    "choose": "Choisir…",
+    "allergies": {
+      "title": "Allergies",
+      "loading": "Chargement des allergies…",
+      "unavailable": "Les allergies n'ont pas pu être chargées. Interrogez le patient avant tout soin.",
+      "none": "Aucune allergie connue (patient interrogé)",
+      "ask": "Allergies non renseignées : interrogez le patient.",
+      "empty": "Aucune allergie enregistrée.",
+      "add": "Ajouter une allergie",
+      "added": "Allergie enregistrée.",
+      "end": "Retirer",
+      "endNamed": "Retirer l'allergie : {{substance}}",
+      "endQuestion": "Pourquoi retirer cette allergie ? Elle restera visible dans le dossier.",
+      "ended": "Allergie retirée.",
+      "noneCheckbox": "Patient interrogé : aucune allergie connue",
+      "onFile": "Des allergies sont enregistrées ; elles se modifient depuis le dossier du patient."
+    },
+    "severity": {
+      "anaphylaxis": "Choc anaphylactique",
+      "severe": "Sévère",
+      "unknown": "Gravité inconnue",
+      "moderate": "Modérée",
+      "mild": "Légère"
+    },
+    "endReasons": {
+      "entered_in_error": "Saisie par erreur",
+      "ruled_out": "Écartée après vérification"
+    },
+    "history": {
+      "title": "Antécédents médicaux",
+      "empty": "Aucun questionnaire médical enregistré.",
+      "record": "Remplir le questionnaire",
+      "update": "Mettre à jour",
+      "recordedOn": "Enregistré le {{date}}",
+      "earlier": "Versions précédentes",
+      "noEarlier": "Aucune version précédente.",
+      "saved": "Antécédents médicaux enregistrés.",
+      "formHint": "Chaque enregistrement crée une nouvelle version ; les précédentes sont conservées. Laissez « Non demandé » si la question n'a pas été posée."
+    },
+    "answers": {
+      "yes": "Oui",
+      "no": "Non",
+      "notAsked": "Non demandé"
+    },
+    "fields": {
+      "yes": "Signalés par le patient",
+      "no": "Absents selon le patient",
+      "notAsked": "Questions non posées",
+      "conditionDetails": "Précisions",
+      "medications": "Médicaments en cours",
+      "pregnancy": "Grossesse et allaitement",
+      "smoking": "Tabac",
+      "otherNotes": "Autres informations médicales",
+      "substance": "Substance",
+      "severity": "Gravité",
+      "reaction": "Réaction observée"
+    },
+    "pregnancy": {
+      "no": "Non",
+      "pregnant": "Enceinte",
+      "possible": "Grossesse possible",
+      "breastfeeding": "Allaitement"
+    },
+    "smoking": {
+      "never": "Jamais fumé",
+      "former": "Ancien fumeur",
+      "current": "Fumeur"
+    },
+    "conditions": {
+      "hypertension": "Hypertension artérielle",
+      "heart_disease": "Maladie cardiaque ou AVC",
+      "heart_valve": "Prothèse valvulaire ou antécédent d'endocardite",
+      "pacemaker": "Stimulateur ou défibrillateur cardiaque",
+      "anticoagulant": "Traitement anticoagulant ou antiagrégant",
+      "bleeding_disorder": "Trouble de la coagulation ou saignements prolongés",
+      "diabetes": "Diabète",
+      "respiratory": "Asthme ou maladie respiratoire",
+      "epilepsy": "Épilepsie",
+      "thyroid": "Maladie de la thyroïde",
+      "liver": "Maladie du foie",
+      "kidney": "Maladie des reins",
+      "bone_treatment": "Traitement par bisphosphonates ou dénosumab",
+      "cancer_treatment": "Radiothérapie ou chimiothérapie",
+      "immunosuppression": "Déficit immunitaire ou traitement immunosuppresseur",
+      "blood_borne_infection": "Infection transmissible par le sang (hépatite B ou C, VIH)",
+      "anaesthesia_problem": "Incident lors d'une anesthésie"
+    }
   }
 }

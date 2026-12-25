@@ -345,7 +345,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0005_medical_history');
+  await expect(status).toContainText('0006_appointments');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -388,6 +388,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     process: 'undefined',
     bridge: [
       'app',
+      'appointments',
       'audit',
       'backup',
       'clinic',
@@ -956,6 +957,113 @@ test('registers, searches and edits patients in both scripts, across a restart',
     path: `test-results/medical-form-ar-${process.platform}.png`,
     fullPage: true,
   });
+  await app.close();
+});
+
+test('books, moves, follows and cancels appointments, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+
+  // An invented patient; the appointment is made from their file.
+  await window.getByRole('link', { name: /^Patients/ }).click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByLabel('Nom (en arabe)', { exact: true }).fill('بن مثال');
+  await window.getByLabel('Prénom (en arabe)').fill('زوي');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await window
+    .getByTestId('patient-file')
+    .getByRole('link', { name: 'Nouveau rendez-vous' })
+    .click();
+
+  const form = window.getByRole('form', { name: 'Nouveau rendez-vous' });
+  await expect(form.getByTestId('chosen-patient')).toContainText('A-00001');
+  await expect(form.getByLabel('Dentiste')).toHaveText(new RegExp(ADMIN.displayName));
+  await form.getByLabel('Heure').fill('14h');
+  await form.getByLabel('Remarque').fill('Remarque inventée');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  const grid = window.getByTestId('time-grid');
+  const block = grid.getByRole('link', { name: /^14:00–14:30, Ben Exemple Zoé/ });
+  await expect(block).toBeVisible();
+  await expect(window.getByTestId('synthetic-only')).toBeVisible();
+
+  // A second one at the same time, started from the day view: asked first, then accepted.
+  await window.getByRole('radio', { name: 'Jour' }).click();
+  await expect(grid.getByRole('region')).toHaveCount(1);
+  await grid.getByRole('button', { name: /15:00$/ }).click();
+  await expect(form.getByLabel('Heure')).toHaveValue('15:00');
+  await form.getByRole('searchbox').fill('exemple');
+  await form.getByRole('button', { name: /Ben Exemple Zoé/ }).click();
+  await form.getByLabel('Heure').fill('14:15');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  await expect(form.getByTestId('overlap-warning')).toContainText('14:00–14:30');
+  await form.getByRole('button', { name: 'Enregistrer quand même' }).click();
+  await expect(grid.getByRole('link', { name: /Ben Exemple Zoé/ })).toHaveCount(2);
+  // Side by side, not on top of each other.
+  const second = grid.getByRole('link', { name: /^14:15–14:45/ });
+  const [a, b] = [(await block.boundingBox())!, (await second.boundingBox())!];
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
+
+  // Cancel the second one, with a reason.
+  await second.click();
+  await window.getByRole('button', { name: 'Annuler le rendez-vous' }).click();
+  await window.getByLabel("Motif de l'annulation").selectOption('clinic');
+  await window
+    .getByRole('form', { name: 'Annuler le rendez-vous' })
+    .getByRole('button', { name: 'Annuler le rendez-vous' })
+    .click();
+  const status = window.getByTestId('appointment-status');
+  await expect(status).toHaveAttribute('data-status', 'cancelled');
+  await window.getByRole('link', { name: 'Retour au calendrier' }).click();
+  await expect(grid.getByRole('link', { name: /Ben Exemple Zoé/ })).toHaveCount(1);
+
+  // Confirm the first one, then move it: it must be confirmed again.
+  await block.click();
+  await window.getByRole('button', { name: 'Marquer confirmé' }).click();
+  await expect(status).toHaveAttribute('data-status', 'confirmed');
+  await window.getByRole('link', { name: 'Déplacer ou modifier' }).click();
+  await window.getByLabel('Heure').fill('16:30');
+  await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(window.getByTestId('appointment')).toContainText('16:30–17:00');
+  await expect(status).toHaveAttribute('data-status', 'scheduled');
+  await window.getByRole('button', { name: 'Marquer arrivé' }).click();
+  await expect(status).toHaveAttribute('data-status', 'arrived');
+  await window.getByRole('link', { name: 'Retour au calendrier' }).click();
+  await window.getByRole('radio', { name: 'Semaine' }).click();
+  await expect(grid.getByRole('region')).toHaveCount(7);
+  await grid.getByRole('link', { name: /^16:30/ }).scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/calendar-fr-${process.platform}.png` });
+  await app.close();
+
+  for (const name of readdirSync(dataDir).filter((f) => f.startsWith('clinic.db'))) {
+    const bytes = readFileSync(join(dataDir, name));
+    expect(bytes.includes(Buffer.from('Remarque inventée')), name).toBe(false);
+  }
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/appointments"]').click();
+  const arabic = window.getByRole('link', { name: /^16:30–17:00, بن مثال زوي/ });
+  await expect(arabic).toBeVisible();
+  // Right to left: the first day of the week is on the right.
+  const days = window.getByTestId('time-grid').getByRole('region');
+  const [first, last] = [(await days.first().boundingBox())!, (await days.last().boundingBox())!];
+  expect(first.x).toBeGreaterThan(last.x);
+  await window.screenshot({ path: `test-results/calendar-ar-${process.platform}.png` });
+  await window.getByRole('radio', { name: 'شهر' }).click();
+  await expect(window.getByTestId('month-grid').getByRole('link')).toHaveCount(1);
+  await window.screenshot({
+    path: `test-results/calendar-month-ar-${process.platform}.png`,
+    fullPage: true,
+  });
+  await window.getByTestId('month-grid').getByRole('link').click();
+  await expect(window.getByTestId('appointment')).toContainText('Remarque inventée');
+  await window.screenshot({ path: `test-results/appointment-ar-${process.platform}.png` });
   await app.close();
 });
 

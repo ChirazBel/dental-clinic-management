@@ -1,0 +1,329 @@
+/**
+ * Appointments (T3.5): the only writer of the `appointment` table. Every write goes through
+ * recordChange() in the same transaction. Nothing is deleted: an appointment entered by mistake
+ * is cancelled with that reason.
+ */
+import { clinicDateKey } from '@dcm/i18n';
+import { uuidv7 } from '@dcm/shared';
+import type { Kysely, Transaction } from 'kysely';
+import {
+  isEditable,
+  isReleased,
+  isStatusPossibleAt,
+  MAX_DURATION_MINUTES,
+  minutesOfDay,
+  STATUS_TRANSITIONS,
+  type AppointmentData,
+  type AppointmentListQuery,
+  type AppointmentSaveResult,
+  type AppointmentStatusChange,
+  type AppointmentUpdateData,
+  type AppointmentView,
+  type OverlapOptions,
+  type PractitionerView,
+} from '../../shared/appointments';
+import { zonedTime } from '../backup/schedule';
+import type { Database } from '../db/schema';
+import { dayRangeUtc } from './audit-review';
+import { getPatient } from './patients';
+import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
+
+type Db = Kysely<Database> | Transaction<Database>;
+
+export class AppointmentError extends Error {
+  constructor(
+    readonly code:
+      | 'appointment_not_found'
+      | 'appointment_changed'
+      | 'appointment_in_past'
+      | 'appointment_not_editable'
+      | 'practitioner_unavailable'
+      | 'status_not_allowed'
+      | 'status_too_early',
+  ) {
+    super(code);
+    this.name = 'AppointmentError';
+  }
+}
+
+const MINUTE_MS = 60_000;
+
+function appointments(db: Db) {
+  return db
+    .selectFrom('appointment as a')
+    .innerJoin('patient as p', 'p.id', 'a.patient_id')
+    .leftJoin('user_account as u', 'u.id', 'a.practitioner_id')
+    .select([
+      'a.id',
+      'a.practitioner_id',
+      'a.starts_at',
+      'a.ends_at',
+      'a.status',
+      'a.cancel_reason',
+      'a.notes',
+      'a.version',
+      'p.id as patient_id',
+      'p.file_number',
+      'p.last_name',
+      'p.first_name',
+      'p.last_name_ar',
+      'p.first_name_ar',
+      'p.birth_date',
+      'p.phone_primary',
+      'u.display_name',
+    ])
+    .where('a.deleted_at', 'is', null);
+}
+
+type Row = Awaited<ReturnType<ReturnType<typeof appointments>['execute']>>[number];
+
+function toView(row: Row): AppointmentView {
+  return {
+    id: row.id,
+    patient: {
+      id: row.patient_id,
+      fileNumber: row.file_number,
+      lastName: row.last_name,
+      firstName: row.first_name,
+      lastNameAr: row.last_name_ar,
+      firstNameAr: row.first_name_ar,
+      birthDate: row.birth_date,
+      phonePrimary: row.phone_primary,
+    },
+    practitioner: { id: row.practitioner_id, displayName: row.display_name },
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    status: row.status,
+    cancelReason: row.cancel_reason,
+    notes: row.notes,
+    version: row.version,
+  };
+}
+
+export async function getAppointment(db: Db, id: string): Promise<AppointmentView> {
+  const row = await appointments(db).where('a.id', '=', id).executeTakeFirst();
+  if (!row) throw new AppointmentError('appointment_not_found');
+  return toView(row);
+}
+
+/** Every appointment starting on the given days (inclusive), cancelled ones included. */
+export async function listAppointments(
+  db: Db,
+  query: AppointmentListQuery,
+): Promise<AppointmentView[]> {
+  const { start, end } = dayRangeUtc(query.from, query.to);
+  const rows = await appointments(db)
+    .where('a.starts_at', '>=', start)
+    .where('a.starts_at', '<', end)
+    .orderBy('a.starts_at')
+    .orderBy('a.id')
+    .execute();
+  return rows.map(toView);
+}
+
+/** Active accounts with the dentist role: only a name and an id leave the accounts tables. */
+export async function listPractitioners(db: Db): Promise<PractitionerView[]> {
+  const rows = await db
+    .selectFrom('user_account as u')
+    .innerJoin('user_role as r', 'r.user_id', 'u.id')
+    .select(['u.id', 'u.display_name'])
+    .where('r.role_code', '=', 'dentist')
+    .where('r.deleted_at', 'is', null)
+    .where('u.status', '=', 'active')
+    .where('u.deleted_at', 'is', null)
+    .orderBy('u.display_name')
+    .orderBy('u.id')
+    .execute();
+  return rows.map((row) => ({ id: row.id, displayName: row.display_name }));
+}
+
+async function requirePractitioner(db: Db, id: string): Promise<void> {
+  if (!(await listPractitioners(db)).some((p) => p.id === id)) {
+    throw new AppointmentError('practitioner_unavailable');
+  }
+}
+
+interface Slot {
+  /** The appointment being changed, which does not overlap itself. */
+  id: string | null;
+  patientId: string;
+  practitionerId: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+/** Appointments of the same dentist or of the same patient during that time. */
+async function findOverlaps(db: Db, slot: Slot): Promise<AppointmentView[]> {
+  // No appointment is longer than this, so the index on the start narrows the search.
+  const earliest = new Date(
+    Date.parse(slot.startsAt) - MAX_DURATION_MINUTES * MINUTE_MS,
+  ).toISOString();
+  let query = appointments(db)
+    .where('a.starts_at', '>=', earliest)
+    .where('a.starts_at', '<', slot.endsAt)
+    .where('a.ends_at', '>', slot.startsAt)
+    .where('a.status', 'not in', ['cancelled', 'no_show'])
+    .where((eb) =>
+      eb.or([
+        eb('a.practitioner_id', '=', slot.practitionerId),
+        eb('a.patient_id', '=', slot.patientId),
+      ]),
+    )
+    .orderBy('a.starts_at')
+    .orderBy('a.id');
+  if (slot.id) query = query.where('a.id', '!=', slot.id);
+  return (await query.execute()).map(toView);
+}
+
+function slotTimes(input: AppointmentUpdateData): { starts_at: string; ends_at: string } {
+  const [year, month, day] = input.date.split('-').map(Number) as [number, number, number];
+  const minutes = minutesOfDay(input.time);
+  const start = zonedTime({
+    year,
+    month,
+    day,
+    hour: Math.floor(minutes / 60),
+    minute: minutes % 60,
+  });
+  return {
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + input.durationMinutes * MINUTE_MS).toISOString(),
+  };
+}
+
+/** Earlier today is allowed (a patient who walked in); an earlier day is a typing mistake. */
+function refusePastDay(startsAt: string, now: Date): void {
+  if (clinicDateKey(Date.parse(startsAt)) < clinicDateKey(now)) {
+    throw new AppointmentError('appointment_in_past');
+  }
+}
+
+export async function createAppointment(
+  ctx: WriteContext,
+  input: AppointmentData,
+  options: OverlapOptions,
+): Promise<AppointmentSaveResult> {
+  await getPatient(ctx.trx, input.patientId);
+  await requirePractitioner(ctx.trx, input.practitionerId);
+  const times = slotTimes(input);
+  refusePastDay(times.starts_at, ctx.now);
+  if (!options.confirmedOverlap) {
+    const overlaps = await findOverlaps(ctx.trx, {
+      id: null,
+      patientId: input.patientId,
+      practitionerId: input.practitionerId,
+      startsAt: times.starts_at,
+      endsAt: times.ends_at,
+    });
+    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+  }
+  const values = {
+    patient_id: input.patientId,
+    practitioner_id: input.practitionerId,
+    ...times,
+    status: 'scheduled' as const,
+    cancel_reason: null,
+    notes: input.notes,
+  };
+  const id = uuidv7(ctx.now.getTime());
+  const meta = await syncedCreate(ctx, 'appointment', id, values);
+  await ctx.trx
+    .insertInto('appointment')
+    .values({ id, ...values, ...meta })
+    .execute();
+  return { status: 'saved', appointment: await getAppointment(ctx.trx, id) };
+}
+
+async function currentVersion(
+  ctx: WriteContext,
+  id: string,
+  baseVersion: number,
+): Promise<AppointmentView> {
+  const current = await getAppointment(ctx.trx, id);
+  if (current.version !== baseVersion) throw new AppointmentError('appointment_changed');
+  return current;
+}
+
+/** Moves or edits an appointment that has not started. */
+export async function updateAppointment(
+  ctx: WriteContext,
+  id: string,
+  baseVersion: number,
+  input: AppointmentUpdateData,
+  options: OverlapOptions,
+): Promise<AppointmentSaveResult> {
+  const current = await currentVersion(ctx, id, baseVersion);
+  if (!isEditable(current.status)) throw new AppointmentError('appointment_not_editable');
+  const times = slotTimes(input);
+  const moved = times.starts_at !== current.startsAt;
+  const retimed = moved || times.ends_at !== current.endsAt;
+  const otherPractitioner = input.practitionerId !== current.practitioner.id;
+  if (otherPractitioner) await requirePractitioner(ctx.trx, input.practitionerId);
+  if (moved) refusePastDay(times.starts_at, ctx.now);
+
+  const changes = {
+    ...(otherPractitioner && { practitioner_id: input.practitionerId }),
+    // Always both: merging one computer's start with another's end could give a nonsense time.
+    ...(retimed && times),
+    ...(input.notes !== current.notes && { notes: input.notes }),
+    // The patient confirmed the previous time, not this one.
+    ...(moved && current.status === 'confirmed' && { status: 'scheduled' as const }),
+  };
+  if (Object.keys(changes).length === 0) return { status: 'saved', appointment: current };
+  if (!options.confirmedOverlap && (otherPractitioner || retimed)) {
+    const overlaps = await findOverlaps(ctx.trx, {
+      id,
+      patientId: current.patient.id,
+      practitionerId: input.practitionerId,
+      startsAt: times.starts_at,
+      endsAt: times.ends_at,
+    });
+    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+  }
+  const meta = await syncedUpdate(ctx, 'appointment', id, baseVersion, changes);
+  await ctx.trx
+    .updateTable('appointment')
+    .set({ ...changes, ...meta })
+    .where('id', '=', id)
+    .execute();
+  return { status: 'saved', appointment: await getAppointment(ctx.trx, id) };
+}
+
+export async function setAppointmentStatus(
+  ctx: WriteContext,
+  id: string,
+  baseVersion: number,
+  change: AppointmentStatusChange,
+  options: OverlapOptions,
+): Promise<AppointmentSaveResult> {
+  const current = await currentVersion(ctx, id, baseVersion);
+  if (!STATUS_TRANSITIONS[current.status].includes(change.status)) {
+    throw new AppointmentError('status_not_allowed');
+  }
+  if (!isStatusPossibleAt(change.status, current.startsAt, ctx.now.getTime())) {
+    throw new AppointmentError('status_too_early');
+  }
+  // Its time was free in the meantime and may have been given to someone else.
+  if (isReleased(current.status) && !options.confirmedOverlap) {
+    const overlaps = await findOverlaps(ctx.trx, {
+      id,
+      patientId: current.patient.id,
+      practitionerId: current.practitioner.id,
+      startsAt: current.startsAt,
+      endsAt: current.endsAt,
+    });
+    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+  }
+  const reason = change.status === 'cancelled' ? change.reason : null;
+  const changes = {
+    status: change.status,
+    ...(reason !== current.cancelReason && { cancel_reason: reason }),
+  };
+  const meta = await syncedUpdate(ctx, 'appointment', id, baseVersion, changes);
+  await ctx.trx
+    .updateTable('appointment')
+    .set({ ...changes, ...meta })
+    .where('id', '=', id)
+    .execute();
+  return { status: 'saved', appointment: await getAppointment(ctx.trx, id) };
+}

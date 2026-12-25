@@ -28,6 +28,13 @@ import {
   type SessionView,
   type UserView,
 } from '../shared/ipc';
+import {
+  AppointmentInputSchema,
+  AppointmentListQuerySchema,
+  AppointmentStatusChangeSchema,
+  AppointmentUpdateSchema,
+  OverlapOptionsSchema,
+} from '../shared/appointments';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   PatientCreateOptionsSchema,
@@ -61,6 +68,14 @@ import {
   unlockUser,
   updateDisplayName,
 } from './services/accounts';
+import {
+  createAppointment,
+  getAppointment,
+  listAppointments,
+  listPractitioners,
+  setAppointmentStatus,
+  updateAppointment,
+} from './services/appointments';
 import { appendAudit } from './services/audit';
 import { auditFilterOptions, listAuditEntries } from './services/audit-review';
 import {
@@ -417,6 +432,40 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'patient.admin.write' },
       z.tuple([IdInput, VersionInput, PatientInputSchema]),
       (call, id, version, input) => write(call, (w) => updatePatient(w, id, version, input)),
+    ),
+
+    // --- Appointments (T3.5) ---------------------------------------------------------------------
+    [IPC_CHANNELS.appointmentsList]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      z.tuple([AppointmentListQuerySchema]),
+      (_call, query) => listAppointments(db, query),
+    ),
+    [IPC_CHANNELS.appointmentsGet]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      z.tuple([IdInput]),
+      (_call, id) => getAppointment(db, id),
+    ),
+    [IPC_CHANNELS.appointmentsPractitioners]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      none,
+      () => listPractitioners(db),
+    ),
+    [IPC_CHANNELS.appointmentsCreate]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([AppointmentInputSchema, OverlapOptionsSchema]),
+      (call, input, options) => write(call, (w) => createAppointment(w, input, options)),
+    ),
+    [IPC_CHANNELS.appointmentsUpdate]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, VersionInput, AppointmentUpdateSchema, OverlapOptionsSchema]),
+      (call, id, version, input, options) =>
+        write(call, (w) => updateAppointment(w, id, version, input, options)),
+    ),
+    [IPC_CHANNELS.appointmentsSetStatus]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, VersionInput, AppointmentStatusChangeSchema, OverlapOptionsSchema]),
+      (call, id, version, change, options) =>
+        write(call, (w) => setAppointmentStatus(w, id, version, change, options)),
     ),
 
     // --- Medical history and allergies (clinical roles only) -------------------------------------

@@ -35,6 +35,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
   field_required: 'validation.required',
   medical_profile_empty: 'validation.medicalEmpty',
   cin_format: 'validation.cin',
+  appointment_past_midnight: 'validation.pastMidnight',
 };
 
 /** The message for one zod issue. Unknown issue kinds fall back to a generic message. */

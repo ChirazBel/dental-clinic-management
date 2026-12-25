@@ -70,6 +70,13 @@ const KNOWN = new Set([
   'allergies_recorded',
   'allergy_exists',
   'allergy_not_found',
+  'appointment_not_found',
+  'appointment_changed',
+  'appointment_in_past',
+  'appointment_not_editable',
+  'practitioner_unavailable',
+  'status_not_allowed',
+  'status_too_early',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

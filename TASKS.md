@@ -90,7 +90,8 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T3.2 P0 Patient registration/edit forms (Arabic + Latin names), guardian (FR-PAT-9, prompted under 18, never required), duplicate detection before saving (same ID document, same name with same or unknown birth date in either script, same phone). Evidence: `patients-ui.test.tsx`, E2E "registers, searches and edits patients"
 - [x] T3.3 P0 Search: FTS5 with Arabic/Latin normalisation (`@dcm/shared` `patients/text.ts`); 50 000 synthetic patients: about 10 ms or less per search on the development container (requirement: 200 ms, asserted in `services/patients.test.ts`)
 - [x] T3.4 P0 Medical history (every save is a new version, earlier ones kept and readable) and allergies (never deleted: withdrawn with a reason), migration `0005_medical_history`; allergy banner above every view of the patient file, which tells "none known" (patient asked) from "not recorded"; clinical roles only. The list of questions is provisional (Q-B14). The banner must be added to each clinical screen of Phase 4 (FR-PAT-4). Evidence: `services/medical.test.ts`, `medical-ui.test.tsx`, `backup/restore-service.test.ts`, E2E "registers, searches and edits patients" and "a receptionist cannot reach administration"
-- [ ] T3.5 P0 Appointment schema, calendar day/week/month views, create/move/cancel/no-show
+- [x] T3.5 P0 Appointments (migration `0006_appointments`): day, week and month calendar, booking from the calendar or a patient file, moving, statuses (scheduled, confirmed, arrived, in chair, completed, cancelled with a reason, no-show). Booking over another appointment of the same dentist or patient is asked first, never silent. A moved appointment must be confirmed again. Dentists are the active accounts with the dentist role (Q-B15). Week read under 300 ms with 100 000 appointments (NFR-6). Evidence: `services/appointments.test.ts`, `appointments-ui.test.tsx`, `lib/calendar.test.ts`, `backup/restore-service.test.ts`, `scripts/cross-os-backup.ts`, E2E "books, moves, follows and cancels appointments"
+- [ ] T3.13 P1 Rest of the calendar requirements: chairs (FR-APT-1, needs Q-B15), appointment types with default duration and colour (FR-APT-5), drag and drop to move and resize (FR-APT-2; today a move goes through the form)
 - [ ] T3.6 P1 Patient documents: encrypted file store, viewer, categories
 - [ ] T3.7 P1 Waiting list; opening hours; holidays
 - [ ] T3.8 P1 Visit history timeline
@@ -119,7 +120,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [ ] T6.1 P0 Server: PostgreSQL migrations, device registry, push/pull/cursor endpoints
 - [ ] T6.2 P0 Device registration/approval, signed requests, certificate pinning
 - [ ] T6.3 P0 Client sync worker: backoff, batching, cursor, recovery after server/workstation restore
-- [ ] T6.4 P0 Inbox application with version checks and conflict policies
+- [ ] T6.4 P0 Inbox application with version checks and conflict policies. Appointments: flag overlaps after a merge (FR-APT-8); `starts_at` and `ends_at` always travel together and must be merged as one value
 - [ ] T6.5 P0 Multi-device fault-injection test suite (SYNCHRONIZATION.md §9) with PostgreSQL in CI
 - [ ] T6.13 P0 Device registration assigns each computer its file-number letter: two installations set up separately both start at `A` today (`allocateFileNumber`). The inbox must flag, not reject, two patients received with the same file number (the column is UNIQUE), and rebuild `patient_search_index` rows for patients received
 - [ ] T6.6 P1 Conflict review UI and resolution events

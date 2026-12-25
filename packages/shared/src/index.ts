@@ -6,3 +6,4 @@ export * from './sync/events';
 export * from './auth/permissions';
 export * from './patients/text';
 export * from './patients/age';
+export * from './calendar/dates';

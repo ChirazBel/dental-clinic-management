@@ -15,6 +15,7 @@ import { ForcedPasswordChangePage } from './pages/auth/ChangePassword';
 import { LockScreen } from './pages/auth/LockScreen';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SetupWizard } from './pages/auth/SetupWizard';
+import { AppointmentsPage } from './pages/appointments/AppointmentsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PatientsPage } from './pages/patients/PatientsPage';
 import { PlannedModulePage } from './pages/PlannedModulePage';
@@ -29,6 +30,7 @@ const IMPLEMENTED: Record<string, () => React.JSX.Element> = {
   '/security': SecurityPage,
   '/audit': AuditLogPage,
   '/patients': PatientsPage,
+  '/appointments': AppointmentsPage,
 };
 
 const routePath = (item: NavItem) => (item.nested ? `${item.path}/*` : item.path);

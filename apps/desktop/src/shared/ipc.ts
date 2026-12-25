@@ -11,6 +11,16 @@ import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
 import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
 import type {
+  AppointmentInput,
+  AppointmentListQuery,
+  AppointmentSaveResult,
+  AppointmentStatusChange,
+  AppointmentUpdateInput,
+  AppointmentView,
+  OverlapOptions,
+  PractitionerView,
+} from './appointments';
+import type {
   AllergyEndReason,
   AllergyInput,
   MedicalProfileInput,
@@ -598,6 +608,30 @@ export interface DcmBridge {
       version: number,
       reason: AllergyEndReason,
     ): Promise<IpcResult<MedicalRecordView>>;
+  };
+  /** Create, update and setStatus answer `overlap` (nothing saved) until the user confirms it. */
+  appointments: {
+    list(query: AppointmentListQuery): Promise<IpcResult<AppointmentView[]>>;
+    get(id: string): Promise<IpcResult<AppointmentView>>;
+    /** Dentists who can be given appointments. */
+    practitioners(): Promise<IpcResult<PractitionerView[]>>;
+    create(
+      input: AppointmentInput,
+      options: OverlapOptions,
+    ): Promise<IpcResult<AppointmentSaveResult>>;
+    /** Moves or edits. Refused with `stale_version` if it changed since `version` was read. */
+    update(
+      id: string,
+      version: number,
+      input: AppointmentUpdateInput,
+      options: OverlapOptions,
+    ): Promise<IpcResult<AppointmentSaveResult>>;
+    setStatus(
+      id: string,
+      version: number,
+      change: AppointmentStatusChange,
+      options: OverlapOptions,
+    ): Promise<IpcResult<AppointmentSaveResult>>;
   };
   patients: {
     search(query: PatientSearchQuery): Promise<IpcResult<PatientSearchResult>>;

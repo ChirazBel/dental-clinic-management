@@ -1,8 +1,9 @@
-import { UserPlus } from 'lucide-react';
+import { CalendarPlus, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import type { PatientSummary, PatientView } from '../../../../shared/patients';
+import { TestDataNotice } from '../../components/TestDataNotice';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -30,21 +31,13 @@ import { PatientForm } from './PatientForm';
 /** Patient register: list and search, registration, administrative file, editing. */
 export function PatientsPage() {
   const { can } = useSession();
-  const { t } = useTranslation();
   // Kept here so the search is still there when coming back from a file. Never put in the URL.
   const [search, setSearch] = useState('');
   const write = can('patient.admin.write');
   const clinical = can('clinical.history.read') && can('clinical.history.write');
   return (
     <div className="flex flex-col gap-4">
-      {/* Go-live gate (docs/SECURITY_REVIEW.md §6): entry works before real data is allowed. */}
-      <p
-        role="note"
-        className="rounded-lg bg-warning/15 px-4 py-2 text-sm font-medium"
-        data-testid="synthetic-only"
-      >
-        {t('patients.testDataOnly')}
-      </p>
+      <TestDataNotice />
       <Routes>
         <Route index element={<PatientList search={search} onSearch={setSearch} />} />
         <Route path="new" element={write ? <NewPatient /> : <Navigate to="/patients" replace />} />
@@ -415,6 +408,14 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
           <Button size="sm" variant="outline" asChild>
             <Link to="/patients">{t('patients.backToList')}</Link>
           </Button>
+          {can('appointment.write') && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/appointments/new" state={{ patientId: p.id }}>
+                <CalendarPlus aria-hidden="true" />
+                {t('appointments.new')}
+              </Link>
+            </Button>
+          )}
           {can('patient.admin.write') && (
             <Button size="sm" asChild>
               <Link to={`/patients/${p.id}/edit`}>{t('actions.edit')}</Link>

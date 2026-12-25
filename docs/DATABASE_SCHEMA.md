@@ -155,6 +155,12 @@ Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those 
 
 "No known allergies" only counts if it was saved after the last change to the patient's allergies; otherwise the status is "not recorded" and the patient must be asked again.
 
+## 2e. Implemented tables (migration `0006_appointments`, Phase 3)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `appointment` | ⇄ field-merge | `id`, `patient_id` FK, `practitioner_id`, `starts_at`, `ends_at`, `status` (scheduled/confirmed/arrived/in_chair/completed/cancelled/no_show), `cancel_reason` (patient/clinic/entered_in_error), `notes` | CHECK: UTC instants `YYYY-MM-DDTHH:MM:00.000Z`, end after start, a reason exactly when cancelled. Never deleted. `practitioner_id` is a `user_account` id without a foreign key: how accounts travel between computers is undecided (T6.12), and an appointment must not be rejected because its dentist's account has not arrived. Overlaps are allowed by the database (deliberate overbooking, offline bookings); the service asks first. `starts_at` and `ends_at` always change together. Indexes on `starts_at` and (`patient_id`, `starts_at`) |
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -163,10 +169,9 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e).
 - `document` ⇄ (append-only): `id, patient_id, category, title, mime_type, size, sha256, storage_key, captured_at`. Files stored encrypted in `<userData>/documents/<sha256>` (AES-256-GCM with a key derived from the database key); content synced as blobs (Phase 6).
-- `practitioner` ⇄, `chair` ⇄, `appointment_type` ⇄ (duration, colour).
-- `appointment` ⇄ (field-merge, with time/chair overlap flagged as conflict): `id, patient_id, practitioner_id, chair_id, type_id, starts_at, ends_at, status, cancel_reason, notes, reminder_status`.
+- `chair` ⇄, `appointment_type` ⇄ (duration, colour), and the columns `chair_id` and `type_id` on `appointment` (T3.13). There is no `practitioner` table: dentists are accounts with the dentist role (Q-B15).
 - `waiting_list_entry` ⇄: `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
 - `clinic_hours`, `clinic_closure` ⇄.
 

@@ -288,6 +288,21 @@ export interface AllergyTable extends SyncColumns {
   end_reason: 'entered_in_error' | 'ruled_out' | null;
 }
 
+export interface AppointmentTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  /** The account of the dentist. No foreign key: see migration 0006. */
+  practitioner_id: string;
+  /** UTC instants, always `YYYY-MM-DDTHH:MM:00.000Z` so that text order is time order. */
+  starts_at: string;
+  ends_at: string;
+  status:
+    'scheduled' | 'confirmed' | 'arrived' | 'in_chair' | 'completed' | 'cancelled' | 'no_show';
+  cancel_reason: 'patient' | 'clinic' | 'entered_in_error' | null;
+  /** Administrative only: reception reads it. */
+  notes: string | null;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
@@ -311,6 +326,7 @@ export interface Database {
   patient_search_index: PatientSearchIndexTable;
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
+  appointment: AppointmentTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

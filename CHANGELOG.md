@@ -19,6 +19,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Dentists and assistants only; reception sees none of it. Assistants can edit if the clinic allows it.
 - Database migration `0005_medical_history`.
 
+### Added — Phase 3: appointments
+- **Calendar** by day (one column per dentist), week and month, in Tunis time, with a filter by dentist. Cancelled and missed appointments are hidden until asked for.
+- **Booking** from the calendar or a patient file, **moving**, and **statuses** from scheduled to completed, cancelled (with a reason) or no-show.
+- A warning before booking over another appointment of the same dentist or patient; nothing is saved until it is confirmed.
+- Moving a confirmed appointment sets it back to scheduled: the patient confirmed the earlier time.
+- Dentists and reception book; assistants only read; administrators without a clinic role see nothing.
+- Database migration `0006_appointments`.
+
+### Fixed
+- `npm run dev` stopped with "Electron uninstall" after a fresh `npm ci`, because Electron no longer downloads itself on installation. It is now downloaded before the first start.
+
 ### Changed
 - The translation tests require every plural form each language needs (six in Arabic).
 

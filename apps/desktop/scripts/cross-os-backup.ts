@@ -35,7 +35,8 @@ import { applyPendingRestore } from '../src/main/backup/restore-journal';
 import { memoryThrottle, RestoreService } from '../src/main/backup/restore-service';
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
-import { authenticate } from '../src/main/services/accounts';
+import { authenticate, createUser } from '../src/main/services/accounts';
+import { createAppointment, listAppointments } from '../src/main/services/appointments';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
@@ -63,6 +64,8 @@ interface Expected {
 }
 
 const access = { os: fakeOs(), allowInsecureDevKey: false };
+/** Far in the future: appointments cannot be booked on an earlier day. */
+const APPOINTMENT_DAY = '2090-03-01';
 
 function say(message: string): void {
   process.stdout.write(`${message}\n`);
@@ -91,6 +94,25 @@ async function create(outDir: string): Promise<void> {
         reaction: null,
         severity: 'severe',
       });
+      const practitionerId = await createUser(w, {
+        username: 'dentiste.test',
+        displayName: 'Dr Test',
+        password: FIXTURE_PASSWORD,
+        roles: ['dentist'],
+        mustChangePassword: false,
+      });
+      await createAppointment(
+        w,
+        {
+          patientId: created.patient.id,
+          practitionerId,
+          date: APPOINTMENT_DAY,
+          time: '09:30',
+          durationMinutes: 45,
+          notes: null,
+        },
+        { confirmedOverlap: false },
+      );
     });
     const target = join(outDir, `${process.platform}-${process.arch}`);
     mkdirSync(target, { recursive: true });
@@ -208,6 +230,15 @@ async function restoreOne(dir: string): Promise<void> {
         if (allergyStatus !== 'recorded' || allergies[0]?.substance !== 'Pénicilline')
           fail(`${label}: the medical record differs`);
       }
+      const day = { from: APPOINTMENT_DAY, to: APPOINTMENT_DAY };
+      const [appointment, ...others] = await listAppointments(local.db, day);
+      if (
+        others.length > 0 ||
+        appointment?.startsAt !== `${APPOINTMENT_DAY}T08:30:00.000Z` ||
+        appointment.patient.lastName !== 'Kéfi' ||
+        appointment.practitioner.displayName !== 'Dr Test'
+      )
+        fail(`${label}: the appointments differ`);
     } finally {
       await local.close();
     }

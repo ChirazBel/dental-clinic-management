@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.4 — phase 3 en cours : dossiers des patients avec antécédents médicaux et allergies (§12), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.5 — phase 3 en cours : dossiers des patients avec antécédents médicaux et allergies (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -181,7 +181,7 @@ Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_
 
 ## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies) sont décrits au §12. Les autres modules de gestion (rendez-vous, dossiers dentaires, finances, documents, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies) sont décrits au §12 et les rendez-vous au §13. Les autres modules de gestion (dossiers dentaires, finances, documents, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
 
 ## 12. Patients
 
@@ -212,3 +212,28 @@ Le bandeau est une aide : l'application ne compare pas les ordonnances aux aller
 
 ### 12.5 Antécédents médicaux (dentiste et assistant(e))
 **Remplir le questionnaire** ou **Mettre à jour** ouvre les questions avec les dernières réponses. Laissez « Non demandé » si la question n'a pas été posée. Chaque enregistrement crée une nouvelle version datée, avec le nom de son auteur ; les **Versions précédentes** restent consultables. L'assistant(e) ne peut modifier que si l'administrateur a activé cette option. L'accueil ne voit ni les antécédents ni les allergies.
+
+## 13. Rendez-vous
+
+Menu **Rendez-vous** (dentiste et accueil ; consultation seule pour l'assistant(e)). Il faut au moins un compte actif avec le rôle **Dentiste** : un administrateur le crée dans **Administration**.
+
+### 13.1 Calendrier
+- **Jour** (une colonne par dentiste), **Semaine** ou **Mois**. Les flèches passent à la période précédente ou suivante, **Aujourd'hui** revient à la date du jour, **Aller à la date** ouvre une date précise.
+- S'il y a plusieurs dentistes, choisissez-en un pour ne voir que ses rendez-vous.
+- Les rendez-vous annulés et les absences sont masqués ; cochez **Afficher les annulations et les absences** pour les voir.
+- Les heures sont toujours celles de Tunis.
+
+### 13.2 Prendre un rendez-vous
+- **Nouveau rendez-vous**, ou un clic sur une heure libre du calendrier, ou le bouton **Nouveau rendez-vous** du dossier du patient.
+- Cherchez puis choisissez le patient, le dentiste, la date, l'heure (`9:30`, `9h30` ou `930`) et la durée.
+- **Remarque** : visible par l'accueil. N'y écrivez aucune information médicale.
+- **« Ce créneau est déjà occupé »** : le même dentiste ou le même patient a déjà un rendez-vous à ce moment. Rien n'est encore enregistré ; changez l'heure, ou choisissez **Enregistrer quand même**.
+- Un rendez-vous peut être saisi plus tôt dans la journée en cours (patient venu sans rendez-vous), mais pas un jour passé.
+
+### 13.3 Déplacer, suivre, annuler
+Ouvrez le rendez-vous depuis le calendrier.
+- **Déplacer ou modifier** : possible tant que le patient n'est pas arrivé. Si vous changez la date ou l'heure d'un rendez-vous confirmé, il redevient « Prévu » : le patient doit confirmer le nouvel horaire.
+- **Statuts** : prévu, confirmé, arrivé, au fauteuil, terminé. Seules les étapes possibles sont proposées : « Arrivé » à partir du jour du rendez-vous, « Absent » une fois l'heure passée. Une erreur se corrige en revenant à l'étape précédente.
+- **Annuler le rendez-vous** demande un motif. Le rendez-vous reste dans l'historique et son horaire redevient libre. Il peut être remis à « Prévu ».
+
+Les fauteuils, les types de rendez-vous et le déplacement à la souris ne sont pas encore disponibles.

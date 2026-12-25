@@ -2,7 +2,7 @@
 
 Offline-first desktop application for managing a dental practice in Tunisia — patients, appointments, dental charts, treatment plans, invoices and payments, inventory and administration — in **French, Arabic (RTL) and English**, on **Windows and macOS**, with secure synchronisation between the clinic's computers.
 
-> **Status: Phase 3 (patients and appointments) in progress.** Accounts and roles, encrypted backups, administration and the patient register work; the other clinical and administrative modules are built in later phases (see [ROADMAP.md](ROADMAP.md)). **Do not use with real patient data** — the legal review and the go-live checks are not complete yet.
+> **Status: Phase 3 (patients and appointments) in progress.** Accounts and roles, encrypted backups, administration, the patient register and the appointment calendar work; the other clinical and administrative modules are built in later phases (see [ROADMAP.md](ROADMAP.md)). **Do not use with real patient data** — the legal review and the go-live checks are not complete yet.
 
 | Français | العربية (RTL) |
 |---|---|
@@ -21,7 +21,8 @@ Offline-first desktop application for managing a dental practice in Tunisia — 
 | User accounts, roles, login and locking, administration, encrypted backup and restore | ✅ Working, tested |
 | Patient register: registration, duplicate detection, search in French and Arabic | ✅ Working, tested (invented patients only) |
 | Medical history and allergies, with a permanent allergy banner | ✅ Working, tested (invented patients only) |
-| Appointments, dental records, finance, documents, inventory | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
+| Appointments: day, week and month calendar, booking, moving, statuses | ✅ Working, tested (invented patients only) |
+| Dental records, finance, documents, inventory | ⬜ Placeholder pages only ("planned for phase N", no data entry) |
 | Synchronisation between computers | ⬜ Phase 6 (sync server is a skeleton with a health endpoint) |
 | Signed installers | ⬜ Phase 9 (current installers are unsigned, internal testing only) |
 
@@ -65,6 +66,8 @@ npm ci
 ```bash
 npm run dev
 ```
+
+The first `npm run dev` downloads Electron (about 100 MB) if it is missing, which can take a few minutes.
 
 ```bash
 npm test

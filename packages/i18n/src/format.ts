@@ -50,14 +50,42 @@ export function formatNumber(
   return new Intl.NumberFormat(LANGUAGES[language].intlLocale, options).format(value);
 }
 
+// Built once: the calendar calls these for every appointment, and creating a formatter is slow.
+const clinicParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: CLINIC_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function partsOf(value: Date | number): (type: Intl.DateTimeFormatPartTypes) => string {
+  const parts = clinicParts.formatToParts(value);
+  return (type) => parts.find((p) => p.type === type)?.value ?? '';
+}
+
 /** Calendar date (YYYY-MM-DD) of an instant in the clinic timezone. */
 export function clinicDateKey(value: Date | number): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: CLINIC_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(value);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const get = partsOf(value);
   return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** Wall-clock time (HH:MM, 24 hours) of an instant in the clinic timezone. */
+export function clinicTimeKey(value: Date | number): string {
+  const get = partsOf(value);
+  return `${get('hour')}:${get('minute')}`;
+}
+
+/**
+ * Formats a calendar date (YYYY-MM-DD) with the given parts, e.g. weekday and day. The date is
+ * the same day everywhere: noon UTC avoids any time zone shift.
+ */
+export function formatDateKey(
+  key: string,
+  language: Language,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return dateFormatter(language, options).format(new Date(`${key}T12:00:00Z`));
 }

@@ -237,6 +237,21 @@ Known limits: viewing a patient file is not audited (only changes are); whether 
 
 Known limits: as for the register, viewing is not audited (Q-L6). The allergy banner is an aid: it does not check prescriptions against allergies.
 
+## 4i. Controls implemented in Phase 3: appointments (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Reading needs `appointment.read`, writing `appointment.write`: dentists and reception write, assistants read, administrators without a clinic role have neither | `ipc-authorization.test.ts` (generated matrix), `appointments-ui.test.tsx` |
+| The calendar sends no clinical data: name, file number, birth date and phone, which the same roles already read in the register | `AppointmentView`, `shared/appointments.ts` |
+| The list of dentists gives an id and a display name only, never a username or a role | `services/appointments.test.ts` |
+| Reasons for cancelling are fixed codes; the note is visible to reception and the form says that no medical information belongs there | `shared/appointments.ts`, `appointments.notesHint` in the three catalogues |
+| Nothing is deleted; an outdated change is refused; an occupied time is never booked silently | `services/appointments.test.ts` |
+| One call reads at most 42 days | `services/appointments.test.ts` |
+| The audit log holds field names only; notes are encrypted at rest | `services/appointments.test.ts`; E2E scans `clinic.db` and its WAL |
+| A calendar that could not be loaded shows an error, never free time | `appointments-ui.test.tsx` |
+
+Known limits: that a person has an appointment with a dentist is itself sensitive (professional secrecy, Q-L6). Viewing is not audited. Two computers working offline can book the same time; this is flagged only once synchronisation exists (FR-APT-8, T6.4).
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

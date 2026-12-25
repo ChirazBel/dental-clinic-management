@@ -50,6 +50,13 @@ export const IPC_CHANNELS = {
   allergyAdd: 'medical:allergy-add',
   allergyEnd: 'medical:allergy-end',
 
+  appointmentsList: 'appointments:list',
+  appointmentsGet: 'appointments:get',
+  appointmentsPractitioners: 'appointments:practitioners',
+  appointmentsCreate: 'appointments:create',
+  appointmentsUpdate: 'appointments:update',
+  appointmentsSetStatus: 'appointments:set-status',
+
   appMode: 'app:mode',
   appRestart: 'app:restart',
 

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { clinicDateKey } from '@dcm/i18n';
 import { uuidv7 } from '@dcm/shared';
 import type Sqlite from 'better-sqlite3-multiple-ciphers';
 import { Migrator } from 'kysely/migration';
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, openEncryptedRaw, type LocalDatabase } from '../db/connection';
 import { bundledMigrationProvider, LATEST_SCHEMA_VERSION, MIGRATIONS } from '../db/migrations';
 import { loadOrCreateDatabaseKey, writeProtectedKeyFile } from '../security/keystore';
-import { authenticate } from '../services/accounts';
+import { authenticate, createUser } from '../services/accounts';
 import { verifyAuditChain } from '../services/audit';
 import { DeviceContext } from '../services/device';
 import {
@@ -19,6 +20,7 @@ import {
 } from '../test-fixtures/clinic-fixture';
 import { patientData } from '../test-fixtures/synthetic-patients';
 import { MedicalProfileInputSchema } from '../../shared/medical';
+import { createAppointment, listAppointments } from '../services/appointments';
 import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
@@ -187,7 +189,7 @@ describe('restore', () => {
       ).toEqual(['clinic.db', 'keystore.json']);
     });
 
-    it('brings back the patient register, medical records, search index, and a new number series', async () => {
+    it('brings back the patient register, medical records, appointments, search index, and a new number series', async () => {
       const a = await installation();
       const names = ['Trabelsi', 'Gharbi', 'Jaziri'];
       const create = (local: LocalDatabase, device: DeviceContext, lastName: string) =>
@@ -219,6 +221,29 @@ describe('restore', () => {
         await saveMedicalProfile(w, id, null, input);
         return addAllergy(w, id, { substance: 'Latex', reaction: null, severity: 'severe' });
       });
+      const booked = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const practitionerId = await createUser(w, {
+          username: 'dentiste.test',
+          displayName: 'Dr Test',
+          password: 'corail-velo-lampe-29',
+          roles: ['dentist'],
+          mustChangePassword: false,
+        });
+        return createAppointment(
+          w,
+          {
+            patientId: id,
+            practitionerId,
+            date: clinicDateKey(T0),
+            time: '16:30',
+            durationMinutes: 45,
+            notes: null,
+          },
+          { confirmedOverlap: false },
+        );
+      });
+      if (booked.status !== 'saved') throw new Error('appointment not saved');
 
       const file = await backupOf(a);
       const target = newComputer();
@@ -239,6 +264,10 @@ describe('restore', () => {
       expect(await find('ghar')).toEqual(['Gharbi']);
       expect(await find('jaz')).toEqual(['Jaziri']);
       expect(await getMedicalRecord(local.db, id)).toEqual(medical);
+      const day = clinicDateKey(T0);
+      expect(await listAppointments(local.db, { from: day, to: day })).toEqual([
+        booked.appointment,
+      ]);
       const added = await create(local, await DeviceContext.load(local.db), 'Mejri');
       expect(added).toMatchObject({ status: 'created', patient: { fileNumber: 'B-00001' } });
     });

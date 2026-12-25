@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import type { AppointmentView } from '../../../shared/appointments';
+import { normalizeTime, placeAppointments, stepDate, visibleDays, visibleHours } from './calendar';
+
+/** Clinic time on 21 December 2026 (UTC+1). */
+function at(id: string, from: string, minutes: number): AppointmentView {
+  const start = Date.parse(`2026-12-21T${from}:00+01:00`);
+  return {
+    id,
+    patient: {
+      id: 'p',
+      fileNumber: 'A-00001',
+      lastName: 'Exemple',
+      firstName: 'Test',
+      lastNameAr: null,
+      firstNameAr: null,
+      birthDate: null,
+      phonePrimary: null,
+    },
+    practitioner: { id: 'd', displayName: 'Dr Test' },
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + minutes * 60_000).toISOString(),
+    status: 'scheduled',
+    cancelReason: null,
+    notes: null,
+    version: 1,
+  };
+}
+const lanes = (list: AppointmentView[]) =>
+  placeAppointments(list).map((p) => `${p.appointment.id}:${p.lane}/${p.lanes}`);
+
+describe('calendar layout', () => {
+  it('shares the width between overlapping appointments only', () => {
+    expect(
+      lanes([
+        at('a', '09:00', 60),
+        at('b', '09:30', 60),
+        at('c', '10:00', 30),
+        at('d', '11:00', 30),
+      ]),
+    ).toEqual(['a:0/2', 'b:1/2', 'c:0/2', 'd:0/1']);
+  });
+
+  it('never draws a very short appointment under the next one', () => {
+    expect(lanes([at('a', '09:00', 5), at('b', '09:10', 30)])).toEqual(['a:0/2', 'b:1/2']);
+    expect(lanes([at('a', '09:00', 20), at('b', '09:20', 30)])).toEqual(['a:0/1', 'b:0/1']);
+  });
+
+  it('extends the hours so that no appointment is left out', () => {
+    expect(visibleHours([])).toEqual({ first: 8, last: 18 });
+    const placed = placeAppointments([at('a', '06:45', 30), at('b', '23:50', 5)]);
+    expect(visibleHours(placed)).toEqual({ first: 6, last: 24 });
+  });
+
+  it('knows the days of each view and how to page', () => {
+    expect(visibleDays('day', '2026-12-25')).toEqual(['2026-12-25']);
+    expect(visibleDays('week', '2026-12-25')).toHaveLength(7);
+    expect(visibleDays('month', '2026-12-25')).toHaveLength(35);
+    expect(stepDate('day', '2026-12-31', 1)).toBe('2027-01-01');
+    expect(stepDate('week', '2026-12-25', -1)).toBe('2026-12-18');
+    expect(stepDate('month', '2026-12-31', 1)).toBe('2027-01-31');
+  });
+});
+
+describe('time as typed', () => {
+  it.each([
+    ['9:30', '09:30'],
+    ['9h30', '09:30'],
+    ['930', '09:30'],
+    ['14', '14:00'],
+    ['8h', '08:00'],
+    [' 14 : 05 ', '14:05'],
+    ['٩:٣٠', '09:30'],
+    ['1430', '14:30'],
+  ])('reads %s as %s', (typed, time) => expect(normalizeTime(typed)).toBe(time));
+
+  it.each(['', '9:3', 'midi', '14:000'])('leaves %j for the validation to refuse', (typed) =>
+    expect(normalizeTime(typed)).toBe(typed),
+  );
+});

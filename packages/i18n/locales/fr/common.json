@@ -142,7 +142,14 @@
       "series_exhausted": "Aucune série de numéros de dossier n'est disponible. Saisissez un numéro.",
       "allergies_recorded": "Des allergies sont enregistrées pour ce patient : impossible d'indiquer « aucune allergie connue ».",
       "allergy_exists": "Cette allergie est déjà enregistrée.",
-      "allergy_not_found": "Cette allergie est introuvable."
+      "allergy_not_found": "Cette allergie est introuvable.",
+      "appointment_not_found": "Ce rendez-vous est introuvable.",
+      "appointment_changed": "Ce rendez-vous a été modifié entre-temps. Vérifiez les nouvelles informations avant de recommencer.",
+      "appointment_in_past": "Cette date est déjà passée.",
+      "appointment_not_editable": "Ce rendez-vous a commencé ou est terminé : il ne peut plus être déplacé.",
+      "practitioner_unavailable": "Ce dentiste ne peut pas recevoir de rendez-vous. Choisissez-en un autre.",
+      "status_not_allowed": "Ce changement de statut n'est pas possible.",
+      "status_too_early": "Il est trop tôt pour ce statut."
     }
   },
   "admin": {
@@ -457,7 +464,9 @@
     "cin": "Le numéro de CIN comporte 8 chiffres.",
     "nationalId": "Lettres latines et chiffres uniquement.",
     "fileNumber": "Lettres latines et chiffres, séparés par - ou /.",
-    "medicalEmpty": "Répondez à au moins une question avant d'enregistrer."
+    "medicalEmpty": "Répondez à au moins une question avant d'enregistrer.",
+    "time": "Heure au format 9:30 ou 14:00.",
+    "pastMidnight": "Le rendez-vous doit se terminer avant minuit."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -911,6 +920,95 @@
       "immunosuppression": "Déficit immunitaire ou traitement immunosuppresseur",
       "blood_borne_infection": "Infection transmissible par le sang (hépatite B ou C, VIH)",
       "anaesthesia_problem": "Incident lors d'une anesthésie"
+    }
+  },
+  "appointments": {
+    "new": "Nouveau rendez-vous",
+    "newAt": "Nouveau rendez-vous, {{day}}, {{time}}",
+    "edit": "Déplacer ou modifier le rendez-vous",
+    "move": "Déplacer ou modifier",
+    "book": "Enregistrer le rendez-vous",
+    "booked": "Rendez-vous enregistré : {{date}}, {{time}}.",
+    "saved": "Rendez-vous modifié.",
+    "statusSaved": "Statut enregistré : {{status}}.",
+    "today": "Aujourd'hui",
+    "goTo": "Aller à la date",
+    "view": "Affichage du calendrier",
+    "views": {
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois"
+    },
+    "previous": {
+      "day": "Jour précédent",
+      "week": "Semaine précédente",
+      "month": "Mois précédent"
+    },
+    "next": {
+      "day": "Jour suivant",
+      "week": "Semaine suivante",
+      "month": "Mois suivant"
+    },
+    "allPractitioners": "Tous les dentistes",
+    "unknownPractitioner": "Dentiste inconnu",
+    "noPractitioner": "Aucun compte dentiste actif : un administrateur doit en créer un avant de prendre des rendez-vous.",
+    "showReleased": "Afficher les annulations et les absences",
+    "count_one": "{{count}} rendez-vous",
+    "count_many": "{{count}} rendez-vous",
+    "count_other": "{{count}} rendez-vous",
+    "moreThatDay_one": "+ {{count}} autre",
+    "moreThatDay_many": "+ {{count}} autres",
+    "moreThatDay_other": "+ {{count}} autres",
+    "minutes_one": "{{count}} minute",
+    "minutes_many": "{{count}} minutes",
+    "minutes_other": "{{count}} minutes",
+    "choosePatient": "Recherchez puis choisissez un patient.",
+    "choosePractitioner": "Choisissez un dentiste",
+    "changePatient": "Changer de patient",
+    "timeHint": "Par exemple 9:30 ou 14:00.",
+    "endsAt": "Fin à {{time}}.",
+    "notesHint": "Visible par l'accueil : aucune information médicale ici.",
+    "moveResetsConfirmation": "Le patient a confirmé l'horaire actuel. Si vous changez la date ou l'heure, il faudra confirmer de nouveau.",
+    "backToCalendar": "Retour au calendrier",
+    "changeStatus": "Changer le statut",
+    "cancelHint": "Le rendez-vous annulé reste dans l'historique.",
+    "fields": {
+      "patient": "Patient",
+      "phone": "Téléphone",
+      "practitioner": "Dentiste",
+      "date": "Date",
+      "time": "Heure",
+      "duration": "Durée",
+      "notes": "Remarque",
+      "cancelReason": "Motif de l'annulation"
+    },
+    "status": {
+      "scheduled": "Prévu",
+      "confirmed": "Confirmé",
+      "arrived": "Arrivé",
+      "in_chair": "Au fauteuil",
+      "completed": "Terminé",
+      "cancelled": "Annulé",
+      "no_show": "Absent"
+    },
+    "actions": {
+      "scheduled": "Remettre à « Prévu »",
+      "confirmed": "Marquer confirmé",
+      "arrived": "Marquer arrivé",
+      "in_chair": "Installer au fauteuil",
+      "completed": "Terminer",
+      "cancelled": "Annuler le rendez-vous",
+      "no_show": "Marquer absent"
+    },
+    "cancelReasons": {
+      "patient": "À la demande du patient",
+      "clinic": "À l'initiative du cabinet",
+      "entered_in_error": "Saisi par erreur"
+    },
+    "overlap": {
+      "title": "Ce créneau est déjà occupé",
+      "description": "Rien n'a encore été enregistré. Ces rendez-vous du même dentiste ou du même patient ont lieu en même temps.",
+      "confirm": "Enregistrer quand même"
     }
   }
 }

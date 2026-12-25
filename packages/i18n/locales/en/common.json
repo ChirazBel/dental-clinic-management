@@ -142,7 +142,14 @@
       "series_exhausted": "No file number series is available. Enter a number.",
       "allergies_recorded": "This patient has recorded allergies, so \"no known allergies\" cannot be saved.",
       "allergy_exists": "This allergy is already recorded.",
-      "allergy_not_found": "This allergy could not be found."
+      "allergy_not_found": "This allergy could not be found.",
+      "appointment_not_found": "This appointment could not be found.",
+      "appointment_changed": "This appointment was changed in the meantime. Check the new information before trying again.",
+      "appointment_in_past": "This date is already past.",
+      "appointment_not_editable": "This appointment has started or is finished: it can no longer be moved.",
+      "practitioner_unavailable": "This dentist cannot be given appointments. Choose another one.",
+      "status_not_allowed": "This change of status is not possible.",
+      "status_too_early": "It is too early for this status."
     }
   },
   "admin": {
@@ -457,7 +464,9 @@
     "cin": "A CIN number has 8 digits.",
     "nationalId": "Latin letters and digits only.",
     "fileNumber": "Latin letters and digits, separated by - or /.",
-    "medicalEmpty": "Answer at least one question before saving."
+    "medicalEmpty": "Answer at least one question before saving.",
+    "time": "Time such as 9:30 or 14:00.",
+    "pastMidnight": "The appointment must end before midnight."
   },
   "audit": {
     "title": "Audit log",
@@ -910,6 +919,92 @@
       "immunosuppression": "Weakened immunity or immunosuppressive treatment",
       "blood_borne_infection": "Blood-borne infection (hepatitis B or C, HIV)",
       "anaesthesia_problem": "Problem during an anaesthetic"
+    }
+  },
+  "appointments": {
+    "new": "New appointment",
+    "newAt": "New appointment, {{day}}, {{time}}",
+    "edit": "Move or edit the appointment",
+    "move": "Move or edit",
+    "book": "Book appointment",
+    "booked": "Appointment booked: {{date}}, {{time}}.",
+    "saved": "Appointment changed.",
+    "statusSaved": "Status saved: {{status}}.",
+    "today": "Today",
+    "goTo": "Go to date",
+    "view": "Calendar view",
+    "views": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "previous": {
+      "day": "Previous day",
+      "week": "Previous week",
+      "month": "Previous month"
+    },
+    "next": {
+      "day": "Next day",
+      "week": "Next week",
+      "month": "Next month"
+    },
+    "allPractitioners": "All dentists",
+    "unknownPractitioner": "Unknown dentist",
+    "noPractitioner": "There is no active dentist account: an administrator must create one before appointments can be booked.",
+    "showReleased": "Show cancelled and missed appointments",
+    "count_one": "{{count}} appointment",
+    "count_other": "{{count}} appointments",
+    "moreThatDay_one": "+ {{count}} more",
+    "moreThatDay_other": "+ {{count}} more",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "choosePatient": "Search for a patient, then choose one.",
+    "choosePractitioner": "Choose a dentist",
+    "changePatient": "Change patient",
+    "timeHint": "For example 9:30 or 14:00.",
+    "endsAt": "Ends at {{time}}.",
+    "notesHint": "Visible to reception: no medical information here.",
+    "moveResetsConfirmation": "The patient confirmed the current time. If you change the date or time, it must be confirmed again.",
+    "backToCalendar": "Back to calendar",
+    "changeStatus": "Change the status",
+    "cancelHint": "A cancelled appointment stays in the history.",
+    "fields": {
+      "patient": "Patient",
+      "phone": "Phone",
+      "practitioner": "Dentist",
+      "date": "Date",
+      "time": "Time",
+      "duration": "Duration",
+      "notes": "Note",
+      "cancelReason": "Reason for cancelling"
+    },
+    "status": {
+      "scheduled": "Scheduled",
+      "confirmed": "Confirmed",
+      "arrived": "Arrived",
+      "in_chair": "In chair",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "actions": {
+      "scheduled": "Set back to scheduled",
+      "confirmed": "Mark as confirmed",
+      "arrived": "Mark as arrived",
+      "in_chair": "Seat in the chair",
+      "completed": "Complete",
+      "cancelled": "Cancel the appointment",
+      "no_show": "Mark as no-show"
+    },
+    "cancelReasons": {
+      "patient": "Requested by the patient",
+      "clinic": "Decided by the clinic",
+      "entered_in_error": "Entered by mistake"
+    },
+    "overlap": {
+      "title": "This time is already taken",
+      "description": "Nothing has been saved yet. These appointments of the same dentist or the same patient are at the same time.",
+      "confirm": "Save anyway"
     }
   }
 }

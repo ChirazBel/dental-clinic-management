@@ -142,7 +142,14 @@
       "series_exhausted": "لا توجد سلسلة أرقام ملفات متاحة. أدخل رقما.",
       "allergies_recorded": "توجد حساسيات مسجلة لهذا المريض، لذلك لا يمكن تسجيل «لا توجد حساسية معروفة».",
       "allergy_exists": "هذه الحساسية مسجلة من قبل.",
-      "allergy_not_found": "تعذر العثور على هذه الحساسية."
+      "allergy_not_found": "تعذر العثور على هذه الحساسية.",
+      "appointment_not_found": "تعذر العثور على هذا الموعد.",
+      "appointment_changed": "تم تعديل هذا الموعد في هذه الأثناء. تحقق من المعلومات الجديدة قبل إعادة المحاولة.",
+      "appointment_in_past": "هذا التاريخ قد مضى.",
+      "appointment_not_editable": "بدأ هذا الموعد أو انتهى: لم يعد من الممكن نقله.",
+      "practitioner_unavailable": "لا يمكن حجز مواعيد لدى هذا الطبيب. اختر طبيبا آخر.",
+      "status_not_allowed": "هذا التغيير في الحالة غير ممكن.",
+      "status_too_early": "ما زال الوقت مبكرا لهذه الحالة."
     }
   },
   "admin": {
@@ -457,7 +464,9 @@
     "cin": "يتكون رقم بطاقة التعريف من 8 أرقام.",
     "nationalId": "حروف لاتينية وأرقام فقط.",
     "fileNumber": "حروف لاتينية وأرقام، يفصل بينها - أو /.",
-    "medicalEmpty": "أجب عن سؤال واحد على الأقل قبل الحفظ."
+    "medicalEmpty": "أجب عن سؤال واحد على الأقل قبل الحفظ.",
+    "time": "اكتب الوقت مثل 9:30 أو 14:00.",
+    "pastMidnight": "يجب أن ينتهي الموعد قبل منتصف الليل."
   },
   "audit": {
     "title": "سجل التدقيق",
@@ -914,6 +923,104 @@
       "immunosuppression": "نقص المناعة أو علاج مثبط للمناعة",
       "blood_borne_infection": "عدوى تنتقل عبر الدم (التهاب الكبد ب أو ج، فيروس نقص المناعة)",
       "anaesthesia_problem": "مشكلة سابقة أثناء التخدير"
+    }
+  },
+  "appointments": {
+    "new": "موعد جديد",
+    "newAt": "موعد جديد، {{day}}، {{time}}",
+    "edit": "نقل الموعد أو تعديله",
+    "move": "نقل أو تعديل",
+    "book": "تسجيل الموعد",
+    "booked": "تم تسجيل الموعد: {{date}}، {{time}}.",
+    "saved": "تم تعديل الموعد.",
+    "statusSaved": "تم تسجيل الحالة: {{status}}.",
+    "today": "اليوم",
+    "goTo": "الذهاب إلى تاريخ",
+    "view": "طريقة عرض التقويم",
+    "views": {
+      "day": "يوم",
+      "week": "أسبوع",
+      "month": "شهر"
+    },
+    "previous": {
+      "day": "اليوم السابق",
+      "week": "الأسبوع السابق",
+      "month": "الشهر السابق"
+    },
+    "next": {
+      "day": "اليوم التالي",
+      "week": "الأسبوع التالي",
+      "month": "الشهر التالي"
+    },
+    "allPractitioners": "كل الأطباء",
+    "unknownPractitioner": "طبيب غير معروف",
+    "noPractitioner": "لا يوجد حساب نشط لطبيب أسنان: يجب أن ينشئ المسؤول حسابا قبل حجز المواعيد.",
+    "showReleased": "إظهار المواعيد الملغاة وحالات الغياب",
+    "count_zero": "لا توجد مواعيد",
+    "count_one": "موعد واحد",
+    "count_two": "موعدان",
+    "count_few": "{{count}} مواعيد",
+    "count_many": "{{count}} موعدا",
+    "count_other": "{{count}} موعد",
+    "moreThatDay_zero": "لا مواعيد أخرى",
+    "moreThatDay_one": "وموعد آخر",
+    "moreThatDay_two": "وموعدان آخران",
+    "moreThatDay_few": "و{{count}} مواعيد أخرى",
+    "moreThatDay_many": "و{{count}} موعدا آخر",
+    "moreThatDay_other": "و{{count}} موعد آخر",
+    "minutes_zero": "أقل من دقيقة",
+    "minutes_one": "دقيقة واحدة",
+    "minutes_two": "دقيقتان",
+    "minutes_few": "{{count}} دقائق",
+    "minutes_many": "{{count}} دقيقة",
+    "minutes_other": "{{count}} دقيقة",
+    "choosePatient": "ابحث عن مريض ثم اختره.",
+    "choosePractitioner": "اختر طبيب الأسنان",
+    "changePatient": "تغيير المريض",
+    "timeHint": "مثلا 9:30 أو 14:00.",
+    "endsAt": "ينتهي على الساعة {{time}}.",
+    "notesHint": "يراها الاستقبال: لا تكتب هنا أي معلومة طبية.",
+    "moveResetsConfirmation": "أكد المريض التوقيت الحالي. إذا غيرت التاريخ أو الوقت فيجب التأكيد من جديد.",
+    "backToCalendar": "العودة إلى التقويم",
+    "changeStatus": "تغيير الحالة",
+    "cancelHint": "يبقى الموعد الملغى في السجل.",
+    "fields": {
+      "patient": "المريض",
+      "phone": "الهاتف",
+      "practitioner": "طبيب الأسنان",
+      "date": "التاريخ",
+      "time": "الوقت",
+      "duration": "المدة",
+      "notes": "ملاحظة",
+      "cancelReason": "سبب الإلغاء"
+    },
+    "status": {
+      "scheduled": "مبرمج",
+      "confirmed": "مؤكد",
+      "arrived": "وصل",
+      "in_chair": "على الكرسي",
+      "completed": "انتهى",
+      "cancelled": "ملغى",
+      "no_show": "غائب"
+    },
+    "actions": {
+      "scheduled": "إعادة إلى «مبرمج»",
+      "confirmed": "تسجيل التأكيد",
+      "arrived": "تسجيل الوصول",
+      "in_chair": "إدخال إلى الكرسي",
+      "completed": "إنهاء الموعد",
+      "cancelled": "إلغاء الموعد",
+      "no_show": "تسجيل الغياب"
+    },
+    "cancelReasons": {
+      "patient": "بطلب من المريض",
+      "clinic": "بقرار من العيادة",
+      "entered_in_error": "سجل عن طريق الخطأ"
+    },
+    "overlap": {
+      "title": "هذا التوقيت محجوز",
+      "description": "لم يتم حفظ أي شيء بعد. هذه المواعيد لنفس الطبيب أو لنفس المريض في الوقت نفسه.",
+      "confirm": "الحفظ رغم ذلك"
     }
   }
 }

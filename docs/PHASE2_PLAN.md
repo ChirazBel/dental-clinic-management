@@ -305,6 +305,9 @@ body: sequence of chunks, each AES-256-GCM(DEK, nonce = prefix ‖ counter,
   (from Phase 3).
 - No new dependency: Node `crypto` (AES-256-GCM, HKDF, randomBytes) + `@node-rs/argon2`.
 
+> Since T3.15, automatic backups keep the documents next to the file (format 2): see
+> [DATABASE_SCHEMA.md §5](DATABASE_SCHEMA.md) and ADR-24.
+
 ### 6.4 Creating a backup
 1. `VACUUM INTO` a temporary file in the data directory → consistent snapshot, already encrypted
    (verified by spike); WAL lets the clinic keep working meanwhile.

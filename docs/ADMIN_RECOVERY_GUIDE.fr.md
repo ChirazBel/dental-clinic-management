@@ -78,7 +78,7 @@ La réinitialisation, réussie ou non, est inscrite au journal d'audit (sans le 
 
 1. Branchez le disque de sauvegarde et installez l'application.
 2. Au premier lancement : **Restaurer une sauvegarde** au lieu de configurer un nouveau cabinet.
-3. Choisissez le fichier `.dcmbackup` le plus récent, vérifiez la date affichée, saisissez le code de récupération **valable pour cette sauvegarde** (§3), confirmez, puis **Redémarrer maintenant**.
+3. Choisissez le fichier `.dcmbackup` le plus récent, vérifiez la date affichée, saisissez le code de récupération **valable pour cette sauvegarde** (§3), confirmez, puis **Redémarrer maintenant**. Si vous copiez une sauvegarde **automatique** sur un autre disque, copiez aussi le dossier `dcm-documents` rangé à côté : il contient les radiographies, photos et PDF des patients. Une sauvegarde **manuelle** contient tout en un seul fichier.
 4. Connectez-vous avec un compte de la sauvegarde. L'ordinateur reçoit un nouvel identifiant.
 5. **Sauvegardes** : vérifiez le dossier de sauvegarde puis **Sauvegarder maintenant**.
 

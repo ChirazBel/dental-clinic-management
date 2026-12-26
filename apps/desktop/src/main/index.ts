@@ -549,7 +549,8 @@ function runApplication(): void {
             message: i18n.t('backups.quitPrompt.message'),
           });
           if (choice.response === 0) {
-            const results = await service.run({ kind: 'manual', userId: null });
+            // Automatic: quick with many documents, and removed later like the daily ones.
+            const results = await service.run({ kind: 'scheduled', userId: null });
             for (const r of results) {
               log.record(r.status === 'verified' ? 'backup_completed' : 'backup_failed', {
                 code: r.errorCode ?? 'ok',

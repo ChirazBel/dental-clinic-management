@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.8 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.9 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -145,11 +145,13 @@ Menu **Sauvegardes** (administrateurs uniquement ; les autres utilisateurs voien
 - Retirer un dossier demande de confirmer son mot de passe ; les fichiers déjà écrits restent dans le dossier.
 
 ### 8.3 Sauvegarde automatique et manuelle
-- **Sauvegarder maintenant** fait une sauvegarde vérifiée dans chaque dossier accessible. Vous pouvez continuer à travailler pendant ce temps.
+- **Sauvegarder maintenant** fait une sauvegarde vérifiée dans chaque dossier accessible. Vous pouvez continuer à travailler pendant ce temps. Cette sauvegarde manuelle est **un seul fichier complet**, documents des patients compris : c'est celle à choisir pour emporter une copie ailleurs.
 - La sauvegarde automatique a lieu **chaque jour à l'heure choisie** (heure de Tunis, 13:00 par défaut) tant que l'application est ouverte ; si l'heure est passée alors que l'application était fermée, elle est faite au démarrage suivant. Un échec est retenté une heure plus tard.
 - Conservation des sauvegardes automatiques : **7 quotidiennes, 4 hebdomadaires, 12 mensuelles** par dossier. Les sauvegardes manuelles ne sont jamais supprimées automatiquement.
-- À la fermeture, si la dernière sauvegarde vérifiée a plus de 24 heures, l'application propose d'en faire une.
-- L'**historique** indique pour chaque sauvegarde son état (vérifiée, échouée, supprimée par la conservation, fichier introuvable) ; **Vérifier à nouveau** relit un fichier existant.
+- Les sauvegardes automatiques rangent les documents des patients (radiographies, photos, PDF) **une seule fois**, chiffrés, dans le dossier `dcm-documents` à côté des fichiers `.dcmbackup`. **Ne supprimez pas ce dossier et ne le séparez pas des sauvegardes.** À chaque sauvegarde automatique, tous ces documents sont relus ; un document manquant ou endommagé est remis en place.
+- Si le disque n'a plus assez de place, la sauvegarde est refusée avant d'écrire quoi que ce soit, et l'historique le dit.
+- À la fermeture, si la dernière sauvegarde vérifiée a plus de 24 heures, l'application propose d'en faire une. Elle compte comme une sauvegarde automatique.
+- L'**historique** indique pour chaque sauvegarde son état (vérifiée, échouée, supprimée par la conservation, fichier introuvable, documents manquants) ; **Vérifier à nouveau** relit un fichier existant.
 
 ### 8.4 Tableau de bord : « Protection des données »
 - **Vert** : une sauvegarde vérifiée de moins de 26 heures.
@@ -167,6 +169,7 @@ La restauration **remplace toutes les données de cet ordinateur** par celles de
 Étapes : choisir le fichier `.dcmbackup` → vérifier la date et la version affichées → saisir le **code de récupération** (demandé si cet ordinateur ne connaît pas la sauvegarde ; majuscules et minuscules indifférentes) → cocher la confirmation → **Restaurer** → **Redémarrer maintenant**.
 
 - La sauvegarde est entièrement déchiffrée et vérifiée **avant** de toucher aux données actuelles. En cas de mauvais code, de fichier endommagé ou d'une sauvegarde d'une version plus récente de l'application, rien n'est modifié.
+- Si la sauvegarde est automatique, le dossier `dcm-documents` doit être à côté du fichier choisi. S'il n'y est pas, l'application le dit ; copiez-le au même endroit et recommencez. Si des documents sont introuvables, rien n'est restauré, sauf si vous cochez **Restaurer sans les documents introuvables**.
 - Les données actuelles sont mises de côté et ne sont supprimées qu'**au démarrage suivant le redémarrage réussi**. Si le redémarrage échoue ou si l'ordinateur s'éteint pendant la restauration, l'application termine la restauration ou **remet les anciennes données** au démarrage suivant ; elle n'est jamais laissée sans base de données.
 - Après la restauration, connectez-vous avec un compte **de la sauvegarde**. Un message confirme la restauration. L'ordinateur reçoit un nouvel identifiant de poste.
 - Les sauvegardes faites sous Windows se restaurent sous macOS et inversement.
@@ -226,7 +229,7 @@ Radiographies, photos et PDF du patient, en bas de son dossier. L'accueil ne les
 - Le document est copié et chiffré. **Le fichier d'origine reste où il était, non chiffré** : supprimez-le s'il n'est plus utile.
 - Cliquez sur le nom d'un document pour l'afficher ; les loupes changent la taille. Un PDF protégé par un mot de passe ne peut pas être affiché.
 - **Corriger** change la catégorie, le titre ou la date. **Retirer** marque un document ajouté par erreur : il reste visible, barré, avec le motif.
-- Les documents font partie des sauvegardes. Si le message « Documents absents ou endommagés sur cet ordinateur » apparaît après une sauvegarde, **gardez les sauvegardes plus anciennes** : elles peuvent contenir ces documents. Prévoyez un disque de sauvegarde assez grand : chaque sauvegarde contient tous les documents.
+- Les documents font partie des sauvegardes. Si le message « Documents absents ou endommagés sur cet ordinateur » apparaît après une sauvegarde, **gardez les sauvegardes plus anciennes** : elles peuvent contenir ces documents. Prévoyez un disque de sauvegarde assez grand : les sauvegardes automatiques gardent chaque document une seule fois (§8.3), mais chaque sauvegarde manuelle les contient tous.
 
 ## 13. Rendez-vous
 

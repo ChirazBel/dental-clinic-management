@@ -215,6 +215,7 @@ function RunNowCard({
           <HardDriveDownload aria-hidden="true" />
           {t('backups.runNow')}
         </Button>
+        <p className="text-sm text-muted-foreground">{t('backups.runNowHint')}</p>
         {busy && (
           <p className="text-sm text-muted-foreground" role="status">
             {t('backups.running')}
@@ -274,7 +275,9 @@ function ScheduleCard() {
     <Card>
       <CardHeader>
         <CardTitle>{t('backups.schedule.title')}</CardTitle>
-        <CardDescription>{t('backups.schedule.description')}</CardDescription>
+        <CardDescription>
+          {t('backups.schedule.description')} {t('backups.schedule.documents')}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {schedule && (
@@ -380,7 +383,9 @@ function HistoryCard({
                     <td className="py-2 pe-4">{t(`backups.history.kinds.${r.kind}`)}</td>
                     <td className="py-2 pe-4">
                       <Badge tone={STATUS_TONE[r.status]}>
-                        {t(`backups.history.statuses.${r.status}`)}
+                        {t(
+                          `backups.history.statuses.${r.errorCode === 'documents_missing' ? r.errorCode : r.status}`,
+                        )}
                       </Badge>
                       {r.status === 'failed' && r.errorCode && (
                         <span className="block text-xs text-muted-foreground">

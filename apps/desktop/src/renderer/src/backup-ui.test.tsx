@@ -51,6 +51,7 @@ const FOREIGN_SUMMARY: BackupFileSummary = {
   compatible: true,
   needsRecoveryCode: true,
   sameClinic: false,
+  documents: 'included',
 };
 
 const HANDLE = 'a'.repeat(32);
@@ -160,10 +161,61 @@ describe('backups page', () => {
     await user.click(screen.getByTestId('restore-confirm'));
     expect(start).toBeEnabled();
     await user.click(start);
-    expect(bridge.restore.start).toHaveBeenCalledWith('admin', HANDLE, 'abcd-efgh');
+    expect(bridge.restore.start).toHaveBeenCalledWith('admin', HANDLE, 'abcd-efgh', false);
     expect(await screen.findByTestId('restore-staged')).toBeInTheDocument();
     await user.click(screen.getByTestId('restore-restart'));
     expect(bridge.app.restart).toHaveBeenCalled();
+  });
+
+  it('asks before restoring without documents that are not next to the backup', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/backups';
+    const bridge = await renderApp(admin(), (b) => {
+      b.restore.chooseFile = vi.fn(() => ok({ handle: HANDLE, fileName: 'clinic.dcmbackup' }));
+      b.restore.inspect = vi.fn(() =>
+        ok({ ...FOREIGN_SUMMARY, documents: 'separate_folder_missing' as const }),
+      );
+      b.restore.start = vi.fn(() =>
+        Promise.resolve({ ok: false as const, error: { code: 'documents_missing' } }),
+      );
+    });
+    await user.click(await screen.findByTestId('restore-choose'));
+    expect(await screen.findByTestId('restore-documents-folder')).toHaveTextContent(
+      'Copy it to the same place before restoring',
+    );
+    expect(screen.queryByTestId('restore-accept-missing')).not.toBeInTheDocument();
+    await user.type(screen.getByTestId('restore-code'), 'abcd');
+    await user.click(screen.getByTestId('restore-confirm'));
+    await user.click(screen.getByTestId('restore-start'));
+    expect(bridge.restore.start).toHaveBeenLastCalledWith('admin', HANDLE, 'abcd', false);
+    expect(await screen.findByText(/missing or damaged in the/)).toBeInTheDocument();
+
+    // The right code does not have to be typed again.
+    await user.click(await screen.findByTestId('restore-accept-missing'));
+    bridge.restore.start = vi.fn(() => ok({ restartRequired: true as const }));
+    await user.click(screen.getByTestId('restore-start'));
+    expect(bridge.restore.start).toHaveBeenLastCalledWith('admin', HANDLE, 'abcd', true);
+    expect(await screen.findByTestId('restore-staged')).toBeInTheDocument();
+  });
+
+  it('says that documents next to a backup are missing, not that its file is', async () => {
+    window.location.hash = '#/backups';
+    await renderApp(admin(), (b) => {
+      b.backup.destinations = vi.fn(() => ok([DESTINATION]));
+      b.backup.history = vi.fn(() =>
+        ok([
+          {
+            ...RECORD,
+            kind: 'scheduled' as const,
+            status: 'missing' as const,
+            errorCode: 'documents_missing',
+          },
+        ]),
+      );
+    });
+    const history = await screen.findByTestId('backup-history');
+    expect(within(history).getByText('Documents missing')).toBeInTheDocument();
+    expect(within(history).queryByText('File not found')).not.toBeInTheDocument();
   });
 
   it('refuses a backup from a newer version and shows a wrong code as a message', async () => {

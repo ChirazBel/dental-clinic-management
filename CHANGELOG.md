@@ -49,6 +49,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The menu entry kept for generated documents is now called "Prescriptions" (phase 8).
 - Database migration `0007_documents`. New dependency: PDF.js (ADR-22).
 
+### Changed — Phase 3: backups with many documents
+- **Automatic backups store each patient document once**, encrypted, in the folder `dcm-documents` next to them, instead of a complete copy in every backup. **Keep that folder with the backups.** Every automatic backup reads all documents back and repairs those missing or damaged there.
+- **A manual backup is still one complete file**, which can be taken elsewhere on its own.
+- A restore whose documents are not all there is refused until the user accepts it.
+- A backup that does not fit on the disk is refused before anything is written.
+- The backup offered when quitting counts as an automatic one: it is removed later by the same retention, where it used to be kept for ever.
+- Earlier backups are restored as before. Earlier versions of the application cannot open the new automatic backups of a clinic that has documents, and say so.
+
 ### Fixed
 - `npm run dev` stopped with "Electron uninstall" after a fresh `npm ci`, because Electron no longer downloads itself on installation. It is now downloaded before the first start.
 

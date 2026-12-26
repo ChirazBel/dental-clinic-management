@@ -290,6 +290,21 @@ Known limits: the original file the user picked stays where it was, unencrypted 
 | An outdated change is refused; a removed request stays in the database | `services/waiting.test.ts` |
 | The audit log holds field names only | `services/waiting.test.ts` |
 
+## 4m. Controls implemented in Phase 3: documents next to automatic backups (verifiable)
+
+| Control | Evidence |
+|---|---|
+| The folder `dcm-documents` holds only files encrypted with their own keys, which are inside the encrypted backups. A name is the digest of the encrypted file: no patient, title or document id | `backup/documents-backup.test.ts`; E2E |
+| Whoever can write to the folder cannot make the application accept another document: size and SHA-256 come from the authenticated manifest, which must match the database in the same backup. A changed, exchanged or truncated file counts as missing | `backup/documents-backup.test.ts` (one changed byte, exchanged files, forged manifests) |
+| Every automatic backup reads all its documents back, and replaces the missing or damaged ones, before it is reported as verified | `backup/documents-backup.test.ts` |
+| No document is ever deleted from the folder, in particular not when old backups are removed | `backup/documents-backup.test.ts` |
+| A restore that would lose documents is refused, with nothing changed, until the user accepts it; the number is then in the audit log. Documents still on the computer are used first, because a restore removes them | `backup/documents-backup.test.ts`, `backup-ui.test.tsx`; E2E |
+| A power cut leaves either a complete document or a partial file, removed at the next start | `backup/backup-crash.test.ts` (process killed while copying) |
+| A backup that does not fit is refused before anything is written | `backup/documents-backup.test.ts` |
+| An older version of the application refuses these backups instead of restoring them without documents | header `format` 2, `backup/format.test.ts` |
+
+Known limits: a damaged document in the folder affects every automatic backup of that folder until the next one repairs it; manual backups, and a second backup folder, are independent of it. If the computer has also lost the document, it stays lost there. The folder shows how many documents there are, their sizes and when they were copied, where a complete backup shows only a total. Removing a document for legal reasons (Q-L2) will also have to cover this folder.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

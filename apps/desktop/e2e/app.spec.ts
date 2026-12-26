@@ -4,6 +4,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
   writeSync,
@@ -989,6 +990,7 @@ test('registers, searches and edits patients in both scripts, across a restart',
 });
 
 test('keeps patient documents encrypted, shows them, and restores them on another computer', async () => {
+  test.slow(); // waits up to a minute for an automatic backup
   test.setTimeout(240_000);
   const chosen = tempDir('dcm-e2e-files-');
   const backupFolder = tempDir('dcm-e2e-backups-');
@@ -1088,14 +1090,37 @@ test('keeps patient documents encrypted, shows them, and restores them on anothe
     (globalThis as unknown as { location: { hash: string } }).location.hash = '#/backups';
   });
   await window.getByTestId('add-destination').click();
-  const backupFile = await backUpNow(window, backupFolder);
+  // Adding a folder makes an automatic backup due, within a minute or at the next start. Its
+  // documents are stored next to it, encrypted, once for all automatic backups.
+  await expect(window.getByTestId('destinations')).toBeVisible();
+  await app.close();
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  const automatic = () => readdirSync(backupFolder).filter((f) => f.endsWith('.dcmbackup'));
+  await expect.poll(automatic, { timeout: 90_000 }).toHaveLength(1);
+  const shared = join(backupFolder, 'dcm-documents');
+  const copies = readdirSync(shared, { recursive: true }).map(String);
+  expect(copies.filter((f) => f.endsWith('.dcmdoc'))).toHaveLength(3);
   await app.close();
 
   const otherData = tempDir('dcm-e2e-restored-');
   app = await launch(otherData);
   window = await visibleWindow(app);
   await window.getByTestId('setup-restore').click();
-  await restoreFrom(app, window, backupFile, code);
+  // The backup was taken without the folder of documents: nothing is restored silently.
+  renameSync(shared, `${shared}-elsewhere`);
+  const backupFile = join(backupFolder, automatic()[0]!);
+  await stubDialogs(app, backupFile);
+  await window.getByTestId('restore-choose').click();
+  await expect(window.getByTestId('restore-documents-folder')).toBeVisible({ timeout: 20_000 });
+  await window.getByTestId('restore-code').fill(code);
+  await window.getByTestId('restore-confirm').check();
+  await window.getByTestId('restore-start').click();
+  await expect(window.getByTestId('restore-accept-missing')).toBeVisible({ timeout: 60_000 });
+  await window.screenshot({ path: `test-results/restore-documents-${process.platform}.png` });
+  renameSync(`${shared}-elsewhere`, shared);
+  await window.getByTestId('restore-start').click();
+  await expect(window.getByTestId('restore-staged')).toBeVisible({ timeout: 60_000 });
   await restartAfterRestore(app, window);
   app = await launch(otherData);
   window = await visibleWindow(app);

@@ -177,6 +177,18 @@ export async function readStoredDocument(dir: string, id: string): Promise<Buffe
   }
 }
 
+/** Whether a file is there, byte for byte the one described. Reads it in small pieces. */
+export async function isIntactFile(path: string, file: StoredFile): Promise<boolean> {
+  try {
+    const info = await stat(path);
+    // A pipe or a device named like a document is never opened: it could block for ever.
+    if (!info.isFile() || info.size !== file.size) return false;
+    return (await fileDigest(path)).sha256 === file.sha256;
+  } catch {
+    return false; // Missing or unreadable: reported by the caller.
+  }
+}
+
 /** The files that are on disk exactly as the database describes them. */
 export async function intactFiles(
   dir: string,
@@ -184,13 +196,7 @@ export async function intactFiles(
 ): Promise<StoredFile[]> {
   const intact: StoredFile[] = [];
   for (const file of files) {
-    try {
-      const path = join(dir, documentFileName(file.id));
-      if ((await stat(path)).size !== file.size) continue;
-      if ((await fileDigest(path)).sha256 === file.sha256) intact.push(file);
-    } catch {
-      // Missing or unreadable: reported by the caller.
-    }
+    if (await isIntactFile(join(dir, documentFileName(file.id)), file)) intact.push(file);
   }
   return intact;
 }

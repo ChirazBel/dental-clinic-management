@@ -44,7 +44,8 @@ Delivered so far:
 - **Appointments** (T3.5): day, week and month calendar per dentist, booking, moving, cancelling and visit statuses, with a warning before double-booking. Chairs, appointment types and drag and drop remain (T3.13).
 - **Opening hours and closed days** (T3.7): weekly hours with a break, leave and Tunisian public holidays, shown in the calendar, with a question before booking while the clinic is closed.
 - **Waiting list** (T3.17): patients who wait for an appointment or an earlier one, with the days and times that suit them. A freed time is proposed to those it suits, urgent first; booking takes them off the list.
-- **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores. Backups that do not copy every document each time remain (T3.15).
+- **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores.
+- **Smaller backups** (T3.15): automatic backups store each document once per backup folder, check all of them every time and repair damaged ones. A manual backup stays one complete file.
 
 Full scope:
 Patient registration/edit with validation, Arabic/Latin names, file numbers (Q-B1), medical history versioning, allergies banner, encrypted document storage, FTS search with Arabic/Latin normalisation, visit history; calendar day/week/month, appointment CRUD and statuses, drag-and-drop, waiting list, opening hours and holidays, reminder lists.

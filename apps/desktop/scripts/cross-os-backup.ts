@@ -31,6 +31,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BackupService } from '../src/main/backup/backup-service';
 import { verifyInstallation } from '../src/main/backup/installation';
+import { SEPARATE_DOCUMENTS_DIR } from '../src/main/backup/separate-documents';
 import { applyPendingRestore } from '../src/main/backup/restore-journal';
 import { memoryThrottle, RestoreService } from '../src/main/backup/restore-service';
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
@@ -153,8 +154,12 @@ async function create(outDir: string): Promise<void> {
       appVersion: 'cross-os',
     });
     await service.addDestination(null, { path: target });
-    const [result] = await service.run({ kind: 'manual', userId: null });
-    if (result?.status !== 'verified') fail(`backup not verified: ${JSON.stringify(result)}`);
+    // One complete file, and one whose documents are next to it.
+    for (const kind of ['manual', 'scheduled'] as const) {
+      const [result] = await service.run({ kind, userId: null });
+      if (result?.status !== 'verified') fail(`backup not verified: ${JSON.stringify(result)}`);
+    }
+    if (!existsSync(join(target, SEPARATE_DOCUMENTS_DIR))) fail('no folder of documents');
     const users = await fixture.local.db
       .selectFrom('user_account')
       .select((eb) => eb.fn.countAll<number>().as('n'))
@@ -192,9 +197,15 @@ async function create(outDir: string): Promise<void> {
 async function restoreOne(dir: string): Promise<void> {
   const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected;
   const backups = readdirSync(dir).filter((f) => f.endsWith('.dcmbackup'));
-  if (backups.length !== 1) fail(`${dir}: expected one backup, found ${backups.length}`);
-  const file = join(dir, backups[0]!);
-  const label = `${expected.platform}-${expected.arch} → ${process.platform}-${process.arch}`;
+  if (backups.length !== 2) fail(`${dir}: expected two backups, found ${backups.length}`);
+  const kinds: string[] = [];
+  for (const name of backups) kinds.push(await restoreFile(join(dir, name), expected));
+  if (kinds.sort().join() !== 'included,separate') fail(`${dir}: unexpected kinds ${kinds.join()}`);
+}
+
+/** Restores one backup; returns where its documents were. */
+async function restoreFile(file: string, expected: Expected): Promise<string> {
+  let label = `${expected.platform}-${expected.arch} → ${process.platform}-${process.arch}`;
   const work = mkdtempSync(join(tmpdir(), 'dcm-xos-restore-'));
   try {
     const restore = new RestoreService({
@@ -204,6 +215,7 @@ async function restoreOne(dir: string): Promise<void> {
       ...access,
     });
     const summary = await restore.inspect(file);
+    label += `, documents ${summary.documents}`;
     if (!summary.compatible || !summary.needsRecoveryCode)
       fail(`${label}: unexpected summary ${JSON.stringify(summary)}`);
     await restore.stage({
@@ -293,6 +305,7 @@ async function restoreOne(dir: string): Promise<void> {
     }
     if (sourceKeyOpens) fail(`${label}: the source key still opens the restored database`);
     say(`OK: ${label}`);
+    return summary.documents;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

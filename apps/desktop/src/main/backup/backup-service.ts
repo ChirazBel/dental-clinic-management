@@ -11,6 +11,11 @@
  *      snapshot key and run integrity_check and the manifest comparisons;
  *   4. only then rename it to `<name>.dcmbackup`, fsync the folder, and mark it `verified`.
  *
+ * Automatic backups (`scheduled`) keep the patient documents next to the file, once for all of
+ * them (separate-documents.ts), so that a year of backups does not hold 23 copies of every X-ray.
+ * Those are written, or repaired, and read back before the backup that needs them. A manual
+ * backup is one complete file, which can be taken elsewhere on its own.
+ *
  * Any failure deletes the partial file and records `failed` with an error code. An interrupted
  * run (crash, power cut) leaves a `running` record and possibly a `.partial` file: both are
  * cleaned up at the next start (`recoverInterrupted`). Errors and audit entries carry codes and
@@ -23,6 +28,7 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { uuidv7 } from '@dcm/shared';
 import type Sqlite from 'better-sqlite3-multiple-ciphers';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import type { BackupVerifyResult } from '../../shared/ipc';
 import type { BackupKind, BackupStatus, Database } from '../db/schema';
 import { documentFileName, DOCUMENTS_DIR, intactFiles, type StoredFile } from '../documents/store';
 import { KdfParamsSchema, WrappedKeySchema } from '../security/recovery-code';
@@ -38,6 +44,7 @@ import {
   bufferSource,
   FORMAT_VERSION,
   MANIFEST_PART,
+  SEPARATE_DOCUMENTS_FORMAT,
   SNAPSHOT_PART,
   writeBackupFile,
   type BackupManifest,
@@ -49,6 +56,14 @@ import {
   ScheduleSchema,
   type BackupSchedule,
 } from './schedule';
+import {
+  freeSpace,
+  missingSeparateDocuments,
+  readIntactFile,
+  removePartialSeparateDocuments,
+  storeSeparateDocument,
+  syncDirectory,
+} from './separate-documents';
 import { SnapshotError, type SnapshotInfo } from './snapshot';
 import { createReadStream } from 'node:fs';
 
@@ -67,6 +82,7 @@ export type BackupErrorCode =
   | 'snapshot_failed'
   | 'integrity_failed'
   | 'verification_failed'
+  | 'documents_missing'
   | 'backup_failed'
   | 'interrupted'
   | 'blocked';
@@ -91,7 +107,12 @@ export interface BackupServiceDeps {
   tasks?: DatabaseTasks;
   /** Folder for temporary snapshot files (default `<dataDir>/backup-work`). */
   workRoot?: string;
+  /** Free bytes on the disk of a folder, null when unknown (tests replace it). */
+  freeSpace?: (folder: string) => Promise<number | null>;
 }
+
+/** Kept free on the backup disk, and room for the headers of a backup file. */
+const SPACE_MARGIN = 16 * 1024 * 1024;
 
 export interface DestinationView {
   id: string;
@@ -156,21 +177,6 @@ function fileNameFor(backupId: string, at: Date): string {
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}Z$/, 'Z');
   return `dcm-backup-${stamp}-${backupId.slice(-8)}${BACKUP_EXTENSION}`;
-}
-
-/** fsync a directory so a rename survives a power cut. Not supported on Windows (ignored). */
-async function syncDirectory(dir: string): Promise<void> {
-  if (process.platform === 'win32') return;
-  try {
-    const h = await open(dir, 'r');
-    try {
-      await h.sync();
-    } finally {
-      await h.close();
-    }
-  } catch {
-    // Best effort: some file systems (network shares) refuse fsync on a directory.
-  }
 }
 
 function errorCodeOf(error: unknown): BackupErrorCode {
@@ -523,8 +529,12 @@ export class BackupService {
           if (!snapshot) throw new BackupError(snapshotError ?? 'snapshot_failed');
           if (!(await this.isAvailable(dest.path)))
             throw new BackupError('destination_unavailable');
+          const separate = input.kind === 'scheduled' && documents.length > 0;
+          const included = separate ? [] : documents;
+          await this.prepareFolder(dest.path, documentsDir, snapshot.size, documents, separate);
+          const format = separate ? SEPARATE_DOCUMENTS_FORMAT : FORMAT_VERSION;
           const manifest: BackupManifest = {
-            format: FORMAT_VERSION,
+            format,
             backup_id: backupId,
             clinic_id: clinic.clinic_id,
             created_at: startedAt.toISOString(),
@@ -532,12 +542,13 @@ export class BackupService {
             snapshot_key: snapshot.snapshotKey,
             parts: [
               { name: SNAPSHOT_PART, size: snapshot.size, sha256: snapshot.sha256 },
-              ...documents.map((d) => ({
+              ...included.map((d) => ({
                 name: documentPart(d.id),
                 size: d.size,
                 sha256: d.sha256,
               })),
             ],
+            ...(separate ? { documents } : {}),
             tables: snapshot.tables,
             audit: snapshot.audit,
           };
@@ -545,6 +556,7 @@ export class BackupService {
           const snapshotFile = snapshot.file;
           const written = await writeBackupFile(partial, {
             header: {
+              format,
               backup_id: backupId,
               clinic_id: clinic.clinic_id,
               source_device_id: this.deps.device.deviceId,
@@ -567,7 +579,7 @@ export class BackupService {
                 size: snapshot.size,
                 read: () => createReadStream(snapshotFile) as AsyncIterable<Buffer>,
               },
-              ...documents.map((d) => ({
+              ...included.map((d) => ({
                 name: documentPart(d.id),
                 size: d.size,
                 read: () =>
@@ -609,6 +621,7 @@ export class BackupService {
                 schema_version: snapshot.schemaVersion,
                 audit_valid: snapshot.audit.valid,
                 missing_documents: missingDocuments,
+                separate_documents: separate ? documents.length : 0,
                 // Pins this backup's anchors in the hash chain (T2.10; never shown).
                 anchors_sha256: anchorsDigest(snapshot.audit.heads),
               },
@@ -655,6 +668,34 @@ export class BackupService {
     }
   }
 
+  /**
+   * Refuses early when the disk cannot hold the backup, and puts the documents of an automatic
+   * backup in the folder: those that are missing or damaged there. All are read back.
+   */
+  private async prepareFolder(
+    folder: string,
+    documentsDir: string,
+    snapshotSize: number,
+    documents: StoredFile[],
+    separate: boolean,
+  ): Promise<void> {
+    const toWrite = separate ? await missingSeparateDocuments(folder, documents) : documents;
+    const needed = toWrite.reduce((sum, d) => sum + d.size, snapshotSize + SPACE_MARGIN);
+    const free = await (this.deps.freeSpace ?? freeSpace)(folder);
+    if (free !== null && free < needed) throw new BackupError('destination_full');
+    if (!separate) return;
+    for (const document of toWrite) {
+      const data = await readIntactFile(
+        join(documentsDir, documentFileName(document.id)),
+        document,
+      );
+      // It was intact a moment ago: the disk of this computer, or the folder, is failing.
+      if (!data || !(await storeSeparateDocument(folder, document, data))) {
+        throw new BackupError('verification_failed');
+      }
+    }
+  }
+
   /** Reads a backup file back completely and checks the snapshot inside it. */
   private async verifyFile(
     file: string,
@@ -682,10 +723,7 @@ export class BackupService {
    * Verifies an existing backup again (administrator action): the file must still be there and
    * readable with this installation's backup master key.
    */
-  async verify(
-    userId: string | null,
-    backupId: string,
-  ): Promise<'verified' | 'missing' | 'damaged'> {
+  async verify(userId: string | null, backupId: string): Promise<BackupVerifyResult> {
     this.assertNotBlocked();
     if (this.running || this.reading) throw new BackupError('busy');
     const record = await this.db
@@ -715,20 +753,21 @@ export class BackupService {
     const bmk = Buffer.from(keyRow.bmk, 'hex');
     const runDir = join(this.workRoot, randomBytes(8).toString('hex'));
     mkdirSync(runDir, { recursive: true, mode: 0o700 });
-    let outcome: 'verified' | 'missing' | 'damaged';
-    const task = (async () => {
+    let outcome: BackupVerifyResult;
+    const task = (async (): Promise<BackupVerifyResult> => {
       try {
         await stat(file);
       } catch {
-        return 'missing' as const;
+        return 'missing';
       }
       try {
-        await this.verifyFile(file, bmk, runDir, record.id);
-        return 'verified' as const;
+        const { documents = [] } = await this.verifyFile(file, bmk, runDir, record.id);
+        const missing = await missingSeparateDocuments(record.path, documents);
+        return missing.length > 0 ? 'documents_missing' : 'verified';
       } catch (error) {
         // Not checked (the application quits, the worker broke): the record stays as it was.
         if (error instanceof BackupError && error.code !== 'verification_failed') throw error;
-        return 'damaged' as const;
+        return 'damaged';
       }
     })();
     this.running = task;
@@ -746,9 +785,10 @@ export class BackupService {
         .set(
           outcome === 'verified'
             ? { status: 'verified', verified_at: at, error_code: null }
-            : outcome === 'missing'
-              ? { status: 'missing', error_code: 'missing' }
-              : { status: 'failed', error_code: 'damaged' },
+            : outcome === 'damaged'
+              ? { status: 'failed', error_code: 'damaged' }
+              : // Can be verified again: the next automatic backup puts the documents back.
+                { status: 'missing', error_code: outcome },
         )
         .where('id', '=', record.id)
         .execute();
@@ -834,6 +874,7 @@ export class BackupService {
     for (const dest of await this.listDestinations()) {
       if (!dest.available) continue;
       try {
+        removePartialSeparateDocuments(dest.path);
         for (const name of readdirSync(dest.path)) {
           if (PARTIAL_RE.test(name) || name.startsWith(WRITE_TEST_PREFIX)) {
             rmSync(join(dest.path, name), { force: true });

@@ -263,6 +263,9 @@ export interface BackupDestinationView {
 
 export type BackupRecordStatus = 'running' | 'verified' | 'failed' | 'pruned' | 'missing';
 
+/** `documents_missing`: the file is good, documents stored next to it are missing or damaged. */
+export type BackupVerifyResult = 'verified' | 'missing' | 'documents_missing' | 'damaged';
+
 export interface BackupRecordView {
   id: string;
   destinationId: string;
@@ -300,6 +303,11 @@ export interface BackupFileSummary {
   compatible: boolean;
   needsRecoveryCode: boolean;
   sameClinic: boolean | null;
+  /**
+   * Where the patient documents are: in the file, in the folder next to it (automatic backups),
+   * or in such a folder that is not there.
+   */
+  documents: 'included' | 'separate' | 'separate_folder_missing';
 }
 
 export const FileHandleInput = z.string().regex(/^[0-9a-f]{32}$/);
@@ -568,7 +576,7 @@ export interface DcmBridge {
     removeDestination(id: string): Promise<IpcResult<null>>;
     runNow(): Promise<IpcResult<BackupRunResultView[]>>;
     history(): Promise<IpcResult<BackupRecordView[]>>;
-    verify(id: string): Promise<IpcResult<'verified' | 'missing' | 'damaged'>>;
+    verify(id: string): Promise<IpcResult<BackupVerifyResult>>;
     schedule(): Promise<IpcResult<BackupScheduleView>>;
     setSchedule(schedule: BackupScheduleView): Promise<IpcResult<BackupScheduleView>>;
   };
@@ -576,11 +584,15 @@ export interface DcmBridge {
     /** Opens the native file dialog; null when cancelled. */
     chooseFile(context: RestoreContext): Promise<IpcResult<ChosenBackupFile | null>>;
     inspect(context: RestoreContext, handle: string): Promise<IpcResult<BackupFileSummary>>;
-    /** Prepares the restore; the application must then restart. */
+    /**
+     * Prepares the restore; the application must then restart. `documents_missing`: documents
+     * stored next to the backup were not found, and `acceptMissingDocuments` was false.
+     */
     start(
       context: RestoreContext,
       handle: string,
       recoveryCode: string | null,
+      acceptMissingDocuments: boolean,
     ): Promise<IpcResult<{ restartRequired: true }>>;
   };
   clinic: {

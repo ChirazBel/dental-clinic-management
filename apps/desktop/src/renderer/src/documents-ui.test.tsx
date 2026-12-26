@@ -200,6 +200,19 @@ describe('documents on the patient file', () => {
 });
 
 describe('document viewer', () => {
+  it('never puts the image on screen without its picture', async () => {
+    const sources: (string | null)[] = [];
+    const observer = new MutationObserver(() => {
+      const image = document.querySelector('[data-testid="document-viewer"] img');
+      if (image) sources.push(image.getAttribute('src'));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    await open([XRAY], { path: `/documents/${XRAY.id}` });
+    await waitFor(() => expect(sources.length).toBeGreaterThan(0));
+    observer.disconnect();
+    expect(sources).not.toContain(null);
+  });
+
   it('shows an image under the allergy banner, zooms, and frees it on leaving', async () => {
     const { user } = await open([XRAY], { path: `/documents/${XRAY.id}` });
     const image = await screen.findByRole('img', { name: 'Contrôle inventé' });

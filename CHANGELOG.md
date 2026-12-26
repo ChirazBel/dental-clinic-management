@@ -38,6 +38,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **A freed time is offered**: a cancelled appointment, and the booking form while no patient is chosen, show the waiting patients that time suits, with their phone number.
 - Booking an appointment for a patient on the list takes them off it, unless asked otherwise. The form reminds the user of an appointment the patient already has.
 - Database migration `0009_waiting_list`.
+- Fixed: a confirmation at the bottom of the window blocked the button it covered, for as long as the pointer waited there. Clicks now go through it.
 
 ### Added — Phase 3: patient documents
 - **Documents** on the patient file: X-rays, photos and PDFs (JPEG, PNG, WebP, PDF, 25 MB at most), with a category, a title and a date. Each file is encrypted with its own key.

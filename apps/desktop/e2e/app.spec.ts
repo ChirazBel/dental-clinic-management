@@ -74,7 +74,16 @@ async function visibleWindow(app: ElectronApplication): Promise<Page> {
       { timeout: 20_000 },
     )
     .toBe(true);
+  // Playwright's clicks and keys are not system input: on a machine nobody touches, the session
+  // would lock by itself five minutes after the start of the run.
+  await setSystemIdleSeconds(app, 0);
   return window;
+}
+
+async function setSystemIdleSeconds(app: ElectronApplication, seconds: number): Promise<void> {
+  await app.evaluate(({ powerMonitor }, idle) => {
+    powerMonitor.getSystemIdleTime = () => idle;
+  }, seconds);
 }
 
 /**
@@ -609,7 +618,7 @@ test('runs setup in Arabic RTL, and the login screen stays Arabic after a restar
   await app.close();
 });
 
-test('locks on the OS lock screen and only the same user can unlock', async () => {
+test('locks on the OS lock screen and after inactivity; only the same user can unlock', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
   await completeSetup(window);
@@ -647,6 +656,13 @@ test('locks on the OS lock screen and only the same user can unlock', async () =
   await window.locator('input[type="password"]').fill(ADMIN.password);
   await window.locator('main form button[type="submit"]').click();
   await expect(window.getByTestId('device-id')).toBeVisible();
+
+  // Five minutes without system input; checked every 15 seconds.
+  await setSystemIdleSeconds(app, 5 * 60);
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Session verrouillée', {
+    timeout: 20_000,
+  });
+  await expect(window.getByTestId('device-id')).toHaveCount(0);
   await app.close();
 });
 
@@ -1298,7 +1314,12 @@ test('offers the time of a cancelled appointment to a patient of the waiting lis
   await request.getByLabel('Au plus tôt').fill('14h');
   await request.getByLabel('Priorité').selectOption('urgent');
   await window.screenshot({ path: `test-results/waiting-form-fr-${process.platform}.png` });
-  await request.getByRole('button', { name: 'Enregistrer' }).click();
+  // The confirmation of the patient file is shown over this button: a click reaches the button.
+  // Clicked by position, as a person does: locator.click() would wait for a clear view.
+  const save = request.getByRole('button', { name: 'Enregistrer' });
+  await save.scrollIntoViewIfNeeded();
+  const box = (await save.boundingBox())!;
+  await window.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const list = window.getByTestId('waiting-list');
   await expect(list.getByRole('listitem')).toContainText('à partir de 14:00');
 

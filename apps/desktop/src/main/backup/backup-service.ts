@@ -27,6 +27,7 @@ import type { BackupKind, BackupStatus, Database } from '../db/schema';
 import { KdfParamsSchema, WrappedKeySchema } from '../security/recovery-code';
 import { appendAudit, type AuditInput } from '../services/audit';
 import type { DeviceContext } from '../services/device';
+import { DatabaseTaskError, inlineDatabaseTasks, type DatabaseTasks } from './database-tasks';
 import { extractBackup } from './extract';
 import { anchorsDigest } from './audit-integrity';
 import {
@@ -47,7 +48,7 @@ import {
   ScheduleSchema,
   type BackupSchedule,
 } from './schedule';
-import { createSnapshot, SnapshotError } from './snapshot';
+import { SnapshotError, type SnapshotInfo } from './snapshot';
 import { createReadStream } from 'node:fs';
 
 export type BackupErrorCode =
@@ -66,6 +67,7 @@ export type BackupErrorCode =
   | 'integrity_failed'
   | 'verification_failed'
   | 'backup_failed'
+  | 'interrupted'
   | 'blocked';
 
 export class BackupError extends Error {
@@ -84,6 +86,8 @@ export interface BackupServiceDeps {
   device: DeviceContext;
   appVersion: string;
   now?: () => Date;
+  /** Where snapshots are made and checked. The application passes its worker threads. */
+  tasks?: DatabaseTasks;
   /** Folder for temporary snapshot files (default `<dataDir>/backup-work`). */
   workRoot?: string;
 }
@@ -166,6 +170,9 @@ async function syncDirectory(dir: string): Promise<void> {
 function errorCodeOf(error: unknown): BackupErrorCode {
   if (error instanceof BackupError) return error.code;
   if (error instanceof SnapshotError) return error.code;
+  if (error instanceof DatabaseTaskError) {
+    return error.code === 'interrupted' ? 'interrupted' : 'backup_failed';
+  }
   if (error instanceof BackupFormatError) return 'verification_failed';
   const code = (error as { code?: unknown } | null)?.code;
   if (code === 'ENOSPC' || code === 'EDQUOT') return 'destination_full';
@@ -180,6 +187,7 @@ export class BackupService {
   private readonly db: Kysely<Database>;
   private readonly now: () => Date;
   private readonly workRoot: string;
+  private readonly tasks: DatabaseTasks;
   private running: Promise<unknown> | null = null;
   /** An audit verification reading the backup folders (T2.10): no backup starts meanwhile. */
   private reading: Promise<unknown> | null = null;
@@ -188,6 +196,7 @@ export class BackupService {
   constructor(private readonly deps: BackupServiceDeps) {
     this.db = deps.db;
     this.now = deps.now ?? (() => new Date());
+    this.tasks = deps.tasks ?? inlineDatabaseTasks;
     this.workRoot = deps.workRoot ?? join(deps.dataDir, 'backup-work');
   }
 
@@ -460,11 +469,11 @@ export class BackupService {
     const bmk = Buffer.from(key.bmk, 'hex');
     const results: RunResult[] = [];
     try {
-      let snapshot: Awaited<ReturnType<typeof createSnapshot>> | null = null;
+      let snapshot: SnapshotInfo | null = null;
       let snapshotError: BackupErrorCode | null = null;
       try {
-        snapshot = await createSnapshot(
-          this.deps.raw,
+        snapshot = await this.tasks.snapshot(
+          this.deps.raw.name,
           this.deps.dbKeyHex,
           join(runDir, 'snapshot.db'),
         );
@@ -612,11 +621,13 @@ export class BackupService {
     const dir = join(runDir, `verify-${randomBytes(4).toString('hex')}`);
     mkdirSync(dir, { mode: 0o700 });
     try {
-      const { header, manifest } = await extractBackup(file, bmk, dir);
+      const { header, manifest } = await extractBackup(file, bmk, dir, this.tasks);
       if (header.backup_id !== expectedId) throw new BackupError('verification_failed');
       return manifest;
     } catch (error) {
       if (error instanceof BackupError) throw error;
+      // The check could not run: that says nothing about the file.
+      if (error instanceof DatabaseTaskError) throw new BackupError(errorCodeOf(error));
       throw new BackupError('verification_failed');
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -670,7 +681,9 @@ export class BackupService {
       try {
         await this.verifyFile(file, bmk, runDir, record.id);
         return 'verified' as const;
-      } catch {
+      } catch (error) {
+        // Not checked (the application quits, the worker broke): the record stays as it was.
+        if (error instanceof BackupError && error.code !== 'verification_failed') throw error;
         return 'damaged' as const;
       }
     })();

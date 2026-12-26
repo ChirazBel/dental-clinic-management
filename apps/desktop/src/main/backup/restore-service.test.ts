@@ -404,7 +404,7 @@ describe('restore', () => {
     },
   ): Promise<string> {
     const work = tempDir();
-    const snap = await createSnapshot(inst.local.raw, inst.keyHex, join(work, 'snap.db'));
+    const snap = await createSnapshot(inst.local.raw.name, inst.keyHex, join(work, 'snap.db'));
     if (options.mutate) {
       const raw = openEncryptedRaw(snap.file, snap.snapshotKey);
       options.mutate(raw);

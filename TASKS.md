@@ -98,7 +98,8 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [ ] T3.9 P1 Reminder lists (call list for tomorrow)
 - [ ] T3.10 P2 Patient merge (audited)
 - [~] T3.11 P1 Synthetic data generator for demos and performance tests (never real data). Done: deterministic generator for tests (`test-fixtures/synthetic-patients.ts`). Open: filling a demo clinic in a development build
-- [ ] T3.12 P1 Take the backup snapshot off the main thread: with 50 000 patients the window freezes for about 3.3 s during a backup (measured on the development container: 0.7 s `VACUUM INTO`, the rest re-keying and integrity check). Not noticeable for a small register; needed before documents (T3.6) and years of history
+- [x] T3.12 P1 Backup snapshot and its read-back check moved to worker threads (`backup/database-tasks.ts`, `backup/backup-worker.ts`), needed before documents (T3.6) and years of history. With 50 000 patients the longest freeze of the main thread during a complete backup went from 1.6 s to about 20 ms (test, development container; limit asserted: 500 ms), and the clinic keeps writing meanwhile. Quitting ends a running snapshot before the database is closed, and a check that could not run never marks a good backup as damaged. Evidence: `backup/database-tasks.test.ts`, `backup/backup-crash.test.ts` (killed while the worker writes the snapshot), E2E first run and packaged-app test (`backup_worker_ready`)
+- [ ] T3.14 P2 Restore: the re-keying, migration and last integrity check of the restored copy still run on the main thread (the check of the backup file itself no longer does). The window freezes for those seconds, while the user waits for the restore anyway
 
 ## Phase 4 — Dental records
 - [ ] T4.1 P0 Odontogram component (SVG, accessible, keyboard navigable; permanent/primary/mixed; surfaces)

@@ -10,6 +10,7 @@
  *    trusted-origin check), as recorded in the app's diagnostic log;
  *  - the native Argon2id module for this OS and CPU architecture loads from the packaged
  *    archive and passes its known-answer test with the production parameters;
+ *  - the backup worker thread and the database module inside it load from the packaged archive;
  *  - Electron fuses (including grantFileProtocolExtraPrivileges=false) do not prevent startup;
  *  - a first start killed before its key is verified (on Windows, before Chromium has written
  *    the key into `Local State`) leaves no clinic.db; the next start completes the first start
@@ -248,11 +249,16 @@ try {
       fail(
         `Argon2id self-test: ${JSON.stringify(hashing)} (expected ready on ${expectedPlatform})`,
       );
+    while (!hasEvent('backup_worker_ready') && !hasEvent('backup_worker_failed')) {
+      if (Date.now() > deadline) fail('no backup worker self-test result in time');
+      await sleep(500);
+    }
+    if (hasEvent('backup_worker_failed')) fail('the backup worker does not run in this build');
     // Still running a few seconds later (no crash after startup).
     await sleep(3000);
     if (exitCode !== null) fail(`app exited after startup with code ${exitCode}`);
     console.log(
-      `OK: packaged app started, OS-protected key, encrypted database, renderer connected, Argon2id known-answer test passed (${expectedPlatform}).`,
+      `OK: packaged app started, OS-protected key, encrypted database, renderer connected, backup worker ready, Argon2id known-answer test passed (${expectedPlatform}).`,
     );
 
     // Clean restart (POSIX: SIGTERM makes Chromium shut down normally; Windows has no graceful

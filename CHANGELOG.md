@@ -31,6 +31,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - `npm run dev` stopped with "Electron uninstall" after a fresh `npm ci`, because Electron no longer downloads itself on installation. It is now downloaded before the first start.
 
 ### Changed
+- **Backups no longer freeze the window.** The encrypted snapshot and its check run in a background thread; the clinic can keep working during a backup, even with a large register.
+- Quitting during a backup records the attempt as interrupted, and re-checking a backup no longer reports it as damaged when the check itself could not run.
 - The translation tests require every plural form each language needs (six in Arabic).
 
 ### Added — Phase 2 PR 2c: administration completeness

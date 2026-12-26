@@ -603,7 +603,8 @@ Spike results (SQLite3MultipleCiphers 2.x via `better-sqlite3-multiple-ciphers`)
     at the next start. This keeps E2E free of test-only code.
 11. **Snapshots on the main thread.** `VACUUM INTO` blocks the main process for the duration of the
     snapshot. This is acceptable for Phase 2 database sizes (documents arrive in Phase 3 and will
-    stream from a worker); measured in tests and documented.
+    stream from a worker); measured in tests and documented. *Superseded by T3.12 (2026-12-26):
+    snapshots are made and checked in worker threads.*
 
 ### 17.4 Data (migration `0003_backup`, local tables, never synchronised)
 - `backup_destination` (`id`, `label`, `path`, `created_at`, `removed_at`)

@@ -7,3 +7,4 @@ export * from './auth/permissions';
 export * from './patients/text';
 export * from './patients/age';
 export * from './calendar/dates';
+export * from './calendar/holidays';

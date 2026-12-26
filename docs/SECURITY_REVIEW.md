@@ -268,6 +268,17 @@ Known limits: that a person has an appointment with a dentist is itself sensitiv
 
 Known limits: the original file the user picked stays where it was, unencrypted (the form says so). A document on screen is in the renderer's memory until the page is left or the session locked. Viewing is not audited (Q-L6). PDF.js is a large parser of untrusted files: it is treated as shipped code by the dependency audit (`shipped-packages.json`), and runs without Node.js, file or network access. Consent for attaching images is an open legal question (Q-L4).
 
+## 4k. Controls implemented in Phase 3: opening hours and closed days (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Changing them needs `admin.settings` (administrators); every logged-in user can read them, since they are not personal data | `ipc-authorization.test.ts` (generated matrix), `opening-ui.test.tsx` |
+| An administrator without a clinic role learns only how many appointments are booked on a closed day: no patient, dentist or time | `PlannedClosureView`, `services/opening.test.ts` |
+| Closing a day never moves or cancels an appointment, and an appointment while the clinic is closed is never saved silently | `services/opening.test.ts` |
+| An outdated change is refused; a removed closure stays in the database, marked as deleted | `services/opening.test.ts` |
+| The audit log holds field names only, not the name given to a closure | `services/opening.test.ts` |
+| Public holidays are computed on the computer: no network request | `packages/shared/src/calendar/holidays.ts` |
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

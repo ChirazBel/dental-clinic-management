@@ -10,7 +10,13 @@ import {
   UserX,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AppointmentStatus, AppointmentView } from '../../../../shared/appointments';
+import type {
+  AppointmentSaveResult,
+  AppointmentStatus,
+  AppointmentView,
+} from '../../../../shared/appointments';
+import type { ClosedNotice } from '../../../../shared/opening';
+import { ClosureName, Periods } from '../../components/opening';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { patientNames } from '../../lib/patient-display';
@@ -43,19 +49,40 @@ export function StatusBadge({ status }: { status: AppointmentStatus }) {
   );
 }
 
+/** Answer to a booking that was not saved. */
+export type BookingQuestion = Extract<AppointmentSaveResult, { status: 'confirm' }>;
+
 export const timeRange = (a: AppointmentView) =>
   `${clinicTimeKey(Date.parse(a.startsAt))}–${clinicTimeKey(Date.parse(a.endsAt))}`;
 
 export const patientName = (a: AppointmentView, language: Language) =>
   patientNames(a.patient, language).primary;
 
-/** Lists the appointments already at that time; nothing was saved until the user confirms. */
-export function OverlapWarning({
-  overlaps,
+/** The clinic is closed at that time: which closure, or the hours of that day. */
+function ClosedText({ closed }: { closed: ClosedNotice }) {
+  const { t } = useTranslation();
+  if (closed.kind === 'closure') {
+    return (
+      <>
+        {t('opening.closedOn')} <ClosureName closure={closed.closure} />
+      </>
+    );
+  }
+  if (closed.kind === 'closed_day') return t('opening.closedWeekday');
+  return (
+    <>
+      {t('opening.outsideHours')} <Periods periods={closed.periods} />
+    </>
+  );
+}
+
+/** What is unusual about that time; nothing was saved until the user confirms. */
+export function BookingWarning({
+  question: { overlaps, closed },
   busy,
   onConfirm,
 }: {
-  overlaps: AppointmentView[];
+  question: BookingQuestion;
   busy: boolean;
   onConfirm(): void;
 }) {
@@ -65,11 +92,21 @@ export function OverlapWarning({
     <div
       role="alert"
       className="flex flex-col gap-3 rounded-lg border border-warning bg-warning/10 p-4"
-      data-testid="overlap-warning"
+      data-testid="booking-warning"
     >
-      <p className="text-sm font-semibold">{t('appointments.overlap.title')}</p>
-      <p className="text-sm">{t('appointments.overlap.description')}</p>
-      <ul className="divide-y rounded-lg border bg-card text-sm">
+      {closed && (
+        <p className="text-sm font-semibold" data-testid="closed-notice">
+          <ClosedText closed={closed} />
+        </p>
+      )}
+      {overlaps.length > 0 && (
+        <p className="text-sm font-semibold">{t('appointments.overlap.title')}</p>
+      )}
+      <p className="text-sm">
+        {t('appointments.notSavedYet')}
+        {overlaps.length > 0 && ` ${t('appointments.overlap.description')}`}
+      </p>
+      <ul className="divide-y rounded-lg border bg-card text-sm empty:hidden">
         {overlaps.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
             <span className="ltr-isolate font-medium">{timeRange(a)}</span>

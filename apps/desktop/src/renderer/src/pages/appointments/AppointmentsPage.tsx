@@ -264,14 +264,18 @@ function CalendarContent({
   const { preferences } = usePreferences();
   const from = days[0]!;
   const to = days.at(-1)!;
-  const fetchAppointments = useCallback(
-    () => call(window.dcm.appointments.list({ from, to })),
+  const fetchPeriod = useCallback(
+    () =>
+      Promise.all([
+        call(window.dcm.appointments.list({ from, to })),
+        call(window.dcm.opening.get({ from, to })),
+      ]),
     [from, to],
   );
-  const [loaded] = useLoader(fetchAppointments);
+  const [loaded] = useLoader(fetchPeriod);
   return (
     <Ready loaded={loaded}>
-      {(all) => {
+      {([all, opening]) => {
         const mine = all.filter(
           (a) => state.practitionerId === null || a.practitioner.id === state.practitionerId,
         );
@@ -286,6 +290,7 @@ function CalendarContent({
                 days={days}
                 month={state.date.slice(0, 7)}
                 appointments={shown}
+                opening={opening}
                 onDay={onDay}
               />
             ) : (
@@ -298,6 +303,7 @@ function CalendarContent({
                   preferences.language,
                   t('appointments.unknownPractitioner'),
                 )}
+                opening={opening}
                 onSlot={onSlot}
               />
             )}

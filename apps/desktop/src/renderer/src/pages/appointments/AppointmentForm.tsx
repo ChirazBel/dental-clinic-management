@@ -19,7 +19,7 @@ import { usePreferences } from '../../lib/preferences';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { cn } from '../../lib/utils';
 import { controlClass } from '../patients/PatientForm';
-import { OverlapWarning } from './display';
+import { BookingWarning, type BookingQuestion } from './display';
 
 type ChosenPatient = PatientNames & { id: string; fileNumber: string };
 type FieldName = keyof AppointmentInput;
@@ -80,7 +80,7 @@ export function AppointmentForm({
   });
   const [errors, setErrors] = useState<FieldErrors<FieldName | '_form'>>({});
   const [error, setError] = useState<string | null>(null);
-  const [overlaps, setOverlaps] = useState<AppointmentView[] | null>(null);
+  const [question, setQuestion] = useState<BookingQuestion | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -93,11 +93,11 @@ export function AppointmentForm({
 
   const set = (change: Partial<typeof values>) => {
     setValues((v) => ({ ...v, ...change }));
-    // The answer about overlaps concerned the previous time.
-    setOverlaps(null);
+    // The question concerned the previous time.
+    setQuestion(null);
   };
 
-  const save = async (confirmedOverlap: boolean) => {
+  const save = async (confirmed: boolean) => {
     const fields = { ...values, time: normalizeTime(values.time) };
     setValues(fields);
     const checked = validateWith(
@@ -110,7 +110,7 @@ export function AppointmentForm({
     if (!checked.ok || !patient) return;
     setBusy(true);
     try {
-      const options = { confirmedOverlap };
+      const options = { confirmed };
       const result = await call(
         appointment
           ? window.dcm.appointments.update(appointment.id, appointment.version, fields, options)
@@ -120,7 +120,7 @@ export function AppointmentForm({
         onSaved(result.appointment);
         return;
       }
-      setOverlaps(result.overlaps);
+      setQuestion(result);
     } catch (e) {
       setError(errorMessage(t, e));
     }
@@ -160,7 +160,7 @@ export function AppointmentForm({
         error={fieldMessage(t, errors.patientId)}
         onChange={(chosen) => {
           setPatient(chosen);
-          setOverlaps(null);
+          setQuestion(null);
         }}
       />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -263,14 +263,14 @@ export function AppointmentForm({
       )}
       {errors._form && <FormAlert>{fieldMessage(t, errors._form)}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
-      {overlaps && (
-        <OverlapWarning overlaps={overlaps} busy={busy} onConfirm={() => void save(true)} />
+      {question && (
+        <BookingWarning question={question} busy={busy} onConfirm={() => void save(true)} />
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           {t('actions.cancel')}
         </Button>
-        {!overlaps && (
+        {!question && (
           <Button type="submit" disabled={busy}>
             {t(appointment ? 'actions.save' : 'appointments.book')}
           </Button>

@@ -158,7 +158,8 @@
       "document_withdrawn": "This document was withdrawn: it can no longer be changed.",
       "document_missing": "The file of this document is not on this computer. An older backup may have it.",
       "document_damaged": "The file of this document is damaged and is not shown. An older backup may have it.",
-      "storage_full": "The disk is full: the document was not saved."
+      "storage_full": "The disk is full: the document was not saved.",
+      "closure_not_found": "This closure has already been removed."
     }
   },
   "admin": {
@@ -478,7 +479,9 @@
     "medicalEmpty": "Answer at least one question before saving.",
     "time": "Time such as 9:30 or 14:00.",
     "pastMidnight": "The appointment must end before midnight.",
-    "dateFuture": "This date is in the future."
+    "dateFuture": "This date is in the future.",
+    "hoursOrder": "Enter opening and closing times, in order, for example 8:30 and 18:00. A break has a start and an end.",
+    "closureRange": "The last day must follow the first, at most one year later."
   },
   "audit": {
     "title": "Audit log",
@@ -584,7 +587,9 @@
       "supplier": "Supplier",
       "audit_entry": "Log entry",
       "allergy": "Allergy",
-      "document_amendment": "Document correction"
+      "document_amendment": "Document correction",
+      "clinic_hours": "Opening hours",
+      "clinic_closure": "Closed day"
     },
     "operations": {
       "create": "created",
@@ -1017,9 +1022,10 @@
     },
     "overlap": {
       "title": "This time is already taken",
-      "description": "Nothing has been saved yet. These appointments of the same dentist or the same patient are at the same time.",
+      "description": "These appointments of the same dentist or the same patient are at the same time.",
       "confirm": "Save anyway"
-    }
+    },
+    "notSavedYet": "Nothing has been saved yet."
   },
   "documents": {
     "title": "Documents",
@@ -1074,5 +1080,68 @@
       "password": "This PDF is protected by a password: it cannot be shown.",
       "unreadable": "This document cannot be shown: its content may be incomplete."
     }
+  },
+  "opening": {
+    "closed": "Closed",
+    "closedOn": "The clinic is closed that day:",
+    "closedWeekday": "The clinic is closed on that day of the week.",
+    "outsideHours": "Outside the opening hours of that day:",
+    "openFrom": "Open",
+    "hoursTitle": "Opening hours",
+    "hoursDescription": "The calendar greys out closed hours, and an appointment made at such a time must be confirmed.",
+    "hoursSaved": "Opening hours saved.",
+    "notSet": "No hours are recorded yet: the calendar only points out closed days.",
+    "times": {
+      "opens": "Opens",
+      "breakStarts": "Break from",
+      "breakEnds": "to",
+      "closes": "Closes"
+    },
+    "hoursHint": "Leave the break empty for a day without one.",
+    "copyFirst": "Copy the first open day to the others",
+    "closuresTitle": "Closed days",
+    "closuresDescription": "Public holidays, leave and other closures to come. Appointments already booked are neither moved nor cancelled.",
+    "noClosures": "No closure planned.",
+    "addClosure": "Add a closure",
+    "addHolidays": "Add public holidays",
+    "addChosen": "Add the chosen days",
+    "closuresSaved": "Closures saved.",
+    "closureRemoved": "Closure removed.",
+    "remove": "Remove",
+    "removeNamed": "Remove the closure: {{name}}, {{dates}}",
+    "fromTo": "{{from}} to {{to}}",
+    "toHint": "Leave empty for a single day.",
+    "labelHint": "Shown in the calendar. No medical information here.",
+    "holidaysHint": "Untick the days the clinic works. Religious holidays depend on the sighting of the moon: check their dates once they are officially announced.",
+    "estimated": "estimated date",
+    "allHolidays": "All the public holidays of this year are over or already recorded.",
+    "chooseHoliday": "Choose at least one public holiday.",
+    "fields": {
+      "from": "First day",
+      "to": "Last day",
+      "reason": "Reason",
+      "label": "Name (optional)",
+      "year": "Year"
+    },
+    "reasons": {
+      "new_year": "New Year's Day",
+      "independence": "Independence Day",
+      "martyrs": "Martyrs' Day",
+      "labour": "Labour Day",
+      "republic": "Republic Day",
+      "women": "Women's Day",
+      "evacuation": "Evacuation Day",
+      "revolution": "Revolution Day",
+      "eid_fitr": "Eid al-Fitr",
+      "eid_adha": "Eid al-Adha",
+      "hijri_new_year": "Islamic New Year",
+      "mouled": "Mawlid",
+      "leave": "Leave",
+      "training": "Training or conference",
+      "other": "Other closure"
+    },
+    "booked_one": "{{count}} upcoming appointment is already booked: tell the front desk.",
+    "booked_other": "{{count}} upcoming appointments are already booked: tell the front desk.",
+    "saveHours": "Save opening hours"
   }
 }

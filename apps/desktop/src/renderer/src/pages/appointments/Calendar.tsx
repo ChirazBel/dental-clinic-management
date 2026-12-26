@@ -3,7 +3,10 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { AppointmentView, PractitionerView } from '../../../../shared/appointments';
+import { dayOpening, type DayOpening, type OpeningView } from '../../../../shared/opening';
+import { ClosureName, Periods } from '../../components/opening';
 import {
+  closedSpans,
   groupByDay,
   MIN_DRAWN_MINUTES,
   placeAppointments,
@@ -111,18 +114,32 @@ const HOUR_REM = 4;
 const SLOT_MINUTES = 30;
 const rem = (minutes: number) => `${(minutes / 60) * HOUR_REM}rem`;
 
+/** Under the name of a day: the closure, or that the clinic is closed on that weekday. */
+function ClosedLabel({ day: { periods, closure } }: { day: DayOpening }) {
+  const { t } = useTranslation();
+  if (periods?.length !== 0) return null;
+  return (
+    <span className="block max-w-full truncate text-[0.6875rem] leading-4 font-normal text-muted-foreground">
+      {closure ? <ClosureName closure={closure} /> : t('opening.closed')}
+    </span>
+  );
+}
+
 /** Day and week views: appointments drawn on a time scale. */
 export function TimeGrid({
   columns,
+  opening,
   onSlot,
 }: {
   columns: Column[];
+  opening: OpeningView;
   onSlot: ((slot: Slot) => void) | null;
 }) {
   const { t } = useTranslation();
   const today = clinicDateKey(useNow());
   const placed = columns.map((c) => placeAppointments(c.appointments));
-  const { first, last } = visibleHours(placed.flat());
+  const openings = columns.map((c) => dayOpening(opening, c.date));
+  const { first, last } = visibleHours(placed.flat(), openings);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const height = { height: rem((last - first) * 60) };
   return (
@@ -149,14 +166,29 @@ export function TimeGrid({
           <section key={column.key} aria-label={column.label} className="min-w-0 border-s">
             <h3
               className={cn(
-                'flex h-10 items-center justify-center border-b px-1 text-center text-xs font-medium',
+                'flex h-10 flex-col items-center justify-center border-b px-1 text-center text-xs font-medium',
                 column.date === today && 'bg-primary/10 text-primary',
               )}
               {...(column.date === today ? { 'aria-current': 'date' as const } : {})}
             >
-              <bdi className="truncate">{column.label}</bdi>
+              <bdi className="max-w-full truncate">{column.label}</bdi>
+              <ClosedLabel day={openings[index]!} />
             </h3>
+            {openings[index]!.periods && openings[index]!.periods.length > 0 && (
+              <p className="sr-only">
+                {t('opening.openFrom')} <Periods periods={openings[index]!.periods} />
+              </p>
+            )}
             <div className="relative" style={height}>
+              {closedSpans(openings[index]!, first * 60, last * 60).map(({ start, end }) => (
+                <div
+                  key={start}
+                  aria-hidden="true"
+                  data-closed
+                  className="absolute inset-x-0 bg-muted"
+                  style={{ top: rem(start - first * 60), height: rem(end - start) }}
+                />
+              ))}
               {hours.flatMap((hour) =>
                 [0, SLOT_MINUTES].map((minute) => {
                   const minutes = hour * 60 + minute;
@@ -217,6 +249,7 @@ export function MonthGrid({
   days,
   month,
   appointments,
+  opening,
   onDay,
 }: {
   /** Complete weeks. */
@@ -224,6 +257,7 @@ export function MonthGrid({
   /** `YYYY-MM`: days outside it are dimmed. */
   month: string;
   appointments: AppointmentView[];
+  opening: OpeningView;
   onDay(date: string): void;
 }) {
   const { t } = useTranslation();
@@ -249,11 +283,16 @@ export function MonthGrid({
             <tr key={week[0]} className="divide-x">
               {week.map((day) => {
                 const items = byDay.get(day) ?? [];
+                const open = dayOpening(opening, day);
                 const hidden = items.length - MONTH_CELL_ITEMS;
                 return (
                   <td
                     key={day}
-                    className={cn('h-28 p-1 align-top', !day.startsWith(month) && 'bg-muted/40')}
+                    className={cn(
+                      'h-28 p-1 align-top',
+                      !day.startsWith(month) && 'bg-muted/40',
+                      open.periods?.length === 0 && 'bg-muted',
+                    )}
                   >
                     <button
                       type="button"
@@ -273,6 +312,7 @@ export function MonthGrid({
                     >
                       {Number(day.slice(8))}
                     </button>
+                    <ClosedLabel day={open} />
                     <ul className="flex flex-col gap-0.5">
                       {items.slice(0, MONTH_CELL_ITEMS).map((a) => (
                         <li key={a.id}>

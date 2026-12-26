@@ -86,6 +86,7 @@ const KNOWN = new Set([
   'document_missing',
   'document_damaged',
   'storage_full',
+  'closure_not_found',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

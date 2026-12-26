@@ -37,6 +37,7 @@ import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/mai
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { authenticate, createUser } from '../src/main/services/accounts';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
+import { addClosures, getOpening } from '../src/main/services/opening';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
@@ -69,6 +70,12 @@ interface Expected {
 const access = { os: fakeOs(), allowInsecureDevKey: false };
 /** Far in the future: appointments cannot be booked on an earlier day. */
 const APPOINTMENT_DAY = '2090-03-01';
+const CLOSURE = {
+  from: APPOINTMENT_DAY,
+  to: APPOINTMENT_DAY,
+  reason: 'leave',
+  label: 'Congé إجازة',
+} as const;
 
 /** Attached to a second invented patient. */
 const DOCUMENT = syntheticPdf('Document invente');
@@ -117,8 +124,9 @@ async function create(outDir: string): Promise<void> {
           durationMinutes: 45,
           notes: null,
         },
-        { confirmedOverlap: false },
+        { confirmed: false },
       );
+      await addClosures(w, [CLOSURE]);
     });
     await addSyntheticDocument({ ...fixture, dataDir }, work, DOCUMENT);
     const target = join(outDir, `${process.platform}-${process.arch}`);
@@ -246,6 +254,9 @@ async function restoreOne(dir: string): Promise<void> {
         appointment.practitioner.displayName !== 'Dr Test'
       )
         fail(`${label}: the appointments differ`);
+      const { closures } = await getOpening(local.db, day);
+      if (closures.length !== 1 || closures[0]!.label !== CLOSURE.label)
+        fail(`${label}: the closed days differ`);
       const { id } = await local.db.selectFrom('document').select('id').executeTakeFirstOrThrow();
       const document = await readDocument(local.db, join(work, 'documents'), id);
       if (!DOCUMENT.equals(document.bytes)) fail(`${label}: the document differs`);

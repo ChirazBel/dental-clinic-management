@@ -158,7 +158,8 @@
       "document_withdrawn": "Ce document a été retiré : il ne peut plus être modifié.",
       "document_missing": "Le fichier de ce document n'est pas sur cet ordinateur. Une sauvegarde plus ancienne peut le contenir.",
       "document_damaged": "Le fichier de ce document est endommagé et n'est pas affiché. Une sauvegarde plus ancienne peut le contenir.",
-      "storage_full": "Le disque est plein : le document n'a pas été enregistré."
+      "storage_full": "Le disque est plein : le document n'a pas été enregistré.",
+      "closure_not_found": "Cette fermeture a déjà été retirée."
     }
   },
   "admin": {
@@ -478,7 +479,9 @@
     "medicalEmpty": "Répondez à au moins une question avant d'enregistrer.",
     "time": "Heure au format 9:30 ou 14:00.",
     "pastMidnight": "Le rendez-vous doit se terminer avant minuit.",
-    "dateFuture": "Cette date est dans le futur."
+    "dateFuture": "Cette date est dans le futur.",
+    "hoursOrder": "Indiquez l'ouverture et la fermeture, dans l'ordre, par exemple 8:30 et 18:00. Une pause a un début et une fin.",
+    "closureRange": "Le dernier jour doit suivre le premier, un an plus tard au maximum."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -584,7 +587,9 @@
       "supplier": "Fournisseur",
       "audit_entry": "Entrée du journal",
       "allergy": "Allergie",
-      "document_amendment": "Correction de document"
+      "document_amendment": "Correction de document",
+      "clinic_hours": "Horaires d'ouverture",
+      "clinic_closure": "Jour de fermeture"
     },
     "operations": {
       "create": "création",
@@ -1021,9 +1026,10 @@
     },
     "overlap": {
       "title": "Ce créneau est déjà occupé",
-      "description": "Rien n'a encore été enregistré. Ces rendez-vous du même dentiste ou du même patient ont lieu en même temps.",
+      "description": "Ces rendez-vous du même dentiste ou du même patient ont lieu en même temps.",
       "confirm": "Enregistrer quand même"
-    }
+    },
+    "notSavedYet": "Rien n'a encore été enregistré."
   },
   "documents": {
     "title": "Documents",
@@ -1078,5 +1084,69 @@
       "password": "Ce PDF est protégé par un mot de passe : il ne peut pas être affiché.",
       "unreadable": "Ce document ne peut pas être affiché : son contenu est peut-être incomplet."
     }
+  },
+  "opening": {
+    "closed": "Fermé",
+    "closedOn": "Le cabinet est fermé ce jour-là :",
+    "closedWeekday": "Le cabinet est fermé ce jour de la semaine.",
+    "outsideHours": "En dehors des horaires d'ouverture de ce jour :",
+    "openFrom": "Ouvert",
+    "hoursTitle": "Horaires d'ouverture",
+    "hoursDescription": "Le calendrier grise les heures de fermeture, et un rendez-vous pris à ces heures doit être confirmé.",
+    "hoursSaved": "Horaires d'ouverture enregistrés.",
+    "notSet": "Aucun horaire n'est encore enregistré : le calendrier ne signale que les jours de fermeture.",
+    "times": {
+      "opens": "Ouverture",
+      "breakStarts": "Pause de",
+      "breakEnds": "à",
+      "closes": "Fermeture"
+    },
+    "hoursHint": "Laissez la pause vide pour une journée continue.",
+    "copyFirst": "Copier le premier jour ouvert sur les autres",
+    "closuresTitle": "Jours de fermeture",
+    "closuresDescription": "Jours fériés, congés et autres fermetures à venir. Les rendez-vous déjà pris ne sont ni déplacés ni annulés.",
+    "noClosures": "Aucune fermeture prévue.",
+    "addClosure": "Ajouter une fermeture",
+    "addHolidays": "Ajouter les jours fériés",
+    "addChosen": "Ajouter les jours choisis",
+    "closuresSaved": "Fermetures enregistrées.",
+    "closureRemoved": "Fermeture retirée.",
+    "remove": "Retirer",
+    "removeNamed": "Retirer la fermeture : {{name}}, {{dates}}",
+    "fromTo": "du {{from}} au {{to}}",
+    "toHint": "Laissez vide pour un seul jour.",
+    "labelHint": "Affiché dans le calendrier. Aucune information médicale ici.",
+    "holidaysHint": "Décochez les jours où le cabinet travaille. Les fêtes religieuses dépendent du croissant lunaire : vérifiez leurs dates dès l'annonce officielle.",
+    "estimated": "date estimée",
+    "allHolidays": "Tous les jours fériés de cette année sont passés ou déjà enregistrés.",
+    "chooseHoliday": "Choisissez au moins un jour férié.",
+    "fields": {
+      "from": "Premier jour",
+      "to": "Dernier jour",
+      "reason": "Motif",
+      "label": "Nom (facultatif)",
+      "year": "Année"
+    },
+    "reasons": {
+      "new_year": "Jour de l'an",
+      "independence": "Fête de l'Indépendance",
+      "martyrs": "Journée des Martyrs",
+      "labour": "Fête du Travail",
+      "republic": "Fête de la République",
+      "women": "Fête de la Femme",
+      "evacuation": "Fête de l'Évacuation",
+      "revolution": "Fête de la Révolution",
+      "eid_fitr": "Aïd el-Fitr",
+      "eid_adha": "Aïd el-Idha",
+      "hijri_new_year": "Ras el-Am el-Hijri",
+      "mouled": "Mouled",
+      "leave": "Congé",
+      "training": "Formation ou congrès",
+      "other": "Autre fermeture"
+    },
+    "booked_one": "{{count}} rendez-vous à venir est déjà pris : prévenez l'accueil.",
+    "booked_many": "{{count}} rendez-vous à venir sont déjà pris : prévenez l'accueil.",
+    "booked_other": "{{count}} rendez-vous à venir sont déjà pris : prévenez l'accueil.",
+    "saveHours": "Enregistrer les horaires"
   }
 }

@@ -27,6 +27,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Dentists and reception book; assistants only read; administrators without a clinic role see nothing.
 - Database migration `0006_appointments`.
 
+### Added — Phase 3: opening hours and closed days
+- **Opening hours** for each day of the week, with one break, set by an administrator.
+- **Closed days**: leave, training and public holidays. The Tunisian public holidays of a year are proposed in one list; the dates of the religious ones are estimates to check and correct. The administrator sees how many appointments are already booked on a closed day.
+- The **calendar** greys out closed hours and names closed days. Booking, moving or taking back an appointment while the clinic is closed is asked first, never refused.
+- Database migration `0008_opening`.
+
 ### Added — Phase 3: patient documents
 - **Documents** on the patient file: X-rays, photos and PDFs (JPEG, PNG, WebP, PDF, 25 MB at most), with a category, a title and a date. Each file is encrypted with its own key.
 - **Viewer** for images and PDFs inside the application, with zoom, under the allergy banner. Scripts and links in a PDF are never active.

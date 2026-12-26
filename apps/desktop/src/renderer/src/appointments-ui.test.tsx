@@ -208,7 +208,10 @@ describe('booking', () => {
       prepare: (b) => {
         b.appointments.create = vi
           .fn()
-          .mockResolvedValueOnce({ ok: true, value: { status: 'overlap', overlaps: [taken] } })
+          .mockResolvedValueOnce({
+            ok: true,
+            value: { status: 'confirm', overlaps: [taken], closed: null },
+          })
           .mockResolvedValueOnce({
             ok: true,
             value: { status: 'saved', appointment: appointment() },
@@ -236,10 +239,10 @@ describe('booking', () => {
       durationMinutes: 30,
       notes: '',
     };
-    expect(await within(form).findByTestId('overlap-warning')).toHaveTextContent('14:00–14:30');
-    expect(bridge.appointments.create).toHaveBeenLastCalledWith(input, { confirmedOverlap: false });
+    expect(await within(form).findByTestId('booking-warning')).toHaveTextContent('14:00–14:30');
+    expect(bridge.appointments.create).toHaveBeenLastCalledWith(input, { confirmed: false });
     await user.click(within(form).getByRole('button', { name: 'Save anyway' }));
-    expect(bridge.appointments.create).toHaveBeenLastCalledWith(input, { confirmedOverlap: true });
+    expect(bridge.appointments.create).toHaveBeenLastCalledWith(input, { confirmed: true });
     expect(await screen.findByText(/^Appointment booked/)).toBeInTheDocument();
     expect(await screen.findByTestId('time-grid')).toBeInTheDocument();
   });
@@ -250,7 +253,7 @@ describe('booking', () => {
       path: '/new',
       prepare: (b) =>
         (b.appointments.create = vi.fn(() =>
-          ok<AppointmentSaveResult>({ status: 'overlap', overlaps: [appointment()] }),
+          ok<AppointmentSaveResult>({ status: 'confirm', overlaps: [appointment()], closed: null }),
         )),
     });
     const form = await screen.findByRole('form', { name: 'New appointment' });
@@ -258,9 +261,9 @@ describe('booking', () => {
     await user.click(await within(form).findByRole('button', { name: NAME }));
     await user.type(within(form).getByLabelText('Time'), '14');
     await user.click(within(form).getByRole('button', { name: 'Book appointment' }));
-    await within(form).findByTestId('overlap-warning');
+    await within(form).findByTestId('booking-warning');
     await user.selectOptions(within(form).getByLabelText('Duration'), '15 minutes');
-    expect(within(form).queryByTestId('overlap-warning')).not.toBeInTheDocument();
+    expect(within(form).queryByTestId('booking-warning')).not.toBeInTheDocument();
     expect(within(form).getByRole('button', { name: 'Book appointment' })).toBeInTheDocument();
   });
 
@@ -337,7 +340,7 @@ describe('an appointment', () => {
       past('scheduled').id,
       1,
       { status: 'cancelled', reason: 'patient' },
-      { confirmedOverlap: false },
+      { confirmed: false },
     );
     expect(await screen.findByText('Status saved: Cancelled.')).toBeInTheDocument();
   });
@@ -383,7 +386,7 @@ describe('an appointment', () => {
         durationMinutes: 30,
         notes: 'Remarque',
       },
-      { confirmedOverlap: false },
+      { confirmed: false },
     );
     expect(await screen.findByText('Appointment changed.')).toBeInTheDocument();
   });

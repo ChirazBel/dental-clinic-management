@@ -24,9 +24,16 @@ import type {
   AppointmentStatusChange,
   AppointmentUpdateInput,
   AppointmentView,
-  OverlapOptions,
+  BookingOptions,
   PractitionerView,
 } from './appointments';
+import type {
+  ClosureInput,
+  OpeningHours,
+  OpeningQuery,
+  OpeningView,
+  PlannedClosureView,
+} from './opening';
 import type {
   AllergyEndReason,
   AllergyInput,
@@ -579,6 +586,16 @@ export interface DcmBridge {
     profile(): Promise<IpcResult<ClinicProfile | null>>;
     saveProfile(profile: ClinicProfileInput): Promise<IpcResult<ClinicProfile>>;
   };
+  /** Opening hours and closed days: read by every user, changed by administrators. */
+  opening: {
+    get(query: OpeningQuery): Promise<IpcResult<OpeningView>>;
+    /** `version`: the hours they are based on, or null for the first time. */
+    saveHours(version: number | null, hours: OpeningHours): Promise<IpcResult<null>>;
+    /** Closures not over yet, with the number of appointments booked meanwhile. */
+    closures(): Promise<IpcResult<PlannedClosureView[]>>;
+    addClosures(closures: ClosureInput[]): Promise<IpcResult<null>>;
+    removeClosure(id: string, version: number): Promise<IpcResult<null>>;
+  };
   users: {
     list(): Promise<IpcResult<UserView[]>>;
     create(input: NewUserInput): Promise<IpcResult<{ id: string }>>;
@@ -647,20 +664,20 @@ export interface DcmBridge {
     practitioners(): Promise<IpcResult<PractitionerView[]>>;
     create(
       input: AppointmentInput,
-      options: OverlapOptions,
+      options: BookingOptions,
     ): Promise<IpcResult<AppointmentSaveResult>>;
     /** Moves or edits. Refused with `stale_version` if it changed since `version` was read. */
     update(
       id: string,
       version: number,
       input: AppointmentUpdateInput,
-      options: OverlapOptions,
+      options: BookingOptions,
     ): Promise<IpcResult<AppointmentSaveResult>>;
     setStatus(
       id: string,
       version: number,
       change: AppointmentStatusChange,
-      options: OverlapOptions,
+      options: BookingOptions,
     ): Promise<IpcResult<AppointmentSaveResult>>;
   };
   patients: {

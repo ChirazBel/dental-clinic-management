@@ -106,3 +106,34 @@ export async function syncedUpdate(
     last_hlc: event.hlc,
   };
 }
+
+/** Records a tombstone and returns the sync columns to set: the row itself stays. */
+export async function syncedDelete(
+  ctx: WriteContext,
+  entityType: EntityType,
+  entityId: string,
+  baseVersion: number,
+): Promise<UpdateColumns & { deleted_at: string }> {
+  const event = await recordChange(
+    ctx.trx,
+    ctx.device,
+    {
+      entityType,
+      entityId,
+      operation: 'delete',
+      baseVersion,
+      schemaVersion: PAYLOAD_SCHEMA_VERSION,
+      payload: {},
+      userId: ctx.userId,
+    },
+    ctx.now,
+  );
+  const at = ctx.now.toISOString();
+  return {
+    version: baseVersion + 1,
+    updated_at: at,
+    updated_by: ctx.userId,
+    last_hlc: event.hlc,
+    deleted_at: at,
+  };
+}

@@ -24,6 +24,8 @@ import { useReauth } from '../../lib/reauth';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { ClinicProfileForm } from '../auth/SetupWizard';
+import { ClosuresSection } from './ClosuresSection';
+import { OpeningHoursSection } from './OpeningHoursSection';
 
 export const permissionKey = (permission: string) =>
   `permissions.${permission.replaceAll('.', '_')}`;
@@ -35,6 +37,8 @@ export function AdministrationPage() {
       {can('admin.users') && <UsersSection />}
       {can('admin.users') && <AssistantOptionsSection />}
       {can('admin.settings') && <ClinicProfileSection />}
+      {can('admin.settings') && <OpeningHoursSection />}
+      {can('admin.settings') && <ClosuresSection />}
       {can('admin.recovery') && <RecoveryCodeSection />}
     </div>
   );

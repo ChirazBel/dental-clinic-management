@@ -42,6 +42,7 @@ Delivered so far:
 - **Medical history and allergies** (T3.4): versioned questionnaire, allergies with severity, and a permanent banner on the patient file for clinical roles.
 - **Backups in the background** (T3.12): the snapshot and its check no longer freeze the window, which documents and years of history need.
 - **Appointments** (T3.5): day, week and month calendar per dentist, booking, moving, cancelling and visit statuses, with a warning before double-booking. Chairs, appointment types and drag and drop remain (T3.13).
+- **Opening hours and closed days** (T3.7): weekly hours with a break, leave and Tunisian public holidays, shown in the calendar, with a question before booking while the clinic is closed. The waiting list remains (T3.17).
 - **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores. Backups that do not copy every document each time remain (T3.15).
 
 Full scope:

@@ -5,6 +5,7 @@
 import { clinicDateKey } from '@dcm/i18n';
 import { daysBetween } from '@dcm/shared';
 import { z } from 'zod';
+import type { ClosedNotice } from './opening';
 import { clean, field, type PatientSummary } from './patients';
 
 export const APPOINTMENT_STATUSES = [
@@ -58,7 +59,8 @@ export function isStatusPossibleAt(
 export const DURATION_STEP_MINUTES = 5;
 export const MAX_DURATION_MINUTES = 480;
 
-const TimeInput = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** A time of day in the clinic, `HH:MM` on 24 hours. */
+export const TimeInput = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const minutesOfDay = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
@@ -105,9 +107,9 @@ export const AppointmentStatusChangeSchema = z.discriminatedUnion('status', [
 ]);
 export type AppointmentStatusChange = z.infer<typeof AppointmentStatusChangeSchema>;
 
-/** The user was shown the overlapping appointments and confirmed. */
-export const OverlapOptionsSchema = z.object({ confirmedOverlap: z.boolean() }).strict();
-export type OverlapOptions = z.infer<typeof OverlapOptionsSchema>;
+/** The user was shown what is unusual about that time and confirmed. */
+export const BookingOptionsSchema = z.object({ confirmed: z.boolean() }).strict();
+export type BookingOptions = z.infer<typeof BookingOptionsSchema>;
 
 /** Six weeks: the longest month view. */
 export const MAX_CALENDAR_DAYS = 42;
@@ -141,5 +143,8 @@ export interface AppointmentView {
 
 export type AppointmentSaveResult =
   | { status: 'saved'; appointment: AppointmentView }
-  /** Nothing was saved: the user decides whether to book over these appointments. */
-  | { status: 'overlap'; overlaps: AppointmentView[] };
+  /**
+   * Nothing was saved: the user decides whether to book over these appointments, or while the
+   * clinic is closed. At least one of the two applies.
+   */
+  | { status: 'confirm'; overlaps: AppointmentView[]; closed: ClosedNotice | null };

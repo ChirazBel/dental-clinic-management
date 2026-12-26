@@ -350,7 +350,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0007_documents');
+  await expect(status).toContainText('0008_opening');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -400,6 +400,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'dataProtection',
       'documents',
       'medical',
+      'opening',
       'patients',
       'preferences',
       'recovery',
@@ -1136,7 +1137,7 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await form.getByRole('button', { name: /Ben Exemple Zoé/ }).click();
   await form.getByLabel('Heure').fill('14:15');
   await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
-  await expect(form.getByTestId('overlap-warning')).toContainText('14:00–14:30');
+  await expect(form.getByTestId('booking-warning')).toContainText('14:00–14:30');
   await form.getByRole('button', { name: 'Enregistrer quand même' }).click();
   await expect(grid.getByRole('link', { name: /Ben Exemple Zoé/ })).toHaveCount(2);
   // Side by side, not on top of each other.
@@ -1202,6 +1203,72 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await window.getByTestId('month-grid').getByRole('link').click();
   await expect(window.getByTestId('appointment')).toContainText('Remarque inventée');
   await window.screenshot({ path: `test-results/appointment-ar-${process.platform}.png` });
+  await app.close();
+});
+
+test('sets opening hours and closed days, and asks before booking outside them', async () => {
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await completeSetup(window);
+
+  await window.locator('a[href="#/administration"]').first().click();
+  const hours = window.getByRole('form', { name: "Horaires d'ouverture" });
+  const monday = hours.getByRole('group', { name: 'lundi' });
+  await monday.getByLabel('Ouverture').fill('8h30');
+  await monday.getByLabel('Pause de').fill('13');
+  await monday.getByLabel('à', { exact: true }).fill('15');
+  await monday.getByLabel('Fermeture').fill('18h');
+  await hours.getByRole('button', { name: /^Copier le premier jour/ }).click();
+  await hours.getByRole('button', { name: 'Enregistrer les horaires' }).click();
+  await expect(window.getByText("Horaires d'ouverture enregistrés.")).toBeVisible();
+  await expect(hours.getByRole('group', { name: 'samedi' }).getByLabel('Ouverture')).toHaveValue(
+    '08:30',
+  );
+
+  // The public holidays of next year, all of them.
+  const closures = window.getByTestId('closures');
+  await closures.getByRole('button', { name: 'Ajouter les jours fériés' }).click();
+  const year = new Date().getFullYear() + 1;
+  await closures.getByLabel('Année').selectOption(String(year));
+  await closures.screenshot({ path: `test-results/holidays-fr-${process.platform}.png` });
+  await closures.getByRole('button', { name: 'Ajouter les jours choisis' }).click();
+  await expect(closures.getByRole('listitem').filter({ hasText: 'Fête du Travail' })).toBeVisible();
+
+  // Labour Day in the calendar, and a booking on that day.
+  await window.locator('a[href="#/patients"]').click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await window
+    .getByTestId('patient-file')
+    .getByRole('link', { name: 'Nouveau rendez-vous' })
+    .click();
+  const form = window.getByRole('form', { name: 'Nouveau rendez-vous' });
+  await form.getByLabel('Date').fill(`${year}-05-01`);
+  await form.getByLabel('Heure').fill('14:00');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  await expect(form.getByTestId('closed-notice')).toContainText('Fête du Travail');
+  await form.getByRole('button', { name: 'Enregistrer quand même' }).click();
+  const grid = window.getByTestId('time-grid');
+  await expect(grid.getByRole('link', { name: /Ben Exemple Zoé/ })).toHaveCount(1);
+  await expect(grid.getByRole('heading', { name: /Fête du Travail/ })).toBeVisible();
+  await window.screenshot({ path: `test-results/calendar-closed-fr-${process.platform}.png` });
+
+  // The administrator is told that someone is booked that day.
+  await window.locator('a[href="#/administration"]').first().click();
+  await expect(closures.getByRole('listitem').filter({ hasText: 'Fête du Travail' })).toContainText(
+    '1 rendez-vous à venir est déjà pris',
+  );
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window
+    .getByTestId('opening-hours')
+    .screenshot({ path: `test-results/opening-ar-${process.platform}.png` });
+  await window.locator('a[href="#/appointments"]').click();
+  await window.locator('input[type="date"]').fill(`${year}-05-01`);
+  await expect(grid.getByRole('heading', { name: /عيد الشغل/ })).toBeVisible();
+  await window.screenshot({ path: `test-results/calendar-closed-ar-${process.platform}.png` });
   await app.close();
 });
 

@@ -89,6 +89,7 @@ describe('database tasks (T3.12)', () => {
         schemaVersion: info.schemaVersion,
         tables: info.tables,
         heads: info.audit.heads,
+        documents: info.documents,
       });
     });
 

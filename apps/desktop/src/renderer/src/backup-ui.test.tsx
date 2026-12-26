@@ -40,6 +40,7 @@ const RECORD: BackupRecordView = {
   size: 204800,
   errorCode: null,
   verifiedAt: '2026-12-21T12:00:05Z',
+  missingDocuments: 0,
 };
 
 const FOREIGN_SUMMARY: BackupFileSummary = {
@@ -88,6 +89,7 @@ describe('backups page', () => {
             backupId: RECORD.id,
             status: 'verified' as const,
             errorCode: null,
+            missingDocuments: 0,
           },
         ]),
       );
@@ -115,6 +117,7 @@ describe('backups page', () => {
             backupId: RECORD.id,
             status: 'failed' as const,
             errorCode: 'destination_unavailable',
+            missingDocuments: 0,
           },
         ]),
       );

@@ -70,6 +70,12 @@ const EXPECTED_ACCESS: Record<string, string> = {
   [C.patientsGet]: 'patient.admin.read',
   [C.patientsCreate]: 'patient.admin.write',
   [C.patientsUpdate]: 'patient.admin.write',
+  [C.documentsList]: 'clinical.documents.read',
+  [C.documentsContent]: 'clinical.documents.read',
+  [C.documentsChoose]: 'clinical.documents.write',
+  [C.documentsAdd]: 'clinical.documents.write',
+  [C.documentsCorrect]: 'clinical.documents.write',
+  [C.documentsWithdraw]: 'clinical.documents.write',
   [C.medicalGet]: 'clinical.history.read',
   [C.medicalVersions]: 'clinical.history.read',
   [C.medicalSave]: 'clinical.history.write',
@@ -196,6 +202,7 @@ async function world(local: LocalDatabase, dataDir: () => string) {
     guard,
     clock,
     backup,
+    documentsDir: dataDir(),
     security: testSecurityProbe(),
   });
   const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard);

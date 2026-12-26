@@ -50,6 +50,7 @@ export const ENTITY_REGISTRY = {
   treatment_plan_item: { dataClass: 'clinical', policy: 'manual-review' },
   procedure_record: { dataClass: 'clinical', policy: 'append-only' },
   document: { dataClass: 'clinical', policy: 'append-only' },
+  document_amendment: { dataClass: 'clinical', policy: 'append-only' },
   invoice: { dataClass: 'financial', policy: 'append-only' },
   invoice_line: { dataClass: 'financial', policy: 'append-only' },
   payment: { dataClass: 'financial', policy: 'append-only' },

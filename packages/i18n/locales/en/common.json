@@ -12,7 +12,7 @@
     "dentalRecords": "Dental records",
     "finance": "Finance",
     "inventory": "Inventory",
-    "documents": "Documents",
+    "documents": "Prescriptions",
     "administration": "Administration",
     "settings": "Settings",
     "backups": "Backups",
@@ -149,7 +149,16 @@
       "appointment_not_editable": "This appointment has started or is finished: it can no longer be moved.",
       "practitioner_unavailable": "This dentist cannot be given appointments. Choose another one.",
       "status_not_allowed": "This change of status is not possible.",
-      "status_too_early": "It is too early for this status."
+      "status_too_early": "It is too early for this status.",
+      "document_unreadable": "This file cannot be read.",
+      "document_type": "File type not accepted: choose a JPEG, PNG or WebP image, or a PDF.",
+      "document_too_large": "File too large: 25 MB at most.",
+      "document_exists": "This file is already in this patient's record.",
+      "document_not_found": "Document not found.",
+      "document_withdrawn": "This document was withdrawn: it can no longer be changed.",
+      "document_missing": "The file of this document is not on this computer. An older backup may have it.",
+      "document_damaged": "The file of this document is damaged and is not shown. An older backup may have it.",
+      "storage_full": "The disk is full: the document was not saved."
     }
   },
   "admin": {
@@ -283,7 +292,8 @@
       "stale": "Last verified backup on {{date}}: too old.",
       "last_failed": "The last attempt failed. Last verified backup on {{date}}.",
       "destination_unavailable": "A backup folder is unreachable (disk unplugged?).",
-      "code_rotated": "The recovery code changed: make a backup with the new code."
+      "code_rotated": "The recovery code changed: make a backup with the new code.",
+      "documents_missing": "The backup of {{date}} is verified, but some patient documents are missing or damaged on this computer: they are not in it."
     }
   },
   "users": {
@@ -389,7 +399,8 @@
       "message": "No verified backup for more than 24 hours. Back up before quitting?",
       "backUp": "Back up now",
       "skip": "Quit without backing up"
-    }
+    },
+    "missingDocuments": "Documents missing or damaged on this computer, so not in this backup: {{n}}. Keep the older backups."
   },
   "restore": {
     "chooseFile": "Choose a backup file",
@@ -466,7 +477,8 @@
     "fileNumber": "Latin letters and digits, separated by - or /.",
     "medicalEmpty": "Answer at least one question before saving.",
     "time": "Time such as 9:30 or 14:00.",
-    "pastMidnight": "The appointment must end before midnight."
+    "pastMidnight": "The appointment must end before midnight.",
+    "dateFuture": "This date is in the future."
   },
   "audit": {
     "title": "Audit log",
@@ -571,7 +583,8 @@
       "stock_movement": "Stock movement",
       "supplier": "Supplier",
       "audit_entry": "Log entry",
-      "allergy": "Allergy"
+      "allergy": "Allergy",
+      "document_amendment": "Document correction"
     },
     "operations": {
       "create": "created",
@@ -614,7 +627,8 @@
       "time": "Time",
       "fields": "Changed fields",
       "files_missing": "Backups missing from a connected folder",
-      "folders_unreachable": "Backup folders out of reach"
+      "folders_unreachable": "Backup folders out of reach",
+      "missing_documents": "Documents not in the backup"
     },
     "values": {
       "intact": "No alteration found",
@@ -1005,6 +1019,60 @@
       "title": "This time is already taken",
       "description": "Nothing has been saved yet. These appointments of the same dentist or the same patient are at the same time.",
       "confirm": "Save anyway"
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "description": "X-rays, photos and documents of the patient, encrypted on this computer.",
+    "add": "Add a document",
+    "added": "Document added.",
+    "empty": "No document.",
+    "filter": "Category shown",
+    "all": "All categories",
+    "originalKept": "The original file stays where it is, unencrypted: delete it if it is no longer needed.",
+    "capturedOn": "Dated {{date}}",
+    "addedOn": "Added on {{date}}",
+    "amendedOn": "Description corrected on {{date}}",
+    "withdrawnOn": "Withdrawn on {{date}}",
+    "correct": "Correct",
+    "correctNamed": "Correct the description: {{name}}",
+    "corrected": "Description corrected.",
+    "withdraw": "Withdraw",
+    "withdrawNamed": "Withdraw the document: {{name}}",
+    "withdrawQuestion": "Why withdraw this document? It stays visible in the record, marked as withdrawn.",
+    "withdrawn": "Document withdrawn.",
+    "fields": {
+      "category": "Category",
+      "title": "Title (optional)",
+      "capturedOn": "Date of the document (optional)"
+    },
+    "categories": {
+      "xray_panoramic": "Panoramic X-ray",
+      "xray_periapical": "Periapical X-ray",
+      "xray_bitewing": "Bitewing X-ray",
+      "xray_other": "Other X-ray",
+      "photo": "Photo",
+      "lab": "Laboratory",
+      "referral": "Letter from a colleague",
+      "prescription": "Prescription",
+      "consent": "Signed consent",
+      "administrative": "Administrative document",
+      "other": "Other"
+    },
+    "reasons": {
+      "wrong_patient": "Wrong patient",
+      "entered_in_error": "Added by mistake",
+      "duplicate": "Duplicate"
+    },
+    "viewer": {
+      "back": "Back to the file",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{page}} of {{total}}",
+      "password": "This PDF is protected by a password: it cannot be shown.",
+      "unreadable": "This document cannot be shown: its content may be incomplete."
     }
   }
 }

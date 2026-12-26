@@ -44,6 +44,7 @@
     "electron-vite": "^6.0.0",
     "jsdom": "^31.3.0",
     "lucide-react": "^1.94.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.4",

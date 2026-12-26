@@ -161,6 +161,18 @@ Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those 
 |---|---|---|---|
 | `appointment` | ⇄ field-merge | `id`, `patient_id` FK, `practitioner_id`, `starts_at`, `ends_at`, `status` (scheduled/confirmed/arrived/in_chair/completed/cancelled/no_show), `cancel_reason` (patient/clinic/entered_in_error), `notes` | CHECK: UTC instants `YYYY-MM-DDTHH:MM:00.000Z`, end after start, a reason exactly when cancelled. Never deleted. `practitioner_id` is a `user_account` id without a foreign key: how accounts travel between computers is undecided (T6.12), and an appointment must not be rejected because its dentist's account has not arrived. Overlaps are allowed by the database (deliberate overbooking, offline bookings); the service asks first. `starts_at` and `ends_at` always change together. Indexes on `starts_at` and (`patient_id`, `starts_at`) |
 
+## 2f. Implemented tables (migration `0007_documents`, Phase 3)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `document` | ⇄ append-only | `id`, `patient_id` FK, `category`, `title`, `captured_on` (day), `mime_type` (JPEG, PNG, WebP, PDF), `size`, `sha256` | Triggers refuse UPDATE and DELETE. `size` and `sha256` are those of the document itself |
+| `document_amendment` | ⇄ append-only | `id`, `document_id` FK, `replaces_id` FK self, `category`, `title`, `captured_on`, `withdrawn_reason` (wrong_patient/entered_in_error/duplicate) | Triggers refuse UPDATE and DELETE. The description shown is the latest amendment by `last_hlc`, or the document's own. A withdrawal is final, whatever another computer added at the same time. `replaces_id` is not unique (two offline corrections are both kept) |
+| `document_file` | local | `document_id` PK, `key_hex`, `stored_size`, `stored_sha256`, `stored_at` | The random key of this one file, and the size and digest of the encrypted file. Never synchronised, never logged. Sending files to other computers is T6.8 |
+
+`backup_record` gains `missing_documents`: documents whose file was missing or damaged on this computer when the backup was made.
+
+**Files** (`main/documents/store.ts`): `<data>/documents/<document id>.dcmdoc` = `"DCMDOC\0\1"` ‖ 12-byte nonce ‖ AES-256-GCM ciphertext ‖ 16-byte tag, with `dcm-document-v1:<document id>` as associated data. At most 25 MiB of content. A file is written under a `.partial` name and flushed, then renamed inside the transaction that records the document: a recorded document always has its complete file. Files are never changed. A crash can at worst leave an encrypted file that no record (and no key) refers to.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -169,8 +181,7 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e).
-- `document` ⇄ (append-only): `id, patient_id, category, title, mime_type, size, sha256, storage_key, captured_at`. Files stored encrypted in `<userData>/documents/<sha256>` (AES-256-GCM with a key derived from the database key); content synced as blobs (Phase 6).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f).
 - `chair` ⇄, `appointment_type` ⇄ (duration, colour), and the columns `chair_id` and `type_id` on `appointment` (T3.13). There is no `practitioner` table: dentists are accounts with the dentist role (Q-B15).
 - `waiting_list_entry` ⇄: `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
 - `clinic_hours`, `clinic_closure` ⇄.
@@ -261,7 +272,7 @@ magic "DCMBKP\0\1" (8 bytes) | header length u32 BE | header (canonical JSON, �
 
 - **Header** (strict schema): format version, backup id, clinic id, source device id, created_at, app and schema versions, `key_id` of the recovery key, Argon2id parameters and salt, the BMK wrapped by the recovery-code KEK, the 8-byte nonce prefix, the chunk size, and the per-backup DEK wrapped by the BMK. `H` = SHA-256 of the canonical JSON of every header field except the wrapped DEK; the DEK wrap is bound to it (AAD `dcm-dek-v1:` ‖ H), so changing any header field makes the DEK unrecoverable.
 - **Stream**: chunk `i` uses nonce = prefix ‖ u32 `i` and AAD = H ‖ u64 `i` ‖ last-chunk flag, so reordering, truncation, appending and header substitution are detected.
-- **Plaintext of the stream**: framed parts; the first is `manifest.json` (≤ 1 MiB: backup and clinic ids, created_at, schema version, snapshot key SK, size and SHA-256 of each part, table row counts, per-device audit heads and chain validity), then `database.sqlite`, the SQLCipher snapshot encrypted under SK.
+- **Plaintext of the stream**: framed parts; the first is `manifest.json` (≤ 32 MiB: backup and clinic ids, created_at, schema version, snapshot key SK, size and SHA-256 of each part, table row counts, per-device audit heads and chain validity), then `database.sqlite`, the SQLCipher snapshot encrypted under SK.
 - **Keys**: recovery code → Argon2id → KEK → BMK (also stored raw inside the encrypted database, `recovery_key.bmk`) → DEK. The database key of the source computer is never in a backup.
 - **Restore** refuses unknown formats, newer schemas, tampered content, a wrong code and anchor mismatches before touching the live database; then re-keys the snapshot to a new key, migrates it, and swaps it in through the restore journal (`backup/restore-journal.ts`).
-- Documents (Phase 3) will be added as further parts.
+- **Documents** follow the database as parts `documents/<document id>.dcmdoc`, copied as they are on disk (still encrypted with their own keys, which are in the database). Reading a backup back, and restoring it, require every one to match the size and SHA-256 in the database's `document_file`. A document missing or damaged on the computer does not stop the backup: it is left out and counted in `missing_documents`.

@@ -86,6 +86,7 @@ describe(
           guard,
           clock,
           backup,
+          documentsDir: join(dataDir, 'documents'),
           security: probe,
         }),
         NULL_DIAGNOSTIC_LOG,

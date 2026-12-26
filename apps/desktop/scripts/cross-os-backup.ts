@@ -39,6 +39,7 @@ import { authenticate, createUser } from '../src/main/services/accounts';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
+import { readDocument } from '../src/main/services/documents';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
 import { searchPatients } from '../src/main/services/patient-search';
 import { createPatient } from '../src/main/services/patients';
@@ -47,7 +48,9 @@ import {
   FIXTURE_MARKER,
   FIXTURE_PASSWORD,
 } from '../src/main/test-fixtures/clinic-fixture';
+import { addSyntheticDocument } from '../src/main/test-fixtures/add-document';
 import { fakeOs } from '../src/main/test-fixtures/fake-os';
+import { syntheticPdf } from '../src/main/test-fixtures/synthetic-documents';
 import { patientData } from '../src/main/test-fixtures/synthetic-patients';
 
 interface Expected {
@@ -66,6 +69,9 @@ interface Expected {
 const access = { os: fakeOs(), allowInsecureDevKey: false };
 /** Far in the future: appointments cannot be booked on an earlier day. */
 const APPOINTMENT_DAY = '2090-03-01';
+
+/** Attached to a second invented patient. */
+const DOCUMENT = syntheticPdf('Document invente');
 
 function say(message: string): void {
   process.stdout.write(`${message}\n`);
@@ -114,6 +120,7 @@ async function create(outDir: string): Promise<void> {
         { confirmedOverlap: false },
       );
     });
+    await addSyntheticDocument({ ...fixture, dataDir }, work, DOCUMENT);
     const target = join(outDir, `${process.platform}-${process.arch}`);
     mkdirSync(target, { recursive: true });
     const service = new BackupService({
@@ -239,6 +246,9 @@ async function restoreOne(dir: string): Promise<void> {
         appointment.practitioner.displayName !== 'Dr Test'
       )
         fail(`${label}: the appointments differ`);
+      const { id } = await local.db.selectFrom('document').select('id').executeTakeFirstOrThrow();
+      const document = await readDocument(local.db, join(work, 'documents'), id);
+      if (!DOCUMENT.equals(document.bytes)) fail(`${label}: the document differs`);
     } finally {
       await local.close();
     }

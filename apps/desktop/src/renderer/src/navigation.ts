@@ -51,7 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { path: '/dental-records', labelKey: 'dentalRecords', icon: Smile, plannedPhase: 4 },
   { path: '/finance', labelKey: 'finance', icon: Wallet, plannedPhase: 5 },
-  { path: '/documents', labelKey: 'documents', icon: FileText, plannedPhase: 3 },
+  { path: '/documents', labelKey: 'documents', icon: FileText, plannedPhase: 8 },
   { path: '/inventory', labelKey: 'inventory', icon: Boxes, plannedPhase: 7 },
   {
     path: '/administration',

@@ -100,6 +100,16 @@ const bridge: DcmBridge = {
   security: {
     status: () => ipcRenderer.invoke(C.securityStatus),
   },
+  documents: {
+    list: (patientId) => ipcRenderer.invoke(C.documentsList, patientId),
+    choose: () => ipcRenderer.invoke(C.documentsChoose),
+    add: (patientId, handle, input) => ipcRenderer.invoke(C.documentsAdd, patientId, handle, input),
+    correct: (id, amendmentId, input) =>
+      ipcRenderer.invoke(C.documentsCorrect, id, amendmentId, input),
+    withdraw: (id, amendmentId, reason) =>
+      ipcRenderer.invoke(C.documentsWithdraw, id, amendmentId, reason),
+    content: (id) => ipcRenderer.invoke(C.documentsContent, id),
+  },
   medical: {
     get: (patientId) => ipcRenderer.invoke(C.medicalGet, patientId),
     versions: (patientId) => ipcRenderer.invoke(C.medicalVersions, patientId),

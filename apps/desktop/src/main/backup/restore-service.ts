@@ -7,7 +7,8 @@
  *   1. unlock the backup master key: this installation's own key when it knows the backup's
  *      key id (also retired keys), otherwise the recovery code (Argon2id, throttled);
  *   2. authenticate and extract the whole file, open the snapshot with its snapshot key,
- *      integrity_check, compare it with the manifest (tables, parts, audit heads);
+ *      integrity_check, compare it with the manifest (tables, parts, audit heads); the patient
+ *      documents stay encrypted with the keys in the database and are staged as they are;
  *   3. check the audit chains against the anchors in the manifest (S16);
  *   4. re-key the snapshot to a brand-new database key, run the migrations (S15) and check again;
  *   5. give the restored database a new device identity, end every session and append
@@ -31,6 +32,7 @@ import {
 } from '../db/connection';
 import { MIGRATIONS } from '../db/migrations';
 import type { Database } from '../db/schema';
+import { DOCUMENTS_DIR } from '../documents/store';
 import { writeProtectedKeyFile, type OsCredentialProtection } from '../security/keystore';
 import { openWithRecoveryCode } from '../security/recovery-code';
 import { clearThrottle, lockedUntil, lockMinutesAfter, recordFailure } from '../services/accounts';
@@ -293,7 +295,10 @@ export class RestoreService {
     header: BackupHeader,
     entryPoint: RestoreEntryPoint,
   ): Promise<void> {
-    const extracted = await extractBackup(file, bmk, dir, this.deps.tasks);
+    const documentsDir = join(dir, DOCUMENTS_DIR);
+    mkdirSync(documentsDir, { mode: 0o700 });
+    const extracted = await extractBackup(file, bmk, dir, this.deps.tasks, documentsDir);
+    if (readdirSync(documentsDir).length === 0) rmSync(documentsDir, { recursive: true });
     const { manifest, snapshotFile } = extracted;
 
     // Audit anchors (S16): the chains must still end exactly at the heads recorded at backup

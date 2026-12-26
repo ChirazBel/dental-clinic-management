@@ -20,6 +20,11 @@ import {
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
+import {
+  syntheticPdf,
+  syntheticPng,
+  syntheticScan,
+} from '../src/main/test-fixtures/synthetic-documents';
 
 // Launch the app directory (not the bundle) so Electron reads package.json for name and version.
 const appDir = join(import.meta.dirname, '..');
@@ -345,7 +350,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0006_appointments');
+  await expect(status).toContainText('0007_documents');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -393,6 +398,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'backup',
       'clinic',
       'dataProtection',
+      'documents',
       'medical',
       'patients',
       'preferences',
@@ -961,6 +967,134 @@ test('registers, searches and edits patients in both scripts, across a restart',
     path: `test-results/medical-form-ar-${process.platform}.png`,
     fullPage: true,
   });
+  await app.close();
+});
+
+test('keeps patient documents encrypted, shows them, and restores them on another computer', async () => {
+  test.setTimeout(240_000);
+  const chosen = tempDir('dcm-e2e-files-');
+  const backupFolder = tempDir('dcm-e2e-backups-');
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  const code = await completeSetup(window);
+
+  await window.getByRole('link', { name: /^Patients/ }).click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  const patient = window.getByRole('form', { name: 'Nouveau patient' });
+  await patient.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await patient.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await patient.getByRole('button', { name: 'Enregistrer le patient' }).click();
+
+  const card = window.getByTestId('documents');
+  const add = async (name: string, content: Buffer, category: string, title: string) => {
+    writeFileSync(join(chosen, name), content);
+    await stubDialogs(app, join(chosen, name));
+    await card.getByRole('button', { name: 'Ajouter un document' }).click();
+    const form = window.getByRole('form', { name: 'Ajouter un document' });
+    await expect(form).toContainText(name);
+    await form.getByLabel('Catégorie').selectOption(category);
+    await form.getByLabel('Titre (facultatif)').fill(title);
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(card.getByRole('link', { name: title })).toBeVisible();
+  };
+  await add('photo.png', syntheticPng(90), 'photo', 'Image inventée');
+  await add('rapport.pdf', syntheticPdf('Rapport invente', 'Page deux'), 'lab', 'Rapport inventé');
+  await add('scan.pdf', syntheticScan(), 'referral', 'Scan inventé');
+
+  // A page of markup that calls itself an image is refused.
+  writeFileSync(join(chosen, 'piege.png'), '<svg onload="alert(1)"/>');
+  await stubDialogs(app, join(chosen, 'piege.png'));
+  await card.getByRole('button', { name: 'Ajouter un document' }).click();
+  await expect(card).toContainText('Type de fichier non accepté');
+
+  // The image is really decoded, and the PDFs are really drawn, under the strict policy.
+  const viewer = window.getByTestId('document-viewer');
+  const back = () => window.getByRole('link', { name: 'Retour au dossier' }).click();
+  const naturalWidth = () =>
+    viewer
+      .getByRole('img', { name: 'Image inventée' })
+      .evaluate((e) => (e as unknown as { naturalWidth: number }).naturalWidth);
+  await card.getByRole('link', { name: 'Image inventée' }).click();
+  await expect(window.getByTestId('allergy-banner')).toBeVisible();
+  await expect.poll(naturalWidth).toBe(64);
+  await back();
+
+  const page = window.getByTestId('pdf-page');
+  /** Share of dark pixels of the page on screen. */
+  const ink = () =>
+    page.evaluate((e) => {
+      const canvas = e as unknown as {
+        width: number;
+        height: number;
+        getContext(kind: '2d'): {
+          getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+        };
+      };
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      let dark = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! < 128) dark += 1;
+      return dark / (data.length / 4);
+    });
+  await card.getByRole('link', { name: 'Rapport inventé' }).click();
+  await expect(page).toHaveAttribute('data-drawn', 'true', { timeout: 20_000 });
+  await expect(viewer).toContainText('Rapport invente');
+  expect(await ink()).toBeGreaterThan(0.005);
+  expect(await ink()).toBeLessThan(0.3);
+  await window.screenshot({ path: `test-results/document-pdf-fr-${process.platform}.png` });
+  await viewer.getByRole('button', { name: 'Page suivante' }).click();
+  await expect(viewer).toContainText('Page 2 sur 2');
+  await expect(viewer).toContainText('Page deux');
+  await back();
+  await card.getByRole('link', { name: 'Scan inventé' }).click();
+  await expect(page).toHaveAttribute('data-drawn', 'true', { timeout: 20_000 });
+  expect(await ink()).toBeGreaterThan(0.95);
+  await back();
+
+  // Withdrawn by mistake or not, it stays in the record.
+  await card.getByRole('button', { name: 'Retirer le document : Scan inventé' }).click();
+  await card.getByRole('button', { name: 'En double' }).click();
+  await expect(card).toContainText('Retiré le');
+
+  // On disk: one encrypted file each, and nothing readable.
+  const stored = readdirSync(join(dataDir, 'documents'));
+  expect(stored).toHaveLength(3);
+  for (const name of stored) {
+    expect(name).toMatch(/^[0-9a-f-]{36}\.dcmdoc$/);
+    const bytes = readFileSync(join(dataDir, 'documents', name)).toString('latin1');
+    expect(bytes).not.toMatch(/PNG|%PDF|invente/);
+  }
+
+  // Another computer, from the backup and the recovery code.
+  await stubDialogs(app, backupFolder);
+  await window.evaluate(() => {
+    (globalThis as unknown as { location: { hash: string } }).location.hash = '#/backups';
+  });
+  await window.getByTestId('add-destination').click();
+  const backupFile = await backUpNow(window, backupFolder);
+  await app.close();
+
+  const otherData = tempDir('dcm-e2e-restored-');
+  app = await launch(otherData);
+  window = await visibleWindow(app);
+  await window.getByTestId('setup-restore').click();
+  await restoreFrom(app, window, backupFile, code);
+  await restartAfterRestore(app, window);
+  app = await launch(otherData);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').click();
+  await window.getByRole('link', { name: /Ben Exemple/ }).click();
+  const documents = window.getByTestId('documents');
+  await expect(documents.getByRole('listitem')).toHaveCount(3);
+  await documents.screenshot({ path: `test-results/documents-ar-${process.platform}.png` });
+  await documents.getByRole('link', { name: 'Rapport inventé' }).click();
+  await expect(window.getByTestId('pdf-page')).toHaveAttribute('data-drawn', 'true', {
+    timeout: 20_000,
+  });
+  await window.screenshot({ path: `test-results/document-pdf-ar-${process.platform}.png` });
+  await stubDialogs(app, null);
   await app.close();
 });
 

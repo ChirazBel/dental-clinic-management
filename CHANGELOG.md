@@ -27,6 +27,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Dentists and reception book; assistants only read; administrators without a clinic role see nothing.
 - Database migration `0006_appointments`.
 
+### Added — Phase 3: patient documents
+- **Documents** on the patient file: X-rays, photos and PDFs (JPEG, PNG, WebP, PDF, 25 MB at most), with a category, a title and a date. Each file is encrypted with its own key.
+- **Viewer** for images and PDFs inside the application, with zoom, under the allergy banner. Scripts and links in a PDF are never active.
+- A wrong description is corrected and a wrong document withdrawn with a reason; both stay in the record.
+- **Backups and restores include the documents.** One that is missing or damaged on the computer does not stop the backup, which says so.
+- Dentists and assistants only.
+- The menu entry kept for generated documents is now called "Prescriptions" (phase 8).
+- Database migration `0007_documents`. New dependency: PDF.js (ADR-22).
+
 ### Fixed
 - `npm run dev` stopped with "Electron uninstall" after a fresh `npm ci`, because Electron no longer downloads itself on installation. It is now downloaded before the first start.
 

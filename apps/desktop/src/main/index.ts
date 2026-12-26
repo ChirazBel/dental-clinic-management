@@ -9,6 +9,7 @@ import {
   safeStorage,
   webContents,
 } from 'electron';
+import { DOCUMENT_EXTENSIONS } from '../shared/documents';
 import type { RecoveryReason } from '../shared/ipc';
 import { BackupService } from './backup/backup-service';
 import { WorkerDatabaseTasks } from './backup/database-tasks';
@@ -23,6 +24,7 @@ import {
   NULL_DIAGNOSTIC_LOG,
   type DiagnosticLog,
 } from './diagnostics';
+import { DOCUMENTS_DIR, removePartialDocuments } from './documents/store';
 import { FirstRunError, isFirstRun, prepareFirstRun, removeFirstRunLeftovers } from './first-run';
 import { checkKeyInFreshProcess, runKeyCheckProcess, stopKeyChecks } from './first-run-process';
 import { registerIpcHandlers } from './ipc';
@@ -129,31 +131,34 @@ const QUIT_PROMPT_AFTER_MS = 24 * 3600_000;
 const FIRST_RUN_KEY_TIMEOUT_MS = 120_000;
 const FIRST_RUN_RETRY_MS = 2_000;
 
+/** Shows an "open" dialog over the window that asked; null when cancelled. */
+async function choosePath(
+  ownerId: number,
+  options: Electron.OpenDialogOptions,
+): Promise<string | null> {
+  const contents = webContents.fromId(ownerId);
+  const parent = contents ? BrowserWindow.fromWebContents(contents) : null;
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+}
+
 /** Native dialogs opened by the main process: the renderer never supplies a path. */
 const dialogs: NativeDialogs = {
-  async chooseFolder(ownerId) {
-    const contents = webContents.fromId(ownerId);
-    const parent = contents ? BrowserWindow.fromWebContents(contents) : null;
-    const options: Electron.OpenDialogOptions = {
-      properties: ['openDirectory', 'createDirectory'],
-    };
-    const result = parent
-      ? await dialog.showOpenDialog(parent, options)
-      : await dialog.showOpenDialog(options);
-    return result.canceled ? null : (result.filePaths[0] ?? null);
-  },
-  async chooseBackupFile(ownerId) {
-    const contents = webContents.fromId(ownerId);
-    const parent = contents ? BrowserWindow.fromWebContents(contents) : null;
-    const options: Electron.OpenDialogOptions = {
+  chooseFolder: (ownerId) =>
+    choosePath(ownerId, { properties: ['openDirectory', 'createDirectory'] }),
+  chooseBackupFile: (ownerId) =>
+    choosePath(ownerId, {
       properties: ['openFile'],
       filters: [{ name: 'Dental Clinic Manager backup', extensions: ['dcmbackup'] }],
-    };
-    const result = parent
-      ? await dialog.showOpenDialog(parent, options)
-      : await dialog.showOpenDialog(options);
-    return result.canceled ? null : (result.filePaths[0] ?? null);
-  },
+    }),
+  // `dontAddToRecent`: the names of patients' files stay out of the list Windows keeps.
+  chooseDocument: (ownerId) =>
+    choosePath(ownerId, {
+      properties: ['openFile', 'dontAddToRecent'],
+      filters: [{ name: 'JPEG, PNG, WebP, PDF', extensions: DOCUMENT_EXTENSIONS }],
+    }),
 };
 
 function restart(): void {
@@ -209,6 +214,7 @@ async function startNormally(files: FileHandles): Promise<void> {
     appVersion: app.getVersion(),
     tasks: databaseTasks,
   });
+  removePartialDocuments(join(dataDir, DOCUMENTS_DIR));
   const cleaned = await backups.recoverInterrupted();
   if (cleaned > 0) log.record('backup_interrupted_cleaned', { code: String(cleaned) });
   const restore = new RestoreService({
@@ -255,6 +261,7 @@ async function startNormally(files: FileHandles): Promise<void> {
         sessions: manager,
         guard,
         backup: { backups, restore, dialogs, mode, restart, files },
+        documentsDir: join(dataDir, DOCUMENTS_DIR),
         security: {
           // A fresh random probe each time the security page asks (never the database key).
           assessOsProtection: () => assessOsProtection(safeStorage),

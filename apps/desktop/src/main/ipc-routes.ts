@@ -11,6 +11,7 @@ import {
   ClinicProfileSchema,
   ConfirmationGroupsSchema,
   DisplayNameInput,
+  FileHandleInput,
   IdInput,
   IPC_CHANNELS,
   NewAdministratorSchema,
@@ -35,6 +36,11 @@ import {
   AppointmentUpdateSchema,
   OverlapOptionsSchema,
 } from '../shared/appointments';
+import {
+  DocumentInputSchema,
+  DocumentWithdrawReason,
+  type ChosenDocument,
+} from '../shared/documents';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   PatientCreateOptionsSchema,
@@ -46,7 +52,8 @@ import { recordAuditVerification, verifyAuditIntegrity } from './backup/audit-in
 import { BackupError } from './backup/backup-service';
 import { backupHealth } from './backup/health';
 import type { Database } from './db/schema';
-import { backupRoutes, type BackupIpcContext } from './ipc-backup-routes';
+import { readChosenDocument } from './documents/store';
+import { backupRoutes, FileHandles, type BackupIpcContext } from './ipc-backup-routes';
 import {
   DomainError,
   route,
@@ -86,6 +93,13 @@ import {
 } from './services/clinic';
 import type { DeviceContext } from './services/device';
 import {
+  addDocument,
+  correctDocument,
+  listDocuments,
+  readDocument,
+  withdrawDocument,
+} from './services/documents';
+import {
   addAllergy,
   endAllergy,
   getMedicalRecord,
@@ -120,6 +134,8 @@ export interface IpcContext {
   guard: AccessGuard;
   clock?: () => Date;
   backup: BackupIpcContext;
+  /** Folder of the encrypted patient documents. */
+  documentsDir: string;
   /** Live OS key-protection probe and launch mode, for the read-only security page. */
   security: SecurityProbe;
 }
@@ -158,6 +174,8 @@ export function createAccessGuard(
 export function ipcRoutes(ctx: IpcContext): IpcRoutes {
   const clock = ctx.clock ?? (() => new Date());
   const { db, device, sessions } = ctx;
+  // Its own handles: a file chosen as a document can never be used as a backup, or the reverse.
+  const chosenDocuments = new FileHandles();
 
   /** Runs a write in one transaction, attributed to the calling user. */
   const write = <T>(call: CallContext, fn: (w: WriteContext) => Promise<T>): Promise<T> =>
@@ -466,6 +484,59 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([IdInput, VersionInput, AppointmentStatusChangeSchema, OverlapOptionsSchema]),
       (call, id, version, change, options) =>
         write(call, (w) => setAppointmentStatus(w, id, version, change, options)),
+    ),
+
+    // --- Patient documents (T3.6, clinical roles only) -------------------------------------------
+    [IPC_CHANNELS.documentsList]: route(
+      { kind: 'permission', permission: 'clinical.documents.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listDocuments(db, patientId),
+    ),
+    [IPC_CHANNELS.documentsContent]: route(
+      { kind: 'permission', permission: 'clinical.documents.read' },
+      z.tuple([IdInput]),
+      (_call, id) => readDocument(db, ctx.documentsDir, id),
+    ),
+    [IPC_CHANNELS.documentsChoose]: route(
+      { kind: 'permission', permission: 'clinical.documents.write' },
+      none,
+      async (call): Promise<ChosenDocument | null> => {
+        const path = await ctx.backup.dialogs.chooseDocument(call.ownerId);
+        if (!path) return null;
+        const { type, content } = await readChosenDocument(path);
+        return {
+          ...chosenDocuments.register(call.ownerId, path),
+          type,
+          size: content.length,
+        };
+      },
+    ),
+    [IPC_CHANNELS.documentsAdd]: route(
+      { kind: 'permission', permission: 'clinical.documents.write' },
+      z.tuple([IdInput, FileHandleInput, DocumentInputSchema]),
+      async (call, patientId, handle, input) => {
+        const path = chosenDocuments.resolve(call.ownerId, handle);
+        const document = await addDocument(
+          { db, device, dir: ctx.documentsDir, userId: call.user!.userId, now: clock() },
+          patientId,
+          path,
+          input,
+        );
+        chosenDocuments.release(handle);
+        return document;
+      },
+    ),
+    [IPC_CHANNELS.documentsCorrect]: route(
+      { kind: 'permission', permission: 'clinical.documents.write' },
+      z.tuple([IdInput, IdInput.nullable(), DocumentInputSchema]),
+      (call, id, amendmentId, input) =>
+        write(call, (w) => correctDocument(w, id, amendmentId, input)),
+    ),
+    [IPC_CHANNELS.documentsWithdraw]: route(
+      { kind: 'permission', permission: 'clinical.documents.write' },
+      z.tuple([IdInput, IdInput.nullable(), DocumentWithdrawReason]),
+      (call, id, amendmentId, reason) =>
+        write(call, (w) => withdrawDocument(w, id, amendmentId, reason)),
     ),
 
     // --- Medical history and allergies (clinical roles only) -------------------------------------

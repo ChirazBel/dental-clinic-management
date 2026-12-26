@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
@@ -17,6 +19,38 @@ function contentSecurityPolicy(): Plugin {
         injectTo: 'head-prepend',
       },
     ],
+  };
+}
+
+/**
+ * What the PDF viewer (PdfPages.tsx) loads by name at run time, served by the application itself:
+ * fonts for documents that do not embed theirs, character maps, and image decoders. Only the
+ * JavaScript decoders: the Content-Security-Policy allows no WebAssembly. Licences go along.
+ */
+function pdfViewerData(): Plugin {
+  const root = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+  const files = ['cmaps', 'standard_fonts', 'wasm']
+    .flatMap((folder) => readdirSync(join(root, folder)).map((name) => `${folder}/${name}`))
+    .filter((file) => !file.startsWith('wasm/') || /LICENSE|_nowasm_fallback\.js$/.test(file));
+  return {
+    name: 'dcm-pdf-viewer-data',
+    generateBundle() {
+      for (const file of [...files, 'LICENSE']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `pdfjs/${file}`,
+          source: readFileSync(join(root, file)),
+        });
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/', (request, response, next) => {
+        const file = files.find((f) => `/${f}` === request.url?.split('?')[0]);
+        if (!file) return next();
+        if (file.endsWith('.js')) response.setHeader('Content-Type', 'text/javascript');
+        response.end(readFileSync(join(root, file)));
+      });
+    },
   };
 }
 
@@ -46,6 +80,6 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(), pdfViewerData()],
   },
 });

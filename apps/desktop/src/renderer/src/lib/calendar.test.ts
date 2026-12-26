@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AppointmentView } from '../../../shared/appointments';
-import { normalizeTime, placeAppointments, stepDate, visibleDays, visibleHours } from './calendar';
+import {
+  closedSpans,
+  normalizeTime,
+  placeAppointments,
+  stepDate,
+  visibleDays,
+  visibleHours,
+} from './calendar';
 
 /** Clinic time on 21 December 2026 (UTC+1). */
 function at(id: string, from: string, minutes: number): AppointmentView {
@@ -50,6 +57,24 @@ describe('calendar layout', () => {
     expect(visibleHours([])).toEqual({ first: 8, last: 18 });
     const placed = placeAppointments([at('a', '06:45', 30), at('b', '23:50', 5)]);
     expect(visibleHours(placed)).toEqual({ first: 6, last: 24 });
+  });
+
+  it('draws every opening hour, and marks what is closed between them', () => {
+    const day = {
+      closure: null,
+      periods: [
+        { from: '07:30', to: '13:00' },
+        { from: '15:00', to: '19:30' },
+      ],
+    };
+    expect(visibleHours([], [day])).toEqual({ first: 7, last: 20 });
+    expect(closedSpans(day, 7 * 60, 20 * 60)).toEqual([
+      { start: 420, end: 450 },
+      { start: 780, end: 900 },
+      { start: 1170, end: 1200 },
+    ]);
+    expect(closedSpans({ ...day, periods: [] }, 480, 1080)).toEqual([{ start: 480, end: 1080 }]);
+    expect(closedSpans({ ...day, periods: null }, 480, 1080)).toEqual([]);
   });
 
   it('knows the days of each view and how to page', () => {

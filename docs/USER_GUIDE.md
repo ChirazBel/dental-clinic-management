@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.6 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.7 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -86,7 +86,14 @@ Choisissez ce que les comptes assistant(e) peuvent écrire en aidant au traiteme
 ### 5.3 Informations du cabinet
 Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, téléphone, e-mail, matricule fiscal et numéro de convention CNAM. Les erreurs (e-mail invalide, caractères non autorisés dans le téléphone, texte trop long) s'affichent sous le champ concerné avant l'enregistrement. Chaque modification est inscrite au journal d'audit avec **le nom des champs modifiés, jamais leur contenu**.
 
-### 5.4 Code de récupération
+### 5.4 Horaires d'ouverture et jours de fermeture
+- **Horaires d'ouverture** : cochez les jours ouverts, puis indiquez l'ouverture, la fermeture et, s'il y en a une, la pause. Pour une journée continue, laissez la pause vide. **Copier le premier jour ouvert sur les autres** évite de tout retaper.
+- **Ajouter les jours fériés** propose les jours fériés tunisiens de l'année. Décochez ceux où le cabinet travaille. Les dates des fêtes religieuses sont des **estimations** : corrigez-les dès l'annonce officielle. Si la fermeture est déjà enregistrée, retirez-la puis ajoutez-la avec la bonne date.
+- **Ajouter une fermeture** : congé, formation ou autre, sur un ou plusieurs jours. Le nom, facultatif, s'affiche dans le calendrier.
+- Une fermeture ne déplace et n'annule aucun rendez-vous. Le nombre de rendez-vous déjà pris ces jours-là est indiqué : l'accueil doit prévenir les patients.
+- Si vos horaires changent pendant le ramadan ou l'été, modifiez-les au début et à la fin de la période.
+
+### 5.5 Code de récupération
 **Générer un nouveau code de récupération** remplace le code du cabinet (confirmation du mot de passe demandée). Lisez d'abord le guide de récupération : après un changement de code, **faites tout de suite une sauvegarde** (§8.3), car les anciennes sauvegardes restent protégées par l'ancien code.
 
 ## 6. Sécurité
@@ -230,12 +237,14 @@ Menu **Rendez-vous** (dentiste et accueil ; consultation seule pour l'assistant(
 - S'il y a plusieurs dentistes, choisissez-en un pour ne voir que ses rendez-vous.
 - Les rendez-vous annulés et les absences sont masqués ; cochez **Afficher les annulations et les absences** pour les voir.
 - Les heures sont toujours celles de Tunis.
+- Les heures et les jours de fermeture sont grisés ; le nom de la fermeture s'affiche sous la date (§5.4).
 
 ### 13.2 Prendre un rendez-vous
 - **Nouveau rendez-vous**, ou un clic sur une heure libre du calendrier, ou le bouton **Nouveau rendez-vous** du dossier du patient.
 - Cherchez puis choisissez le patient, le dentiste, la date, l'heure (`9:30`, `9h30` ou `930`) et la durée.
 - **Remarque** : visible par l'accueil. N'y écrivez aucune information médicale.
 - **« Ce créneau est déjà occupé »** : le même dentiste ou le même patient a déjà un rendez-vous à ce moment. Rien n'est encore enregistré ; changez l'heure, ou choisissez **Enregistrer quand même**.
+- **« Le cabinet est fermé ce jour-là »** ou **« En dehors des horaires d'ouverture »** : rien n'est encore enregistré. Changez l'heure, ou choisissez **Enregistrer quand même** (une urgence, par exemple).
 - Un rendez-vous peut être saisi plus tôt dans la journée en cours (patient venu sans rendez-vous), mais pas un jour passé.
 
 ### 13.3 Déplacer, suivre, annuler

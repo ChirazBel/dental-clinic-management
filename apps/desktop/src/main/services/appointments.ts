@@ -3,7 +3,7 @@
  * recordChange() in the same transaction. Nothing is deleted: an appointment entered by mistake
  * is cancelled with that reason.
  */
-import { clinicDateKey } from '@dcm/i18n';
+import { clinicDateKey, clinicTimeKey } from '@dcm/i18n';
 import { uuidv7 } from '@dcm/shared';
 import type { Kysely, Transaction } from 'kysely';
 import {
@@ -19,12 +19,14 @@ import {
   type AppointmentStatusChange,
   type AppointmentUpdateData,
   type AppointmentView,
-  type OverlapOptions,
+  type BookingOptions,
   type PractitionerView,
 } from '../../shared/appointments';
+import { closedNotice, dayOpening, type ClosedNotice } from '../../shared/opening';
 import { zonedTime } from '../backup/schedule';
 import type { Database } from '../db/schema';
 import { dayRangeUtc } from './audit-review';
+import { getOpening } from './opening';
 import { getPatient } from './patients';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
 
@@ -175,6 +177,29 @@ async function findOverlaps(db: Db, slot: Slot): Promise<AppointmentView[]> {
   return (await query.execute()).map(toView);
 }
 
+/** Whether the clinic is closed during that time. */
+async function findClosed(
+  db: Db,
+  { startsAt, endsAt }: Pick<Slot, 'startsAt' | 'endsAt'>,
+): Promise<ClosedNotice | null> {
+  const start = Date.parse(startsAt);
+  const day = clinicDateKey(start);
+  const from = minutesOfDay(clinicTimeKey(start));
+  const opening = dayOpening(await getOpening(db, { from: day, to: day }), day);
+  return closedNotice(opening, from, from + (Date.parse(endsAt) - start) / MINUTE_MS);
+}
+
+/** What the user must confirm before that time is given; null if nothing. */
+async function needsConfirmation(
+  db: Db,
+  slot: Slot,
+  checkOpening = true,
+): Promise<Extract<AppointmentSaveResult, { status: 'confirm' }> | null> {
+  const overlaps = await findOverlaps(db, slot);
+  const closed = checkOpening ? await findClosed(db, slot) : null;
+  return overlaps.length > 0 || closed ? { status: 'confirm', overlaps, closed } : null;
+}
+
 function slotTimes(input: AppointmentUpdateData): { starts_at: string; ends_at: string } {
   const [year, month, day] = input.date.split('-').map(Number) as [number, number, number];
   const minutes = minutesOfDay(input.time);
@@ -201,21 +226,21 @@ function refusePastDay(startsAt: string, now: Date): void {
 export async function createAppointment(
   ctx: WriteContext,
   input: AppointmentData,
-  options: OverlapOptions,
+  options: BookingOptions,
 ): Promise<AppointmentSaveResult> {
   await getPatient(ctx.trx, input.patientId);
   await requirePractitioner(ctx.trx, input.practitionerId);
   const times = slotTimes(input);
   refusePastDay(times.starts_at, ctx.now);
-  if (!options.confirmedOverlap) {
-    const overlaps = await findOverlaps(ctx.trx, {
+  if (!options.confirmed) {
+    const question = await needsConfirmation(ctx.trx, {
       id: null,
       patientId: input.patientId,
       practitionerId: input.practitionerId,
       startsAt: times.starts_at,
       endsAt: times.ends_at,
     });
-    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+    if (question) return question;
   }
   const values = {
     patient_id: input.patientId,
@@ -250,7 +275,7 @@ export async function updateAppointment(
   id: string,
   baseVersion: number,
   input: AppointmentUpdateData,
-  options: OverlapOptions,
+  options: BookingOptions,
 ): Promise<AppointmentSaveResult> {
   const current = await currentVersion(ctx, id, baseVersion);
   if (!isEditable(current.status)) throw new AppointmentError('appointment_not_editable');
@@ -270,15 +295,19 @@ export async function updateAppointment(
     ...(moved && current.status === 'confirmed' && { status: 'scheduled' as const }),
   };
   if (Object.keys(changes).length === 0) return { status: 'saved', appointment: current };
-  if (!options.confirmedOverlap && (otherPractitioner || retimed)) {
-    const overlaps = await findOverlaps(ctx.trx, {
-      id,
-      patientId: current.patient.id,
-      practitionerId: input.practitionerId,
-      startsAt: times.starts_at,
-      endsAt: times.ends_at,
-    });
-    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+  if (!options.confirmed && (otherPractitioner || retimed)) {
+    const question = await needsConfirmation(
+      ctx.trx,
+      {
+        id,
+        patientId: current.patient.id,
+        practitionerId: input.practitionerId,
+        startsAt: times.starts_at,
+        endsAt: times.ends_at,
+      },
+      retimed,
+    );
+    if (question) return question;
   }
   const meta = await syncedUpdate(ctx, 'appointment', id, baseVersion, changes);
   await ctx.trx
@@ -294,7 +323,7 @@ export async function setAppointmentStatus(
   id: string,
   baseVersion: number,
   change: AppointmentStatusChange,
-  options: OverlapOptions,
+  options: BookingOptions,
 ): Promise<AppointmentSaveResult> {
   const current = await currentVersion(ctx, id, baseVersion);
   if (!STATUS_TRANSITIONS[current.status].includes(change.status)) {
@@ -304,15 +333,15 @@ export async function setAppointmentStatus(
     throw new AppointmentError('status_too_early');
   }
   // Its time was free in the meantime and may have been given to someone else.
-  if (isReleased(current.status) && !options.confirmedOverlap) {
-    const overlaps = await findOverlaps(ctx.trx, {
+  if (isReleased(current.status) && !options.confirmed) {
+    const question = await needsConfirmation(ctx.trx, {
       id,
       patientId: current.patient.id,
       practitionerId: current.practitioner.id,
       startsAt: current.startsAt,
       endsAt: current.endsAt,
     });
-    if (overlaps.length > 0) return { status: 'overlap', overlaps };
+    if (question) return question;
   }
   const reason = change.status === 'cancelled' ? change.reason : null;
   const changes = {

@@ -22,7 +22,13 @@ import { useSession } from '../../lib/session';
 import { useNow } from '../../lib/use-now';
 import { cn } from '../../lib/utils';
 import { controlClass } from '../patients/PatientForm';
-import { OverlapWarning, patientName, StatusBadge, timeRange } from './display';
+import {
+  BookingWarning,
+  type BookingQuestion,
+  patientName,
+  StatusBadge,
+  timeRange,
+} from './display';
 
 export function AppointmentDetails({
   appointment: a,
@@ -42,22 +48,22 @@ export function AppointmentDetails({
   const [cancelling, setCancelling] = useState(false);
   const [pending, setPending] = useState<{
     change: AppointmentStatusChange;
-    overlaps: AppointmentView[];
+    question: BookingQuestion;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const language = preferences.language;
   const write = can('appointment.write');
 
-  const apply = async (change: AppointmentStatusChange, confirmedOverlap = false) => {
+  const apply = async (change: AppointmentStatusChange, confirmed = false) => {
     setBusy(true);
     setError(null);
     try {
       const result = await call(
-        window.dcm.appointments.setStatus(a.id, a.version, change, { confirmedOverlap }),
+        window.dcm.appointments.setStatus(a.id, a.version, change, { confirmed }),
       );
-      if (result.status === 'overlap') {
-        setPending({ change, overlaps: result.overlaps });
+      if (result.status === 'confirm') {
+        setPending({ change, question: result });
       } else {
         setPending(null);
         setCancelling(false);
@@ -141,8 +147,8 @@ export function AppointmentDetails({
         </dl>
         {error && <FormAlert>{error}</FormAlert>}
         {pending && (
-          <OverlapWarning
-            overlaps={pending.overlaps}
+          <BookingWarning
+            question={pending.question}
             busy={busy}
             onConfirm={() => void apply(pending.change, true)}
           />

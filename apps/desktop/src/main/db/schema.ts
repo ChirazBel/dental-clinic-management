@@ -15,6 +15,7 @@ import type {
   DocumentType,
   DocumentWithdrawReason,
 } from '../../shared/documents';
+import type { ClosureReason, Weekday } from '../../shared/opening';
 
 export interface LocalDeviceTable {
   /** Always 1: this table holds exactly one row describing this installation. */
@@ -116,6 +117,20 @@ export interface ClinicProfileTable extends SyncColumns {
   email: string | null;
   tax_id: string | null;
   cnam_convention_number: string | null;
+}
+
+/** One row, whose id is the clinic's. Each day is a JSON array of `{ from, to }`; empty: closed. */
+export interface ClinicHoursTable extends SyncColumns, Record<Weekday, string> {
+  id: string;
+}
+
+/** First and last day included (YYYY-MM-DD, days in the clinic). */
+export interface ClinicClosureTable extends SyncColumns {
+  id: string;
+  starts_on: string;
+  ends_on: string;
+  reason: ClosureReason;
+  label: string | null;
 }
 
 export type UserStatus = 'active' | 'disabled';
@@ -351,6 +366,8 @@ export interface Database {
   audit_log: AuditLogTable;
   clinic: ClinicTable;
   clinic_profile: ClinicProfileTable;
+  clinic_hours: ClinicHoursTable;
+  clinic_closure: ClinicClosureTable;
   user_account: UserAccountTable;
   user_credential: UserCredentialTable;
   user_role: UserRoleTable;

@@ -1,6 +1,7 @@
 import { clinicDateKey, clinicTimeKey } from '@dcm/i18n';
 import { addDays, addMonths, monthWeeks, toAsciiDigits, weekOf } from '@dcm/shared';
 import { minutesOfDay, type AppointmentView } from '../../../shared/appointments';
+import type { DayOpening } from '../../../shared/opening';
 
 export const CALENDAR_VIEWS = ['day', 'week', 'month'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
@@ -80,17 +81,47 @@ export function placeAppointments(appointments: AppointmentView[]): PlacedAppoin
 
 const DEFAULT_HOURS = { first: 8, last: 18 };
 
-/** Hours drawn: a working day, extended so that no appointment is ever left out. */
-export function visibleHours(placed: PlacedAppointment[]): { first: number; last: number } {
+/**
+ * Hours drawn: a working day, extended so that no opening hour and no appointment is ever left
+ * out.
+ */
+export function visibleHours(
+  placed: PlacedAppointment[],
+  days: DayOpening[] = [],
+): { first: number; last: number } {
+  const open = days
+    .flatMap((d) => d.periods ?? [])
+    .map((p) => ({ start: minutesOfDay(p.from), end: minutesOfDay(p.to) }));
   return {
-    first: Math.min(DEFAULT_HOURS.first, ...placed.map((p) => Math.floor(p.start / 60))),
+    first: Math.min(
+      DEFAULT_HOURS.first,
+      ...[...placed, ...open].map((p) => Math.floor(p.start / 60)),
+    ),
     last: Math.max(
       DEFAULT_HOURS.last,
+      ...open.map((p) => Math.ceil(p.end / 60)),
       ...placed.map((p) =>
         Math.min(24, Math.ceil(Math.max(p.end, p.start + MIN_DRAWN_MINUTES) / 60)),
       ),
     ),
   };
+}
+
+/** The closed parts of a day between two times, in minutes. None if the hours are not known. */
+export function closedSpans(
+  { periods }: DayOpening,
+  from: number,
+  to: number,
+): { start: number; end: number }[] {
+  if (!periods) return [];
+  const spans: { start: number; end: number }[] = [];
+  let start = from;
+  for (const p of periods) {
+    if (minutesOfDay(p.from) > start) spans.push({ start, end: minutesOfDay(p.from) });
+    start = Math.max(start, minutesOfDay(p.to));
+  }
+  if (start < to) spans.push({ start, end: to });
+  return spans;
 }
 
 export function groupByDay(appointments: AppointmentView[]): Map<string, AppointmentView[]> {

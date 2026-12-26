@@ -24,6 +24,11 @@ export const IPC_CHANNELS = {
 
   clinicProfileGet: 'clinic:profile-get',
   clinicProfileSave: 'clinic:profile-save',
+  openingGet: 'clinic:opening-get',
+  openingSaveHours: 'clinic:opening-save-hours',
+  closuresList: 'clinic:closures-list',
+  closuresAdd: 'clinic:closures-add',
+  closuresRemove: 'clinic:closures-remove',
 
   usersList: 'users:list',
   usersCreate: 'users:create',

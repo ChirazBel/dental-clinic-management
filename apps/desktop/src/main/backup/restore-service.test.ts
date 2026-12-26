@@ -240,7 +240,7 @@ describe('restore', () => {
             durationMinutes: 45,
             notes: null,
           },
-          { confirmedOverlap: false },
+          { confirmed: false },
         );
       });
       if (booked.status !== 'saved') throw new Error('appointment not saved');

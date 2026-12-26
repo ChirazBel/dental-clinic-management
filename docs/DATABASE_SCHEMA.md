@@ -173,6 +173,15 @@ Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those 
 
 **Files** (`main/documents/store.ts`): `<data>/documents/<document id>.dcmdoc` = `"DCMDOC\0\1"` ‖ 12-byte nonce ‖ AES-256-GCM ciphertext ‖ 16-byte tag, with `dcm-document-v1:<document id>` as associated data. At most 25 MiB of content. A file is written under a `.partial` name and flushed, then renamed inside the transaction that records the document: a recorded document always has its complete file. Files are never changed. A crash can at worst leave an encrypted file that no record (and no key) refers to.
 
+## 2g. Implemented tables (migration `0008_opening`, Phase 3)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `clinic_hours` | ⇄ field-merge | `id`, `mon` … `sun` (JSON arrays of `{ from, to }`, `HH:MM`, clinic time) | One row, whose `id` is the clinic id: two computers entering the hours offline change the same record. An empty array: closed that day. No row: hours not known, nothing is considered closed. At most two periods a day, in order (checked by zod) |
+| `clinic_closure` | ⇄ field-merge | `id`, `starts_on`, `ends_on` (days, both included), `reason` (12 public holidays, leave, training, other), `label` | CHECK: order of the days, known reasons. Removing one sets `deleted_at` (a `delete` event). Closures may overlap. Index on `ends_on` |
+
+Closing a day changes no appointment.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -181,10 +190,9 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g).
 - `chair` ⇄, `appointment_type` ⇄ (duration, colour), and the columns `chair_id` and `type_id` on `appointment` (T3.13). There is no `practitioner` table: dentists are accounts with the dentist role (Q-B15).
-- `waiting_list_entry` ⇄: `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
-- `clinic_hours`, `clinic_closure` ⇄.
+- `waiting_list_entry` ⇄ (T3.17): `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
 
 ### Phase 4 — dental records
 - `tooth_condition` ⇄ (manual-review): `id, patient_id, tooth_fdi (INTEGER CHECK valid FDI), surfaces (subset of M,O,D,B,L/P,I), condition_code, recorded_at, recorded_by, superseded_by NULL`. The odontogram at time *t* = conditions recorded ≤ t not superseded by t.

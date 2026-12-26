@@ -4,7 +4,14 @@
  */
 import { formatDate, formatNumber } from '@dcm/i18n';
 import { FileText, Image, ZoomIn, ZoomOut } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
@@ -565,7 +572,8 @@ function Picture({
   const { t } = useTranslation();
   const image = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  // Before the image is painted: it is never on screen without its picture.
+  useLayoutEffect(() => {
     const url = URL.createObjectURL(
       new Blob([content.bytes as Uint8Array<ArrayBuffer>], { type: content.type }),
     );

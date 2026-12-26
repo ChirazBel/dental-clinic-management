@@ -34,13 +34,14 @@ import {
   AppointmentListQuerySchema,
   AppointmentStatusChangeSchema,
   AppointmentUpdateSchema,
-  OverlapOptionsSchema,
+  BookingOptionsSchema,
 } from '../shared/appointments';
 import {
   DocumentInputSchema,
   DocumentWithdrawReason,
   type ChosenDocument,
 } from '../shared/documents';
+import { ClosureListSchema, OpeningHoursSchema, OpeningQuerySchema } from '../shared/opening';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   PatientCreateOptionsSchema,
@@ -99,6 +100,13 @@ import {
   readDocument,
   withdrawDocument,
 } from './services/documents';
+import {
+  addClosures,
+  getOpening,
+  listPlannedClosures,
+  removeClosure,
+  saveOpeningHours,
+} from './services/opening';
 import {
   addAllergy,
   endAllergy,
@@ -385,6 +393,42 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       (call, profile) => write(call, (w) => saveClinicProfile(w, profile)),
     ),
 
+    // --- Opening hours and closed days (T3.7) ----------------------------------------------------
+    [IPC_CHANNELS.openingGet]: route(
+      { kind: 'session' },
+      z.tuple([OpeningQuerySchema]),
+      (_call, query) => getOpening(db, query),
+    ),
+    [IPC_CHANNELS.openingSaveHours]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([VersionInput.nullable(), OpeningHoursSchema]),
+      async (call, version, hours) => {
+        await write(call, (w) => saveOpeningHours(w, version, hours));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.closuresList]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      none,
+      () => listPlannedClosures(db, clock()),
+    ),
+    [IPC_CHANNELS.closuresAdd]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([ClosureListSchema]),
+      async (call, closures) => {
+        await write(call, (w) => addClosures(w, closures));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.closuresRemove]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput]),
+      async (call, id, version) => {
+        await write(call, (w) => removeClosure(w, id, version));
+        return null;
+      },
+    ),
+
     // --- Audit log (T2.10) and security overview (read-only) --------------------------------------
     [IPC_CHANNELS.auditList]: route(
       { kind: 'permission', permission: 'admin.audit' },
@@ -470,18 +514,18 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     ),
     [IPC_CHANNELS.appointmentsCreate]: route(
       { kind: 'permission', permission: 'appointment.write' },
-      z.tuple([AppointmentInputSchema, OverlapOptionsSchema]),
+      z.tuple([AppointmentInputSchema, BookingOptionsSchema]),
       (call, input, options) => write(call, (w) => createAppointment(w, input, options)),
     ),
     [IPC_CHANNELS.appointmentsUpdate]: route(
       { kind: 'permission', permission: 'appointment.write' },
-      z.tuple([IdInput, VersionInput, AppointmentUpdateSchema, OverlapOptionsSchema]),
+      z.tuple([IdInput, VersionInput, AppointmentUpdateSchema, BookingOptionsSchema]),
       (call, id, version, input, options) =>
         write(call, (w) => updateAppointment(w, id, version, input, options)),
     ),
     [IPC_CHANNELS.appointmentsSetStatus]: route(
       { kind: 'permission', permission: 'appointment.write' },
-      z.tuple([IdInput, VersionInput, AppointmentStatusChangeSchema, OverlapOptionsSchema]),
+      z.tuple([IdInput, VersionInput, AppointmentStatusChangeSchema, BookingOptionsSchema]),
       (call, id, version, change, options) =>
         write(call, (w) => setAppointmentStatus(w, id, version, change, options)),
     ),

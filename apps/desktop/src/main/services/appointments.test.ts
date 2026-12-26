@@ -90,9 +90,9 @@ describe('appointments', () => {
       patientId,
       secondPatient: await patient('Deux'),
       at: (iso: string) => (now = Date.parse(iso)),
-      book: (over: Partial<AppointmentInput> = {}, confirmedOverlap = false) =>
-        write((w) => createAppointment(w, input(over), { confirmedOverlap })),
-      move: (a: AppointmentView, over: object, confirmedOverlap = false, version = a.version) =>
+      book: (over: Partial<AppointmentInput> = {}, confirmed = false) =>
+        write((w) => createAppointment(w, input(over), { confirmed })),
+      move: (a: AppointmentView, over: object, confirmed = false, version = a.version) =>
         write((w) =>
           updateAppointment(
             w,
@@ -106,11 +106,11 @@ describe('appointments', () => {
               notes: a.notes,
               ...over,
             }),
-            { confirmedOverlap },
+            { confirmed },
           ),
         ),
-      status: (a: AppointmentView, change: AppointmentStatusChange, confirmedOverlap = false) =>
-        write((w) => setAppointmentStatus(w, a.id, a.version, change, { confirmedOverlap })),
+      status: (a: AppointmentView, change: AppointmentStatusChange, confirmed = false) =>
+        write((w) => setAppointmentStatus(w, a.id, a.version, change, { confirmed })),
     };
   }
 
@@ -174,7 +174,7 @@ describe('appointments', () => {
         { practitionerId: s.other, time: '14:25' },
       ]) {
         const r = await s.book(over);
-        expect(r).toMatchObject({ status: 'overlap', overlaps: [{ id: first.id }] });
+        expect(r).toMatchObject({ status: 'confirm', overlaps: [{ id: first.id }] });
       }
       expect(await s.db.selectFrom('appointment').selectAll().execute()).toHaveLength(1);
       expect((await s.book({ patientId: s.secondPatient, time: '14:15' }, true)).status).toBe(
@@ -196,7 +196,7 @@ describe('appointments', () => {
       const s = await setup();
       const long = saved(await s.book({ time: '08:00', date: '2026-12-22', durationMinutes: 480 }));
       const r = await s.book({ patientId: s.secondPatient, time: '15:55', date: '2026-12-22' });
-      expect(r).toMatchObject({ status: 'overlap', overlaps: [{ id: long.id }] });
+      expect(r).toMatchObject({ status: 'confirm', overlaps: [{ id: long.id }] });
     });
 
     it('checks again when a cancelled appointment is restored', async () => {
@@ -205,7 +205,7 @@ describe('appointments', () => {
       const cancelled = saved(await s.status(first, { status: 'cancelled', reason: 'patient' }));
       const taker = saved(await s.book({ patientId: s.secondPatient }));
       expect(await s.status(cancelled, { status: 'scheduled' })).toMatchObject({
-        status: 'overlap',
+        status: 'confirm',
         overlaps: [{ id: taker.id }],
       });
       const restored = saved(await s.status(cancelled, { status: 'scheduled' }, true));
@@ -252,7 +252,7 @@ describe('appointments', () => {
       const s = await setup();
       const a = saved(await s.book());
       const b = saved(await s.book({ patientId: s.secondPatient, time: '16:00' }));
-      expect(await s.move(b, { time: '14:00' })).toMatchObject({ status: 'overlap' });
+      expect(await s.move(b, { time: '14:00' })).toMatchObject({ status: 'confirm' });
       expect((await getAppointment(s.db, b.id)).version).toBe(1);
       expect((await s.move(b, { time: '14:00' }, true)).status).toBe('saved');
       expect((await getAppointment(s.db, a.id)).version).toBe(1);

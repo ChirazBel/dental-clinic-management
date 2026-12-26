@@ -1,4 +1,4 @@
-import { CalendarPlus, UserPlus } from 'lucide-react';
+import { CalendarPlus, Hourglass, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
@@ -429,7 +429,7 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
             </CardDescription>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" asChild>
             <Link to="/patients">{t('patients.backToList')}</Link>
           </Button>
@@ -438,6 +438,17 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
               <Link to="/appointments/new" state={{ patientId: p.id }}>
                 <CalendarPlus aria-hidden="true" />
                 {t('appointments.new')}
+              </Link>
+            </Button>
+          )}
+          {can('appointment.write') && (
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                to="/appointments/waiting/new"
+                state={{ patientId: p.id, backTo: `/patients/${p.id}` }}
+              >
+                <Hourglass aria-hidden="true" />
+                {t('waiting.title')}
               </Link>
             </Button>
           )}

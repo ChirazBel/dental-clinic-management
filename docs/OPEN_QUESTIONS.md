@@ -50,6 +50,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B16 | Are these document categories right: panoramic, periapical, bitewing and other X-rays, photo, laboratory, colleague's letter, prescription, signed consent, administrative, other? Is 25 MB per file enough? Does the X-ray software export JPEG, PNG or PDF, or only DICOM (not supported)? **Provisional in the software since 2026-12-26 (T3.6).** | Dentist |
 | Q-B17 | Do the opening hours change during Ramadan or in summer, and are they known in advance? Who may add closed days: administrators only, as now, or reception too? On which public holidays does the clinic work? **Provisional in the software since 2026-12-26 (T3.7): one weekly timetable, set by an administrator.** | Dentist |
 | Q-B15 | How many treatment chairs are there, and are appointments given to a dentist, a chair, or both? Do all dentists who receive appointments have an account? **Provisional in the software since 2026-12-25: appointments are given to a dentist, who must have an active account with the dentist role; chairs are not recorded (T3.13).** Should assistants be able to record arrivals and seat patients? Today they only read the calendar (approved matrix). | Dentist |
+| Q-B18 | Waiting list: are two priorities (normal, urgent) enough? When the clinic itself cancels an appointment, should the patient go back on the list automatically? **Provisional in the software since 2026-12-26 (T3.17): two priorities, and reception adds the patient again.** | Dentist |
 
 ## Technical risks
 

@@ -159,7 +159,10 @@
       "document_missing": "The file of this document is not on this computer. An older backup may have it.",
       "document_damaged": "The file of this document is damaged and is not shown. An older backup may have it.",
       "storage_full": "The disk is full: the document was not saved.",
-      "closure_not_found": "This closure has already been removed."
+      "closure_not_found": "This closure has already been removed.",
+      "waiting_entry_not_found": "This request is no longer on the waiting list.",
+      "waiting_entry_closed": "An appointment was already given for this request, or it was taken off the waiting list.",
+      "already_waiting": "This patient is already on the waiting list: edit their request."
     }
   },
   "admin": {
@@ -481,7 +484,8 @@
     "pastMidnight": "The appointment must end before midnight.",
     "dateFuture": "This date is in the future.",
     "hoursOrder": "Enter opening and closing times, in order, for example 8:30 and 18:00. A break has a start and an end.",
-    "closureRange": "The last day must follow the first, at most one year later."
+    "closureRange": "The last day must follow the first, at most one year later.",
+    "waitingWindow": "The appointment does not fit between these two times."
   },
   "audit": {
     "title": "Audit log",
@@ -589,7 +593,8 @@
       "allergy": "Allergy",
       "document_amendment": "Document correction",
       "clinic_hours": "Opening hours",
-      "clinic_closure": "Closed day"
+      "clinic_closure": "Closed day",
+      "waiting_list_entry": "Waiting list request"
     },
     "operations": {
       "create": "created",
@@ -1143,5 +1148,51 @@
     "booked_one": "{{count}} upcoming appointment is already booked: tell the front desk.",
     "booked_other": "{{count}} upcoming appointments are already booked: tell the front desk.",
     "saveHours": "Save opening hours"
+  },
+  "waiting": {
+    "title": "Waiting list",
+    "description": "Patients waiting for an appointment, or for an earlier one. Urgent first, then whoever has waited longest.",
+    "add": "Add to the waiting list",
+    "edit": "Edit the request",
+    "saved": "Waiting list saved.",
+    "removed": "Patient taken off the waiting list.",
+    "empty": "Nobody is waiting.",
+    "count_one": "{{count}} patient waiting",
+    "count_other": "{{count}} patients waiting",
+    "since": "Waiting since {{date}}",
+    "next": "Next appointment already booked: {{date}}, {{time}}.",
+    "book": "Give an appointment",
+    "bookNamed": "Give an appointment to {{name}}",
+    "editNamed": "Edit the request of {{name}}",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}} from the waiting list",
+    "confirmRemove": "Remove from the list?",
+    "anyPractitioner": "Any dentist",
+    "anyDay": "any day",
+    "anyTime": "any time",
+    "between": "between {{from}} and {{to}}",
+    "after": "from {{from}}",
+    "before": "until {{to}}",
+    "onList": "This patient is on the waiting list:",
+    "takeOff": "Take off the waiting list once the appointment is booked",
+    "matches": "Waiting patients this time suits",
+    "matchesHint": "Call the patient before booking the appointment.",
+    "noMatch": "This time suits nobody on the waiting list.",
+    "choose": "Choose",
+    "chooseNamed": "Choose {{name}}",
+    "daysHint": "Tick nothing if every day suits.",
+    "timeHint": "For example 9:30 or 14:00. Leave empty if there is no limit.",
+    "priorityHint": "Urgent patients are offered first.",
+    "fields": {
+      "days": "Preferred days",
+      "timeFrom": "Not before",
+      "timeTo": "Finished by",
+      "priority": "Priority"
+    },
+    "priorities": {
+      "normal": "Normal",
+      "urgent": "Urgent"
+    },
+    "cancelOther": "Remember to cancel it if the new one replaces it."
   }
 }

@@ -1,6 +1,6 @@
 import { clinicDateKey, formatDateKey, type Language } from '@dcm/i18n';
 import { isDateKey } from '@dcm/shared';
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ChevronRight, Hourglass } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
@@ -10,7 +10,6 @@ import {
   type AppointmentView,
   type PractitionerView,
 } from '../../../../shared/appointments';
-import type { PatientView } from '../../../../shared/patients';
 import { TestDataNotice } from '../../components/TestDataNotice';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -30,6 +29,7 @@ import { AppointmentDetails } from './AppointmentDetails';
 import { AppointmentForm, type AppointmentPrefill } from './AppointmentForm';
 import { calendarColumns, MonthGrid, TimeGrid, type Slot } from './Calendar';
 import { timeRange } from './display';
+import { WaitingEdit, WaitingListPage, WaitingNew } from './WaitingListPage';
 
 interface CalendarState {
   view: CalendarView;
@@ -42,6 +42,8 @@ interface CalendarState {
 /** Router state used to open the form from the calendar or from a patient file. */
 export interface NewAppointmentState extends AppointmentPrefill {
   patientId?: string;
+  /** Where Cancel goes back to. */
+  backTo?: string;
 }
 
 const fetchPractitioners = () => call(window.dcm.appointments.practitioners());
@@ -82,6 +84,15 @@ export function AppointmentsPage() {
                   back
                 )
               }
+            />
+            <Route path="waiting" element={<WaitingListPage canBook={dentists.length > 0} />} />
+            <Route
+              path="waiting/new"
+              element={write ? <WaitingNew practitioners={dentists} /> : back}
+            />
+            <Route
+              path="waiting/:id/edit"
+              element={write ? <WaitingEdit practitioners={dentists} /> : back}
             />
             <Route path=":id" element={<Appointment practitioners={dentists} />} />
             <Route
@@ -170,14 +181,22 @@ function Calendar({
             {periodLabel(view, days, date, preferences.language)}
           </CardTitle>
         </div>
-        {book && (
-          <Button size="sm" asChild>
-            <Link to="/appointments/new" state={prefill}>
-              <CalendarPlus aria-hidden="true" />
-              {t('appointments.new')}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/appointments/waiting">
+              <Hourglass aria-hidden="true" />
+              {t('waiting.title')}
             </Link>
           </Button>
-        )}
+          {book && (
+            <Button size="sm" asChild>
+              <Link to="/appointments/new" state={prefill}>
+                <CalendarPlus aria-hidden="true" />
+                {t('appointments.new')}
+              </Link>
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
@@ -326,28 +345,32 @@ function NewAppointment({
   const toast = useToast();
   const { preferences } = usePreferences();
   const prefill = (useLocation().state ?? {}) as NewAppointmentState;
-  const { patientId } = prefill;
-  const fetchPatient = useCallback(
-    (): Promise<PatientView | null> =>
-      patientId ? call(window.dcm.patients.get(patientId)) : Promise.resolve(null),
+  const { patientId, backTo } = prefill;
+  const fetchData = useCallback(
+    () =>
+      Promise.all([
+        patientId ? call(window.dcm.patients.get(patientId)) : null,
+        call(window.dcm.waiting.list()),
+      ]),
     [patientId],
   );
-  const [patient] = useLoader(fetchPatient);
+  const [loaded] = useLoader(fetchData);
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('appointments.new')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Ready loaded={patient}>
-          {(chosen) => (
+        <Ready loaded={loaded}>
+          {([patient, waitingList]) => (
             <AppointmentForm
               appointment={null}
-              patient={chosen}
+              patient={patient}
+              waitingList={waitingList}
               prefill={prefill}
               practitioners={practitioners}
               onCancel={() =>
-                void navigate(patientId ? `/patients/${patientId}` : '/appointments', {
+                void navigate(backTo ?? (patientId ? `/patients/${patientId}` : '/appointments'), {
                   replace: true,
                 })
               }

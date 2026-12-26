@@ -38,6 +38,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
   document_date_future: 'validation.dateFuture',
   hours_order: 'validation.hoursOrder',
   closure_range: 'validation.closureRange',
+  waiting_window: 'validation.waitingWindow',
   appointment_past_midnight: 'validation.pastMidnight',
 };
 

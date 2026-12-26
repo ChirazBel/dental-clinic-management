@@ -34,6 +34,7 @@ import type {
   OpeningView,
   PlannedClosureView,
 } from './opening';
+import type { FreeSlot, WaitingInput, WaitingUpdateInput, WaitingView } from './waiting';
 import type {
   AllergyEndReason,
   AllergyInput,
@@ -677,6 +678,22 @@ export interface DcmBridge {
       id: string,
       version: number,
       change: AppointmentStatusChange,
+      options: BookingOptions,
+    ): Promise<IpcResult<AppointmentSaveResult>>;
+  };
+  /** Patients waiting for an appointment or an earlier one. */
+  waiting: {
+    /** Urgent first, then whoever has waited longest. */
+    list(): Promise<IpcResult<WaitingView[]>>;
+    /** Patients who could be offered that time. */
+    match(slot: FreeSlot): Promise<IpcResult<WaitingView[]>>;
+    add(input: WaitingInput): Promise<IpcResult<WaitingView>>;
+    update(id: string, version: number, input: WaitingUpdateInput): Promise<IpcResult<WaitingView>>;
+    remove(id: string, version: number): Promise<IpcResult<null>>;
+    /** Books an appointment and takes the patient off the list, or neither. */
+    book(
+      id: string,
+      input: AppointmentUpdateInput,
       options: BookingOptions,
     ): Promise<IpcResult<AppointmentSaveResult>>;
   };

@@ -33,6 +33,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The **calendar** greys out closed hours and names closed days. Booking, moving or taking back an appointment while the clinic is closed is asked first, never refused.
 - Database migration `0008_opening`.
 
+### Added — Phase 3: waiting list
+- **Waiting list** for patients who want an appointment, or an earlier one: dentist, duration, preferred days and times, and priority. It is opened from the calendar or a patient file.
+- **A freed time is offered**: a cancelled appointment, and the booking form while no patient is chosen, show the waiting patients that time suits, with their phone number.
+- Booking an appointment for a patient on the list takes them off it, unless asked otherwise. The form reminds the user of an appointment the patient already has.
+- Database migration `0009_waiting_list`.
+
 ### Added — Phase 3: patient documents
 - **Documents** on the patient file: X-rays, photos and PDFs (JPEG, PNG, WebP, PDF, 25 MB at most), with a category, a title and a date. Each file is encrypted with its own key.
 - **Viewer** for images and PDFs inside the application, with zoom, under the allergy banner. Scripts and links in a PDF are never active.

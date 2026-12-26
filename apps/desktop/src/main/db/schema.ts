@@ -16,6 +16,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { ClosureReason, Weekday } from '../../shared/opening';
+import type { WaitingPriority, WaitingStatus } from '../../shared/waiting';
 
 export interface LocalDeviceTable {
   /** Always 1: this table holds exactly one row describing this installation. */
@@ -325,6 +326,25 @@ export interface AppointmentTable extends SyncColumns {
   notes: string | null;
 }
 
+export interface WaitingListEntryTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  /** The account of the dentist; null: any dentist. */
+  practitioner_id: string | null;
+  duration_minutes: number;
+  priority: WaitingPriority;
+  /** JSON array of days of the week; empty: any day. */
+  days: string;
+  /** `HH:MM` in the clinic: the whole appointment fits between the two. */
+  time_from: string | null;
+  time_to: string | null;
+  /** Administrative only: reception reads it. */
+  notes: string | null;
+  status: WaitingStatus;
+  /** The appointment that was given; null unless booked. */
+  appointment_id: string | null;
+}
+
 /** Append-only (triggers): corrections are `document_amendment` rows (services/documents.ts). */
 export interface DocumentTable extends SyncColumns {
   id: string;
@@ -384,6 +404,7 @@ export interface Database {
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
   appointment: AppointmentTable;
+  waiting_list_entry: WaitingListEntryTable;
   document: DocumentTable;
   document_amendment: DocumentAmendmentTable;
   document_file: DocumentFileTable;

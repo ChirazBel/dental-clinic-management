@@ -68,6 +68,13 @@ export const IPC_CHANNELS = {
   appointmentsUpdate: 'appointments:update',
   appointmentsSetStatus: 'appointments:set-status',
 
+  waitingList: 'waiting:list',
+  waitingMatch: 'waiting:match',
+  waitingAdd: 'waiting:add',
+  waitingUpdate: 'waiting:update',
+  waitingRemove: 'waiting:remove',
+  waitingBook: 'waiting:book',
+
   appMode: 'app:mode',
   appRestart: 'app:restart',
 

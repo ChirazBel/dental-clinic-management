@@ -125,6 +125,14 @@ const bridge: DcmBridge = {
     addClosures: (closures) => ipcRenderer.invoke(C.closuresAdd, closures),
     removeClosure: (id, version) => ipcRenderer.invoke(C.closuresRemove, id, version),
   },
+  waiting: {
+    list: () => ipcRenderer.invoke(C.waitingList),
+    match: (slot) => ipcRenderer.invoke(C.waitingMatch, slot),
+    add: (input) => ipcRenderer.invoke(C.waitingAdd, input),
+    update: (id, version, input) => ipcRenderer.invoke(C.waitingUpdate, id, version, input),
+    remove: (id, version) => ipcRenderer.invoke(C.waitingRemove, id, version),
+    book: (id, input, options) => ipcRenderer.invoke(C.waitingBook, id, input, options),
+  },
   appointments: {
     list: (query) => ipcRenderer.invoke(C.appointmentsList, query),
     get: (id) => ipcRenderer.invoke(C.appointmentsGet, id),

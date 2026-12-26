@@ -139,7 +139,7 @@ export async function listPractitioners(db: Db): Promise<PractitionerView[]> {
   return rows.map((row) => ({ id: row.id, displayName: row.display_name }));
 }
 
-async function requirePractitioner(db: Db, id: string): Promise<void> {
+export async function requirePractitioner(db: Db, id: string): Promise<void> {
   if (!(await listPractitioners(db)).some((p) => p.id === id)) {
     throw new AppointmentError('practitioner_unavailable');
   }
@@ -190,7 +190,7 @@ async function findClosed(
 }
 
 /** What the user must confirm before that time is given; null if nothing. */
-async function needsConfirmation(
+export async function needsConfirmation(
   db: Db,
   slot: Slot,
   checkOpening = true,
@@ -200,7 +200,9 @@ async function needsConfirmation(
   return overlaps.length > 0 || closed ? { status: 'confirm', overlaps, closed } : null;
 }
 
-function slotTimes(input: AppointmentUpdateData): { starts_at: string; ends_at: string } {
+export function slotTimes(
+  input: Pick<AppointmentUpdateData, 'date' | 'time' | 'durationMinutes'>,
+): { starts_at: string; ends_at: string } {
   const [year, month, day] = input.date.split('-').map(Number) as [number, number, number];
   const minutes = minutesOfDay(input.time);
   const start = zonedTime({

@@ -182,6 +182,14 @@ Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those 
 
 Closing a day changes no appointment.
 
+## 2h. Implemented tables (migration `0009_waiting_list`, Phase 3)
+
+| Table | Sync | Columns | Rules |
+|---|---|---|---|
+| `waiting_list_entry` | ⇄ field-merge | `id`, `patient_id` → `patient`, `practitioner_id` (null: any dentist; no foreign key, as in §2e), `duration_minutes`, `priority` (normal, urgent), `days` (JSON array of `mon` … `sun`; empty: any day), `time_from`, `time_to` (`HH:MM`, clinic time; null: no limit), `notes` (administrative), `status` (waiting, booked, removed), `appointment_id` → `appointment` | CHECK: `appointment_id` is set exactly when the status is `booked`. Nothing is deleted. The two times and the duration are always written together, so that a merge cannot mix two windows. Index on `status` |
+
+Two computers working offline may add the same patient twice, or book the same request twice: the database does not refuse it. The appointments of both remain, visible in the calendar.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -190,9 +198,8 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h).
 - `chair` ⇄, `appointment_type` ⇄ (duration, colour), and the columns `chair_id` and `type_id` on `appointment` (T3.13). There is no `practitioner` table: dentists are accounts with the dentist role (Q-B15).
-- `waiting_list_entry` ⇄ (T3.17): `id, patient_id, practitioner_id, preferred_days JSON, preferred_times JSON, priority, status`.
 
 ### Phase 4 — dental records
 - `tooth_condition` ⇄ (manual-review): `id, patient_id, tooth_fdi (INTEGER CHECK valid FDI), surfaces (subset of M,O,D,B,L/P,I), condition_code, recorded_at, recorded_by, superseded_by NULL`. The odontogram at time *t* = conditions recorded ≤ t not superseded by t.

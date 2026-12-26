@@ -6,8 +6,10 @@
  * - Confirmations disappear after a few seconds; errors stay until dismissed, so nobody misses
  *   one by looking away. A new notification never pushes an error out (review finding L2): only
  *   confirmations are limited, and an error already shown is not repeated.
- * - The countdown pauses while the pointer is over the notifications or focus is inside them
- *   (WCAG 2.2.1), and resumes with the time that was left.
+ * - A confirmation never blocks what it covers: clicks go through it, except on its close button.
+ *   It used to hide a form's Save button for as long as the pointer waited there.
+ * - The countdown pauses while the pointer is over an error or a close button, or focus is inside
+ *   the notifications (WCAG 2.2.1), and resumes with the time that was left.
  * - Positioned with logical properties (`end-*`): bottom-right in French and English, bottom-left
  *   in Arabic.
  * - Messages are translated strings built by the caller: never data from a patient record.
@@ -153,8 +155,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           key={item.id}
           data-testid={`toast-${tone}`}
           className={cn(
-            'pointer-events-auto flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg',
-            tone === 'error' ? 'border-destructive/40' : 'border-success/40',
+            'flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg',
+            tone === 'error' ? 'pointer-events-auto border-destructive/40' : 'border-success/40',
           )}
         >
           {tone === 'error' ? (
@@ -165,7 +167,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <p className="min-w-0 flex-1">{item.message}</p>
           <button
             type="button"
-            className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="pointer-events-auto shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             aria-label={t('toast.dismiss')}
             onClick={() => dismiss(item.id)}
           >

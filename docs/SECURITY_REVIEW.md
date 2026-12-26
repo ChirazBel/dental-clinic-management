@@ -279,6 +279,17 @@ Known limits: the original file the user picked stays where it was, unencrypted 
 | The audit log holds field names only, not the name given to a closure | `services/opening.test.ts` |
 | Public holidays are computed on the computer: no network request | `packages/shared/src/calendar/holidays.ts` |
 
+## 4l. Controls implemented in Phase 3: waiting list (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Same rights as the calendar: `appointment.read` to see it, `appointment.write` to change it. An administrator without a clinic role sees nothing, an assistant only reads | `ipc-authorization.test.ts` (generated matrix), `waiting-ui.test.tsx` |
+| The note is administrative, and the form says that reception reads it: no medical information | `waiting.ts` (shared), form hint |
+| Nothing is booked or sent by itself: a free time is only proposed, and the booking makes the checks of any appointment | `services/waiting.test.ts` |
+| The appointment and the end of the wait are saved together or not at all; a request already booked or removed is refused | `services/waiting.test.ts` |
+| An outdated change is refused; a removed request stays in the database | `services/waiting.test.ts` |
+| The audit log holds field names only | `services/waiting.test.ts` |
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

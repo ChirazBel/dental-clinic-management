@@ -1,7 +1,7 @@
-import { clinicDateKey, formatDateKey } from '@dcm/i18n';
+import { clinicDateKey, clinicTimeKey, formatDateKey } from '@dcm/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   CANCEL_REASONS,
   isEditable,
@@ -29,6 +29,7 @@ import {
   StatusBadge,
   timeRange,
 } from './display';
+import { WaitingMatches } from './waiting';
 
 export function AppointmentDetails({
   appointment: a,
@@ -44,6 +45,7 @@ export function AppointmentDetails({
   const { can } = useSession();
   const { preferences } = usePreferences();
   const toast = useToast();
+  const navigate = useNavigate();
   const now = useNow();
   const [cancelling, setCancelling] = useState(false);
   const [pending, setPending] = useState<{
@@ -81,6 +83,12 @@ export function AppointmentDetails({
     setBusy(false);
   };
 
+  const start = Date.parse(a.startsAt);
+  const slot = {
+    practitionerId: a.practitioner.id,
+    date: clinicDateKey(start),
+    time: clinicTimeKey(start),
+  };
   const next = STATUS_TRANSITIONS[a.status].filter((s) => isStatusPossibleAt(s, a.startsAt, now));
   const rows: [string, React.ReactNode][] = [
     [
@@ -179,6 +187,16 @@ export function AppointmentDetails({
             busy={busy}
             onBack={() => setCancelling(false)}
             onConfirm={(reason) => void apply({ status: 'cancelled', reason })}
+          />
+        )}
+        {write && a.status === 'cancelled' && start > now && (
+          <WaitingMatches
+            slot={slot}
+            onChoose={({ patient }) =>
+              void navigate('/appointments/new', {
+                state: { ...slot, patientId: patient.id, backTo: `/appointments/${a.id}` },
+              })
+            }
           />
         )}
       </CardContent>

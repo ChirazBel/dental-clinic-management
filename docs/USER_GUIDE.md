@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.7 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.8 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -252,5 +252,15 @@ Ouvrez le rendez-vous depuis le calendrier.
 - **Déplacer ou modifier** : possible tant que le patient n'est pas arrivé. Si vous changez la date ou l'heure d'un rendez-vous confirmé, il redevient « Prévu » : le patient doit confirmer le nouvel horaire.
 - **Statuts** : prévu, confirmé, arrivé, au fauteuil, terminé. Seules les étapes possibles sont proposées : « Arrivé » à partir du jour du rendez-vous, « Absent » une fois l'heure passée. Une erreur se corrige en revenant à l'étape précédente.
 - **Annuler le rendez-vous** demande un motif. Le rendez-vous reste dans l'historique et son horaire redevient libre. Il peut être remis à « Prévu ».
+
+### 13.4 Liste d'attente
+Pour un patient qui attend un rendez-vous, ou un rendez-vous plus tôt. Bouton **Liste d'attente** du calendrier ou du dossier du patient.
+- **Ajouter à la liste d'attente** : dentiste (ou n'importe lequel), durée, jours souhaités, heure au plus tôt et au plus tard, priorité. Sans jour coché ni heure, tout convient. La remarque est visible par l'accueil : aucune information médicale.
+- Les patients urgents sont en tête, puis ceux qui attendent depuis le plus longtemps. Un patient n'est sur la liste qu'une fois.
+- **Quand un rendez-vous est annulé**, sa page affiche les patients en attente à qui cet horaire convient, avec leur téléphone. Appelez le patient, puis **Choisir**. La même liste apparaît dans **Nouveau rendez-vous** tant qu'aucun patient n'est choisi.
+- Seuls les patients dont tout le rendez-vous tient avant le suivant du dentiste, pendant les heures d'ouverture, sont proposés. Rien n'est réservé ni envoyé automatiquement.
+- Une fois le rendez-vous enregistré, le patient quitte la liste. Décochez la case si le patient attend encore.
+- Si le patient avait déjà un autre rendez-vous, il est rappelé mais **pas annulé** : annulez-le vous-même si le nouveau le remplace.
+- **Retirer** enlève un patient de la liste sans lui donner de rendez-vous.
 
 Les fauteuils, les types de rendez-vous et le déplacement à la souris ne sont pas encore disponibles.

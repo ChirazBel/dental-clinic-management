@@ -87,6 +87,9 @@ const KNOWN = new Set([
   'document_damaged',
   'storage_full',
   'closure_not_found',
+  'waiting_entry_not_found',
+  'waiting_entry_closed',
+  'already_waiting',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

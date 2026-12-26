@@ -42,6 +42,7 @@ import {
   type ChosenDocument,
 } from '../shared/documents';
 import { ClosureListSchema, OpeningHoursSchema, OpeningQuerySchema } from '../shared/opening';
+import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   PatientCreateOptionsSchema,
@@ -128,6 +129,14 @@ import type { WriteContext } from './services/synced-write';
 import { getSecurityStatus, type SecurityProbe } from './services/security-status';
 import { getSystemStatus } from './services/system-status';
 import { getUserPreferences, setUserPreferences } from './services/user-preferences';
+import {
+  addWaiting,
+  bookWaiting,
+  listWaiting,
+  matchWaiting,
+  removeWaiting,
+  updateWaiting,
+} from './services/waiting';
 
 /**
  * What IPC handlers may use. Deliberately excludes the database key: only its protection
@@ -528,6 +537,41 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([IdInput, VersionInput, AppointmentStatusChangeSchema, BookingOptionsSchema]),
       (call, id, version, change, options) =>
         write(call, (w) => setAppointmentStatus(w, id, version, change, options)),
+    ),
+
+    // --- Waiting list (T3.17) --------------------------------------------------------------------
+    [IPC_CHANNELS.waitingList]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      none,
+      () => listWaiting(db, clock()),
+    ),
+    [IPC_CHANNELS.waitingMatch]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      z.tuple([FreeSlotSchema]),
+      (_call, slot) => matchWaiting(db, slot, clock()),
+    ),
+    [IPC_CHANNELS.waitingAdd]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([WaitingInputSchema]),
+      (call, input) => write(call, (w) => addWaiting(w, input)),
+    ),
+    [IPC_CHANNELS.waitingUpdate]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, VersionInput, WaitingUpdateSchema]),
+      (call, id, version, input) => write(call, (w) => updateWaiting(w, id, version, input)),
+    ),
+    [IPC_CHANNELS.waitingRemove]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, VersionInput]),
+      async (call, id, version) => {
+        await write(call, (w) => removeWaiting(w, id, version));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.waitingBook]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, AppointmentUpdateSchema, BookingOptionsSchema]),
+      (call, id, input, options) => write(call, (w) => bookWaiting(w, id, input, options)),
     ),
 
     // --- Patient documents (T3.6, clinical roles only) -------------------------------------------

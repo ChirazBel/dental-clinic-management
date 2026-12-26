@@ -38,6 +38,7 @@ import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { authenticate, createUser } from '../src/main/services/accounts';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
 import { addClosures, getOpening } from '../src/main/services/opening';
+import { addWaiting, listWaiting } from '../src/main/services/waiting';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
@@ -76,6 +77,8 @@ const CLOSURE = {
   reason: 'leave',
   label: 'Congé إجازة',
 } as const;
+
+const WAITING_NOTE = 'Remarque inventée ملاحظة';
 
 /** Attached to a second invented patient. */
 const DOCUMENT = syntheticPdf('Document invente');
@@ -127,6 +130,16 @@ async function create(outDir: string): Promise<void> {
         { confirmed: false },
       );
       await addClosures(w, [CLOSURE]);
+      await addWaiting(w, {
+        patientId: created.patient.id,
+        practitionerId,
+        durationMinutes: 30,
+        priority: 'urgent',
+        days: ['mon', 'fri'],
+        timeFrom: '14:00',
+        timeTo: null,
+        notes: WAITING_NOTE,
+      });
     });
     await addSyntheticDocument({ ...fixture, dataDir }, work, DOCUMENT);
     const target = join(outDir, `${process.platform}-${process.arch}`);
@@ -257,6 +270,14 @@ async function restoreOne(dir: string): Promise<void> {
       const { closures } = await getOpening(local.db, day);
       if (closures.length !== 1 || closures[0]!.label !== CLOSURE.label)
         fail(`${label}: the closed days differ`);
+      const waiting = await listWaiting(local.db, new Date());
+      if (
+        waiting.length !== 1 ||
+        waiting[0]!.notes !== WAITING_NOTE ||
+        waiting[0]!.days.join() !== 'mon,fri' ||
+        waiting[0]!.nextAppointment?.id !== appointment.id
+      )
+        fail(`${label}: the waiting list differs`);
       const { id } = await local.db.selectFrom('document').select('id').executeTakeFirstOrThrow();
       const document = await readDocument(local.db, join(work, 'documents'), id);
       if (!DOCUMENT.equals(document.bytes)) fail(`${label}: the document differs`);

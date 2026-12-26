@@ -1,5 +1,5 @@
 import { clinicDateKey, clinicTimeKey } from '@dcm/i18n';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AppointmentInputSchema,
@@ -8,20 +8,19 @@ import {
   type AppointmentView,
   type PractitionerView,
 } from '../../../../shared/appointments';
-import type { PatientNames, PatientSummary } from '../../../../shared/patients';
+import { FreeSlotSchema, type WaitingView } from '../../../../shared/waiting';
 import { Button } from '../../components/ui/button';
-import { Field, FormAlert, Input } from '../../components/ui/input';
+import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
 import { call } from '../../lib/bridge';
 import { normalizeTime, timeOfMinutes } from '../../lib/calendar';
 import { errorMessage } from '../../lib/errors';
-import { formatCalendarDate, patientNames } from '../../lib/patient-display';
-import { usePreferences } from '../../lib/preferences';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { cn } from '../../lib/utils';
 import { controlClass } from '../patients/PatientForm';
 import { BookingWarning, type BookingQuestion } from './display';
+import { PatientPicker, type ChosenPatient } from './PatientPicker';
+import { NextAppointment, WaitingMatches, WaitingPreferences } from './waiting';
 
-type ChosenPatient = PatientNames & { id: string; fileNumber: string };
 type FieldName = keyof AppointmentInput;
 
 /** What the form starts with when it is opened from the calendar or a patient file. */
@@ -31,8 +30,8 @@ export interface AppointmentPrefill {
   practitionerId?: string | null;
 }
 
-const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
-const DEFAULT_DURATION = 30;
+export const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+export const DEFAULT_DURATION = 30;
 
 const FORMAT_HINTS = {
   patientId: 'appointments.choosePatient',
@@ -44,6 +43,7 @@ export function AppointmentForm({
   appointment,
   patient: initialPatient,
   prefill = {},
+  waitingList = [],
   practitioners,
   onCancel,
   onSaved,
@@ -52,12 +52,16 @@ export function AppointmentForm({
   appointment: AppointmentView | null;
   patient: ChosenPatient | null;
   prefill?: AppointmentPrefill;
+  /** To take the patient off the list when the appointment is booked. */
+  waitingList?: WaitingView[];
   practitioners: PractitionerView[];
   onCancel(): void;
   onSaved(appointment: AppointmentView): void;
 }) {
   const { t } = useTranslation();
   const [patient, setPatient] = useState(initialPatient);
+  const [leavesList, setLeavesList] = useState(true);
+  const waiting = appointment ? undefined : waitingList.find((w) => w.patient.id === patient?.id);
   const [values, setValues] = useState(() => {
     if (appointment) {
       const start = Date.parse(appointment.startsAt);
@@ -70,11 +74,12 @@ export function AppointmentForm({
       };
     }
     const only = practitioners.length === 1 ? practitioners[0]!.id : '';
+    const asked = practitioners.find((p) => p.id === waiting?.practitioner?.id)?.id;
     return {
-      practitionerId: prefill.practitionerId ?? only,
+      practitionerId: prefill.practitionerId ?? asked ?? only,
       date: prefill.date ?? clinicDateKey(Date.now()),
       time: prefill.time ?? '',
-      durationMinutes: DEFAULT_DURATION,
+      durationMinutes: waiting?.durationMinutes ?? DEFAULT_DURATION,
       notes: '',
     };
   });
@@ -114,7 +119,9 @@ export function AppointmentForm({
       const result = await call(
         appointment
           ? window.dcm.appointments.update(appointment.id, appointment.version, fields, options)
-          : window.dcm.appointments.create({ ...fields, patientId: patient.id }, options),
+          : waiting && leavesList
+            ? window.dcm.waiting.book(waiting.id, fields, options)
+            : window.dcm.appointments.create({ ...fields, patientId: patient.id }, options),
       );
       if (result.status === 'saved') {
         onSaved(result.appointment);
@@ -140,6 +147,11 @@ export function AppointmentForm({
       displayName: appointment.practitioner.displayName ?? t('appointments.unknownPractitioner'),
     });
   }
+  const freeSlot = FreeSlotSchema.safeParse({
+    practitionerId: values.practitionerId,
+    date: values.date,
+    time: normalizeTime(values.time),
+  });
   const durations = [...new Set([...DURATIONS, values.durationMinutes])].sort((a, b) => a - b);
   const time = normalizeTime(values.time);
   const end = /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
@@ -160,9 +172,39 @@ export function AppointmentForm({
         error={fieldMessage(t, errors.patientId)}
         onChange={(chosen) => {
           setPatient(chosen);
+          setLeavesList(true);
           setQuestion(null);
         }}
       />
+      {waiting && (
+        <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-4 text-sm">
+          <p>
+            <span className="font-medium">{t('waiting.onList')}</span>{' '}
+            <WaitingPreferences entry={waiting} />
+          </p>
+          {waiting.nextAppointment && (
+            <p className="font-medium">
+              <NextAppointment entry={waiting} /> {t('waiting.cancelOther')}
+            </p>
+          )}
+          <Checkbox
+            label={t('waiting.takeOff')}
+            checked={leavesList}
+            onChange={(e) => setLeavesList(e.target.checked)}
+          />
+        </div>
+      )}
+      {!appointment && !patient && freeSlot.success && (
+        <WaitingMatches
+          slot={freeSlot.data}
+          quiet
+          onChoose={(entry) => {
+            setPatient(entry.patient);
+            setLeavesList(true);
+            set({ durationMinutes: entry.durationMinutes });
+          }}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={t('appointments.fields.practitioner')}
@@ -277,126 +319,5 @@ export function AppointmentForm({
         )}
       </div>
     </form>
-  );
-}
-
-const SEARCH_DELAY_MS = 150;
-const MAX_SUGGESTIONS = 8;
-
-/** Finds a patient of the register. Search text stays in this component. */
-function PatientPicker({
-  patient,
-  fixed,
-  error,
-  onChange,
-}: {
-  patient: ChosenPatient | null;
-  /** The patient of an existing appointment cannot be replaced by another one. */
-  fixed: boolean;
-  error: string | null;
-  onChange(patient: ChosenPatient | null): void;
-}) {
-  const { t } = useTranslation();
-  const { preferences } = usePreferences();
-  const language = preferences.language;
-  const [text, setText] = useState('');
-  const [results, setResults] = useState<PatientSummary[] | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const search = useCallback(
-    async (query: string, isCurrent: () => boolean) => {
-      try {
-        const found = await call(window.dcm.patients.search({ text: query }));
-        if (!isCurrent()) return;
-        setResults(found.patients.slice(0, MAX_SUGGESTIONS));
-        setFailure(null);
-      } catch (e) {
-        if (!isCurrent()) return;
-        setResults(null);
-        setFailure(errorMessage(t, e));
-      }
-    },
-    [t],
-  );
-  useEffect(() => {
-    if (patient || text.trim() === '') return;
-    let current = true;
-    const timer = setTimeout(() => void search(text, () => current), SEARCH_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [patient, text, search]);
-
-  if (patient) {
-    return (
-      <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="chosen-patient">
-        <span className="font-medium">{t('appointments.fields.patient')}</span>
-        <span>
-          <bdi>{patientNames(patient, language).primary}</bdi>{' '}
-          <span className="ltr-isolate text-muted-foreground">{patient.fileNumber}</span>
-        </span>
-        {!fixed && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setText('');
-              setResults(null);
-              onChange(null);
-            }}
-          >
-            {t('appointments.changePatient')}
-          </Button>
-        )}
-      </div>
-    );
-  }
-  const shown = text.trim() === '' ? null : results;
-  return (
-    <div className="flex flex-col gap-2">
-      <Field label={t('appointments.fields.patient')} hint={t('patients.searchHint')} error={error}>
-        {(props) => (
-          <Input
-            {...props}
-            type="search"
-            dir="auto"
-            autoFocus
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={100}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            // Enter in the search must not submit an unfinished form.
-            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-          />
-        )}
-      </Field>
-      {failure && <FormAlert>{failure}</FormAlert>}
-      <p role="status" className="text-sm text-muted-foreground">
-        {shown?.length === 0 && t('patients.noMatch')}
-      </p>
-      {shown && shown.length > 0 && (
-        <ul className="divide-y rounded-lg border" data-testid="patient-suggestions">
-          {shown.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="flex w-full flex-wrap items-center gap-x-3 px-3 py-2 text-start text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                onClick={() => onChange(p)}
-              >
-                <bdi className="font-medium">{patientNames(p, language).primary}</bdi>
-                <span className="ltr-isolate text-muted-foreground">{p.fileNumber}</span>
-                {p.birthDate && (
-                  <span className="text-muted-foreground">
-                    {formatCalendarDate(p.birthDate, language)}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

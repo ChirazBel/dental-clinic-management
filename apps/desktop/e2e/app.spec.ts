@@ -74,7 +74,16 @@ async function visibleWindow(app: ElectronApplication): Promise<Page> {
       { timeout: 20_000 },
     )
     .toBe(true);
+  // Playwright's clicks and keys are not system input: on a machine nobody touches, the session
+  // would lock by itself five minutes after the start of the run.
+  await setSystemIdleSeconds(app, 0);
   return window;
+}
+
+async function setSystemIdleSeconds(app: ElectronApplication, seconds: number): Promise<void> {
+  await app.evaluate(({ powerMonitor }, idle) => {
+    powerMonitor.getSystemIdleTime = () => idle;
+  }, seconds);
 }
 
 /**
@@ -350,7 +359,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0008_opening');
+  await expect(status).toContainText('0009_waiting_list');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -411,6 +420,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'setup',
       'system',
       'users',
+      'waiting',
     ],
   });
 
@@ -608,7 +618,7 @@ test('runs setup in Arabic RTL, and the login screen stays Arabic after a restar
   await app.close();
 });
 
-test('locks on the OS lock screen and only the same user can unlock', async () => {
+test('locks on the OS lock screen and after inactivity; only the same user can unlock', async () => {
   const app = await launch(dataDir);
   const window = await visibleWindow(app);
   await completeSetup(window);
@@ -646,6 +656,13 @@ test('locks on the OS lock screen and only the same user can unlock', async () =
   await window.locator('input[type="password"]').fill(ADMIN.password);
   await window.locator('main form button[type="submit"]').click();
   await expect(window.getByTestId('device-id')).toBeVisible();
+
+  // Five minutes without system input; checked every 15 seconds.
+  await setSystemIdleSeconds(app, 5 * 60);
+  await expect(window.getByRole('heading', { level: 1 })).toHaveText('Session verrouillée', {
+    timeout: 20_000,
+  });
+  await expect(window.getByTestId('device-id')).toHaveCount(0);
   await app.close();
 });
 
@@ -1269,6 +1286,81 @@ test('sets opening hours and closed days, and asks before booking outside them',
   await window.locator('input[type="date"]').fill(`${year}-05-01`);
   await expect(grid.getByRole('heading', { name: /عيد الشغل/ })).toBeVisible();
   await window.screenshot({ path: `test-results/calendar-closed-ar-${process.platform}.png` });
+  await app.close();
+});
+
+test('offers the time of a cancelled appointment to a patient of the waiting list', async () => {
+  const app = await launch(dataDir);
+  const window = await visibleWindow(app);
+  await completeSetup(window);
+  const register = async (firstName: string, phone: string) => {
+    await window.locator('a[href="#/patients"]').click();
+    await window.getByRole('link', { name: 'Nouveau patient' }).click();
+    await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+    await window.getByLabel('Prénom', { exact: true }).fill(firstName);
+    await window.getByLabel('Téléphone', { exact: true }).fill(phone);
+    await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+    const file = window.getByTestId('patient-file');
+    await expect(file).toContainText(firstName);
+    return file;
+  };
+
+  // Zoé waits, from the patient file: afternoons only.
+  const zoe = await register('Zoé', '98 000 111');
+  await zoe.getByRole('link', { name: "Liste d'attente" }).click();
+  const request = window.getByRole('form', { name: "Ajouter à la liste d'attente" });
+  await expect(request.getByTestId('chosen-patient')).toContainText('Zoé');
+  await request.getByLabel('Durée').selectOption('45');
+  await request.getByLabel('Au plus tôt').fill('14h');
+  await request.getByLabel('Priorité').selectOption('urgent');
+  await window.screenshot({ path: `test-results/waiting-form-fr-${process.platform}.png` });
+  // The confirmation of the patient file is shown over this button: a click reaches the button.
+  // Clicked by position, as a person does: locator.click() would wait for a clear view.
+  const save = request.getByRole('button', { name: 'Enregistrer' });
+  await save.scrollIntoViewIfNeeded();
+  const box = (await save.boundingBox())!;
+  await window.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const list = window.getByTestId('waiting-list');
+  await expect(list.getByRole('listitem')).toContainText('à partir de 14:00');
+
+  // Ali books an afternoon, then cancels.
+  const ali = await register('Ali', '98 000 222');
+  await ali.getByRole('link', { name: 'Nouveau rendez-vous' }).click();
+  const form = window.getByRole('form', { name: 'Nouveau rendez-vous' });
+  const year = new Date().getFullYear() + 1;
+  await form.getByLabel('Date').fill(`${year}-03-02`);
+  await form.getByLabel('Heure').fill('15:00');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  const grid = window.getByTestId('time-grid');
+  await grid.getByRole('link', { name: /Ben Exemple Ali/ }).click();
+  const details = window.getByTestId('appointment');
+  await details.getByRole('button', { name: 'Annuler le rendez-vous' }).click();
+  await details.getByLabel("Motif de l'annulation").selectOption('patient');
+  await details.getByRole('button', { name: 'Annuler le rendez-vous' }).click();
+  const matches = details.getByTestId('waiting-matches');
+  await expect(matches).toContainText('Ben Exemple Zoé');
+  await window.screenshot({ path: `test-results/waiting-match-fr-${process.platform}.png` });
+  await matches.getByRole('button', { name: 'Choisir Ben Exemple Zoé' }).click();
+
+  // The freed time is given to Zoé, who leaves the list.
+  await expect(form.getByLabel('Heure')).toHaveValue('15:00');
+  await expect(form.getByLabel('Durée')).toHaveValue('45');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  await expect(grid.getByRole('link', { name: /^15:00–15:45, Ben Exemple Zoé/ })).toBeVisible();
+  await window.getByRole('link', { name: "Liste d'attente" }).click();
+  await expect(list).toContainText("Personne n'attend.");
+
+  // Back on the list for an earlier time, in Arabic.
+  await list.getByRole('link', { name: "Ajouter à la liste d'attente" }).click();
+  await request.getByRole('searchbox').fill('Zoé');
+  await request.getByRole('button', { name: /Ben Exemple Zoé/ }).click();
+  await request.getByLabel('lundi').check();
+  await request.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(list).toContainText('Prochain rendez-vous déjà pris');
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(list).toContainText('الاثنين');
+  await window.screenshot({ path: `test-results/waiting-ar-${process.platform}.png` });
   await app.close();
 });
 

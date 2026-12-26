@@ -159,7 +159,10 @@
       "document_missing": "Le fichier de ce document n'est pas sur cet ordinateur. Une sauvegarde plus ancienne peut le contenir.",
       "document_damaged": "Le fichier de ce document est endommagé et n'est pas affiché. Une sauvegarde plus ancienne peut le contenir.",
       "storage_full": "Le disque est plein : le document n'a pas été enregistré.",
-      "closure_not_found": "Cette fermeture a déjà été retirée."
+      "closure_not_found": "Cette fermeture a déjà été retirée.",
+      "waiting_entry_not_found": "Cette demande n'est plus sur la liste d'attente.",
+      "waiting_entry_closed": "Un rendez-vous a déjà été donné pour cette demande, ou elle a été retirée de la liste d'attente.",
+      "already_waiting": "Ce patient est déjà sur la liste d'attente : modifiez sa demande."
     }
   },
   "admin": {
@@ -481,7 +484,8 @@
     "pastMidnight": "Le rendez-vous doit se terminer avant minuit.",
     "dateFuture": "Cette date est dans le futur.",
     "hoursOrder": "Indiquez l'ouverture et la fermeture, dans l'ordre, par exemple 8:30 et 18:00. Une pause a un début et une fin.",
-    "closureRange": "Le dernier jour doit suivre le premier, un an plus tard au maximum."
+    "closureRange": "Le dernier jour doit suivre le premier, un an plus tard au maximum.",
+    "waitingWindow": "Le rendez-vous ne tient pas entre ces deux heures."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -589,7 +593,8 @@
       "allergy": "Allergie",
       "document_amendment": "Correction de document",
       "clinic_hours": "Horaires d'ouverture",
-      "clinic_closure": "Jour de fermeture"
+      "clinic_closure": "Jour de fermeture",
+      "waiting_list_entry": "Demande de rendez-vous (liste d'attente)"
     },
     "operations": {
       "create": "création",
@@ -1148,5 +1153,52 @@
     "booked_many": "{{count}} rendez-vous à venir sont déjà pris : prévenez l'accueil.",
     "booked_other": "{{count}} rendez-vous à venir sont déjà pris : prévenez l'accueil.",
     "saveHours": "Enregistrer les horaires"
+  },
+  "waiting": {
+    "title": "Liste d'attente",
+    "description": "Patients qui attendent un rendez-vous, ou un rendez-vous plus tôt. Les urgents d'abord, puis les plus anciens.",
+    "add": "Ajouter à la liste d'attente",
+    "edit": "Modifier la demande",
+    "saved": "Liste d'attente enregistrée.",
+    "removed": "Patient retiré de la liste d'attente.",
+    "empty": "Personne n'attend.",
+    "count_one": "{{count}} patient en attente",
+    "count_many": "{{count}} patients en attente",
+    "count_other": "{{count}} patients en attente",
+    "since": "En attente depuis le {{date}}",
+    "next": "Prochain rendez-vous déjà pris : {{date}}, {{time}}.",
+    "book": "Donner un rendez-vous",
+    "bookNamed": "Donner un rendez-vous à {{name}}",
+    "editNamed": "Modifier la demande de {{name}}",
+    "remove": "Retirer",
+    "removeNamed": "Retirer {{name}} de la liste d'attente",
+    "confirmRemove": "Retirer de la liste ?",
+    "anyPractitioner": "N'importe quel dentiste",
+    "anyDay": "tous les jours",
+    "anyTime": "toute heure",
+    "between": "entre {{from}} et {{to}}",
+    "after": "à partir de {{from}}",
+    "before": "jusqu'à {{to}}",
+    "onList": "Ce patient est sur la liste d'attente :",
+    "takeOff": "Retirer de la liste d'attente une fois le rendez-vous enregistré",
+    "matches": "Patients en attente à qui cet horaire convient",
+    "matchesHint": "Appelez le patient avant d'enregistrer le rendez-vous.",
+    "noMatch": "Cet horaire ne convient à aucun patient de la liste d'attente.",
+    "choose": "Choisir",
+    "chooseNamed": "Choisir {{name}}",
+    "daysHint": "Ne cochez rien si tous les jours conviennent.",
+    "timeHint": "Par exemple 9:30 ou 14:00. Laissez vide s'il n'y a pas de limite.",
+    "priorityHint": "Les patients urgents sont proposés en premier.",
+    "fields": {
+      "days": "Jours souhaités",
+      "timeFrom": "Au plus tôt",
+      "timeTo": "Rendez-vous terminé avant",
+      "priority": "Priorité"
+    },
+    "priorities": {
+      "normal": "Normale",
+      "urgent": "Urgent"
+    },
+    "cancelOther": "Pensez à l'annuler si le nouveau le remplace."
   }
 }

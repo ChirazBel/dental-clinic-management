@@ -75,6 +75,7 @@ describe('backup and restore IPC', () => {
       guard,
       clock,
       backup,
+      documentsDir: join(dataDir, 'documents'),
       security: testSecurityProbe(),
     });
     const dispatch = createIpcDispatcher(routes, NULL_DIAGNOSTIC_LOG, guard, {
@@ -96,6 +97,7 @@ describe('backup and restore IPC', () => {
       dataDir,
       keyHex,
       backup,
+      documentsDir: join(dataDir, 'documents'),
       call,
       value,
       responses,
@@ -325,6 +327,7 @@ describe('backup and restore IPC', () => {
       dialogs: {
         chooseFolder: () => Promise.resolve(null),
         chooseBackupFile: () => Promise.resolve(join(dest, readdirSync(dest)[0]!)),
+        chooseDocument: () => Promise.resolve(null),
       },
       mode,
       restart: () => (restarts += 1),

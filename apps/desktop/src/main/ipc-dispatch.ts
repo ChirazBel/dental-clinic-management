@@ -211,7 +211,8 @@ function domainError(error: unknown): { code: string; issues?: string[] } | null
       error.name === 'BackupError' ||
       error.name === 'RestoreError' ||
       error.name === 'PatientError' ||
-      error.name === 'AppointmentError') &&
+      error.name === 'AppointmentError' ||
+      error.name === 'DocumentError') &&
     'code' in error &&
     typeof error.code === 'string'
   ) {

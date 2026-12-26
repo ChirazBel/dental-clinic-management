@@ -77,6 +77,15 @@ const KNOWN = new Set([
   'practitioner_unavailable',
   'status_not_allowed',
   'status_too_early',
+  'document_unreadable',
+  'document_type',
+  'document_too_large',
+  'document_exists',
+  'document_not_found',
+  'document_withdrawn',
+  'document_missing',
+  'document_damaged',
+  'storage_full',
 ]);
 
 /** Translated message for an error code returned inside a successful result (backup runs). */

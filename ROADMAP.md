@@ -6,7 +6,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 |---|---|---|
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
 | 2 | Authentication, RBAC, per-user preferences, backups, settings | ✅ merged (PRs #2 to #5); T2.31 (Intel macOS package) still blocks any release |
-| 3 | Patients, documents, appointments | 🟡 patient register, medical history and allergies, appointments and calendar (T3.1 to T3.5) |
+| 3 | Patients, documents, appointments | 🟡 patient register, medical history and allergies, appointments and calendar, documents (T3.1 to T3.6) |
 | 4 | Dental records and odontogram | ⬜ |
 | 5 | Invoices, payments, finance | ⬜ |
 | 6 | Synchronisation and conflict management | ⬜ |
@@ -42,6 +42,7 @@ Delivered so far:
 - **Medical history and allergies** (T3.4): versioned questionnaire, allergies with severity, and a permanent banner on the patient file for clinical roles.
 - **Backups in the background** (T3.12): the snapshot and its check no longer freeze the window, which documents and years of history need.
 - **Appointments** (T3.5): day, week and month calendar per dentist, booking, moving, cancelling and visit statuses, with a warning before double-booking. Chairs, appointment types and drag and drop remain (T3.13).
+- **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores. Backups that do not copy every document each time remain (T3.15).
 
 Full scope:
 Patient registration/edit with validation, Arabic/Latin names, file numbers (Q-B1), medical history versioning, allergies banner, encrypted document storage, FTS search with Arabic/Latin normalisation, visit history; calendar day/week/month, appointment CRUD and statuses, drag-and-drop, waiting list, opening hours and holidays, reminder lists.

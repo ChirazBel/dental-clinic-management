@@ -4,7 +4,8 @@
  *
  * A restore never touches the live database while it is open. It prepares, in
  * `<data>/restore/<id>/`, a complete replacement: the restored, migrated and checked database
- * (`clinic.db`, encrypted with a new key) and its OS-protected key file (`keystore.json`). It then
+ * (`clinic.db`, encrypted with a new key), its OS-protected key file (`keystore.json`) and the
+ * encrypted patient documents (`documents/`, absent if there are none). It then
  * writes `<data>/restore/journal.json` in state `staged`. At the next start, before the database
  * is opened, `applyPendingRestore` performs the swap step by step, recording each step in the
  * journal first so that a crash at any point resumes or rolls back:
@@ -40,12 +41,19 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { DOCUMENTS_DIR } from '../documents/store';
 
 export const DB_FILE = 'clinic.db';
 export const KEY_FILE = 'keystore.json';
-/** Every file of the live installation that a restore replaces. */
-export const LIVE_FILES = [DB_FILE, `${DB_FILE}-wal`, `${DB_FILE}-shm`, KEY_FILE] as const;
-/** The files a staged restore provides. */
+/** Every file (and the documents folder) of the live installation that a restore replaces. */
+export const LIVE_FILES = [
+  DB_FILE,
+  `${DB_FILE}-wal`,
+  `${DB_FILE}-shm`,
+  KEY_FILE,
+  DOCUMENTS_DIR,
+] as const;
+/** What a staged restore must provide. */
 export const STAGED_FILES = [DB_FILE, KEY_FILE] as const;
 
 export type RestoreEntryPoint = 'setup' | 'admin' | 'recovery';
@@ -197,7 +205,7 @@ export async function applyPendingRestore(
     step({ state: 'moving_in' });
   }
   if (journal.state === 'moving_in') {
-    for (const f of STAGED_FILES) {
+    for (const f of [...STAGED_FILES, DOCUMENTS_DIR]) {
       if (existsSync(join(staging, f))) move(join(staging, f), join(dataDir, f));
     }
     fsyncPath(dataDir);
@@ -221,12 +229,12 @@ export async function applyPendingRestore(
   const moved = new Set(journal.moved ?? []);
   for (const f of LIVE_FILES) {
     if (existsSync(join(pre, f))) {
-      rmSync(join(dataDir, f), { force: true });
+      rmSync(join(dataDir, f), { recursive: true, force: true });
       move(join(pre, f), join(dataDir, f));
     }
   }
   for (const f of LIVE_FILES) {
-    if (!moved.has(f)) rmSync(join(dataDir, f), { force: true });
+    if (!moved.has(f)) rmSync(join(dataDir, f), { recursive: true, force: true });
   }
   fsyncPath(dataDir);
   rmSync(staging, { recursive: true, force: true });

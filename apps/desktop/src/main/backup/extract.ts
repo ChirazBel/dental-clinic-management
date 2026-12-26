@@ -1,11 +1,13 @@
 /**
  * Full verification of a backup file: authenticate every byte, extract the database snapshot to
  * a work directory (it stays encrypted under its snapshot key), open it, run integrity_check and
- * compare it with the manifest. Used after every backup and before every restore.
+ * compare it with the manifest. Every document in the backup must be one the database describes,
+ * byte for byte. Used after every backup and before every restore.
  */
 import { rmSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { documentFileName, DOCUMENTS_DIR } from '../documents/store';
 import { inlineDatabaseTasks, type DatabaseTasks } from './database-tasks';
 import {
   BackupFormatError,
@@ -23,6 +25,10 @@ export interface ExtractedBackup {
   /** The snapshot file, encrypted with `manifest.snapshot_key`. */
   snapshotFile: string;
 }
+
+/** Name of the part of a backup that holds the encrypted file of a document. */
+export const documentPart = (id: string) => `${DOCUMENTS_DIR}/${documentFileName(id)}`;
+const DOCUMENT_PART_RE = /^documents\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.dcmdoc)$/;
 
 class FileSink implements PartSink {
   private handle: Promise<FileHandle>;
@@ -48,25 +54,33 @@ class FileSink implements PartSink {
 
 /**
  * Throws BackupFormatError: format codes for the container, `invalid_content` when the snapshot
- * does not match its manifest or fails integrity_check. On failure the extracted file is removed.
+ * or the documents do not match the manifest, or integrity_check fails. On failure the extracted
+ * snapshot is removed. `documentsDir`: existing folder that receives the documents, which are
+ * otherwise only checked; the caller removes it on failure.
  */
 export async function extractBackup(
   file: string,
   bmk: Buffer,
   workDir: string,
   tasks: DatabaseTasks = inlineDatabaseTasks,
+  documentsDir: string | null = null,
 ): Promise<ExtractedBackup> {
   const snapshotFile = join(workDir, 'snapshot.db');
-  let sink: FileSink | null = null;
+  let snapshot: FileSink | null = null;
+  let current: FileSink | null = null;
   try {
     const { header, manifest } = await readBackupFile(file, bmk, {
       onPart: (info) => {
-        if (info.name !== SNAPSHOT_PART || sink) return null;
-        sink = new FileSink(snapshotFile);
-        return sink;
+        if (info.name === SNAPSHOT_PART && !snapshot) {
+          return (current = snapshot = new FileSink(snapshotFile));
+        }
+        // The file name is a fixed pattern (a document id): never a path from the backup.
+        const document = DOCUMENT_PART_RE.exec(info.name)?.[1];
+        if (!document || !documentsDir) return null;
+        return (current = new FileSink(join(documentsDir, document)));
       },
     });
-    if (!sink || !manifest.parts.some((p) => p.name === SNAPSHOT_PART)) {
+    if (!snapshot || !manifest.parts.some((p) => p.name === SNAPSHOT_PART)) {
       throw new BackupFormatError('invalid_content');
     }
     let contents: SnapshotContents;
@@ -88,9 +102,18 @@ export async function extractBackup(
     if (JSON.stringify(contents.heads) !== JSON.stringify(sortHeads(manifest.audit.heads))) {
       throw new BackupFormatError('invalid_content');
     }
+    // One that is absent was already missing or damaged when the backup was made, which was said
+    // then (`missing_documents`); it is no reason to refuse everything else.
+    const described = new Map(contents.documents.map((d) => [documentPart(d.id), d]));
+    for (const part of manifest.parts.filter((p) => p.name.startsWith(`${DOCUMENTS_DIR}/`))) {
+      const document = described.get(part.name);
+      if (document?.size !== part.size || document.sha256 !== part.sha256) {
+        throw new BackupFormatError('invalid_content');
+      }
+    }
     return { header, manifest, snapshotFile };
   } catch (error) {
-    await (sink as FileSink | null)?.abort();
+    await (current as FileSink | null)?.abort();
     rmSync(snapshotFile, { force: true });
     throw error;
   }

@@ -24,11 +24,12 @@ import { uuidv7 } from '@dcm/shared';
 import type Sqlite from 'better-sqlite3-multiple-ciphers';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { BackupKind, BackupStatus, Database } from '../db/schema';
+import { documentFileName, DOCUMENTS_DIR, intactFiles, type StoredFile } from '../documents/store';
 import { KdfParamsSchema, WrappedKeySchema } from '../security/recovery-code';
 import { appendAudit, type AuditInput } from '../services/audit';
 import type { DeviceContext } from '../services/device';
 import { DatabaseTaskError, inlineDatabaseTasks, type DatabaseTasks } from './database-tasks';
-import { extractBackup } from './extract';
+import { documentPart, extractBackup } from './extract';
 import { anchorsDigest } from './audit-integrity';
 import {
   BACKUP_EXTENSION,
@@ -111,6 +112,8 @@ export interface BackupRecordView {
   size: number | null;
   errorCode: string | null;
   verifiedAt: string | null;
+  /** Documents that were missing or damaged on this computer, so not in the backup. */
+  missingDocuments: number;
 }
 
 export interface RunResult {
@@ -118,12 +121,15 @@ export interface RunResult {
   backupId: string;
   status: 'verified' | 'failed';
   errorCode: BackupErrorCode | null;
+  missingDocuments: number;
 }
 
 export interface BackupOverview {
   destinations: number;
   availableDestinations: number;
   lastVerifiedAt: string | null;
+  /** Documents missing from that last verified backup. */
+  missingDocuments: number;
   lastAttempt: { at: string; status: BackupStatus; errorCode: string | null } | null;
   /** Last verified backup made with the current recovery key (null if none since a rotation). */
   lastVerifiedWithCurrentKeyAt: string | null;
@@ -480,6 +486,15 @@ export class BackupService {
       } catch (error) {
         snapshotError = errorCodeOf(error);
       }
+      // Documents are never changed once written, and each one is complete before the database
+      // refers to it: those of the snapshot can be read while the clinic keeps working. A file
+      // missing or damaged here must not prevent everything else from being saved: the backup is
+      // made without it, and says so.
+      const documentsDir = join(this.deps.dataDir, DOCUMENTS_DIR);
+      const documents: StoredFile[] = snapshot
+        ? await intactFiles(documentsDir, snapshot.documents)
+        : [];
+      const missingDocuments = (snapshot?.documents.length ?? 0) - documents.length;
       for (const dest of destinations) {
         const startedAt = this.now();
         const backupId = uuidv7(startedAt.getTime());
@@ -515,7 +530,14 @@ export class BackupService {
             created_at: startedAt.toISOString(),
             schema_version: snapshot.schemaVersion,
             snapshot_key: snapshot.snapshotKey,
-            parts: [{ name: SNAPSHOT_PART, size: snapshot.size, sha256: snapshot.sha256 }],
+            parts: [
+              { name: SNAPSHOT_PART, size: snapshot.size, sha256: snapshot.sha256 },
+              ...documents.map((d) => ({
+                name: documentPart(d.id),
+                size: d.size,
+                sha256: d.sha256,
+              })),
+            ],
             tables: snapshot.tables,
             audit: snapshot.audit,
           };
@@ -545,6 +567,14 @@ export class BackupService {
                 size: snapshot.size,
                 read: () => createReadStream(snapshotFile) as AsyncIterable<Buffer>,
               },
+              ...documents.map((d) => ({
+                name: documentPart(d.id),
+                size: d.size,
+                read: () =>
+                  createReadStream(
+                    join(documentsDir, documentFileName(d.id)),
+                  ) as AsyncIterable<Buffer>,
+              })),
             ],
           });
           manifestBytes.fill(0);
@@ -562,6 +592,7 @@ export class BackupService {
                 verified_at: completedAt,
                 size: written.size,
                 sha256: written.sha256,
+                missing_documents: missingDocuments,
               })
               .where('id', '=', backupId)
               .execute();
@@ -577,12 +608,19 @@ export class BackupService {
                 key_id: key.key_id,
                 schema_version: snapshot.schemaVersion,
                 audit_valid: snapshot.audit.valid,
+                missing_documents: missingDocuments,
                 // Pins this backup's anchors in the hash chain (T2.10; never shown).
                 anchors_sha256: anchorsDigest(snapshot.audit.heads),
               },
             });
           });
-          results.push({ destinationId: dest.id, backupId, status: 'verified', errorCode: null });
+          results.push({
+            destinationId: dest.id,
+            backupId,
+            status: 'verified',
+            errorCode: null,
+            missingDocuments,
+          });
           if (input.kind === 'scheduled') await this.applyRetention(dest.id, dest.path);
         } catch (error) {
           const code = errorCodeOf(error);
@@ -601,7 +639,13 @@ export class BackupService {
               details: { destination_id: dest.id, kind: input.kind, error_code: code },
             });
           });
-          results.push({ destinationId: dest.id, backupId, status: 'failed', errorCode: code });
+          results.push({
+            destinationId: dest.id,
+            backupId,
+            status: 'failed',
+            errorCode: code,
+            missingDocuments: 0,
+          });
         }
       }
       return results;
@@ -823,6 +867,7 @@ export class BackupService {
       size: r.size,
       errorCode: r.error_code,
       verifiedAt: r.verified_at,
+      missingDocuments: r.missing_documents,
     }));
   }
 
@@ -830,7 +875,7 @@ export class BackupService {
     const destinations = await this.listDestinations();
     const lastVerified = await this.db
       .selectFrom('backup_record')
-      .select(['completed_at', 'key_id'])
+      .select(['completed_at', 'key_id', 'missing_documents'])
       .where('status', '=', 'verified')
       .orderBy('completed_at', 'desc')
       .executeTakeFirst();
@@ -854,6 +899,7 @@ export class BackupService {
       destinations: destinations.length,
       availableDestinations: destinations.filter((d) => d.available).length,
       lastVerifiedAt: lastVerified?.completed_at ?? null,
+      missingDocuments: lastVerified?.missing_documents ?? 0,
       lastAttempt: last
         ? { at: last.started_at, status: last.status, errorCode: last.error_code }
         : null,

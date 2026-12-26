@@ -36,7 +36,8 @@ export const BACKUP_EXTENSION = '.dcmbackup';
 export const BACKUP_FILE_RE = /^dcm-backup-\d{8}T\d{6}Z-[0-9a-f]{8}\.dcmbackup$/;
 const TAG_LENGTH = 16;
 const MAX_HEADER_LENGTH = 64 * 1024;
-const MAX_MANIFEST_LENGTH = 1024 * 1024;
+/** Room for the maximum number of parts (about 170 bytes each), one per patient document. */
+const MAX_MANIFEST_LENGTH = 32 * 1024 * 1024;
 export const MANIFEST_PART = 'manifest.json';
 
 export type BackupFormatErrorCode =

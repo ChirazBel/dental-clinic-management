@@ -33,6 +33,8 @@ export interface NativeDialogs {
   chooseFolder(ownerId: number): Promise<string | null>;
   /** File picker for a `.dcmbackup` file; null when cancelled. */
   chooseBackupFile(ownerId: number): Promise<string | null>;
+  /** File picker for a patient document; null when cancelled. */
+  chooseDocument(ownerId: number): Promise<string | null>;
 }
 
 /** Application mode, shared by the route tables and the main process. */
@@ -91,6 +93,11 @@ export class FileHandles {
     const entry = this.handles.get(handle);
     if (!entry || entry.ownerId !== ownerId) throw new DomainError('file_not_found');
     return entry.path;
+  }
+
+  /** Forgets a file once it has been used. */
+  release(handle: string): void {
+    this.handles.delete(handle);
   }
 }
 

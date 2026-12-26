@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.5 — phase 3 en cours : dossiers des patients avec antécédents médicaux et allergies (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.6 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -181,7 +181,7 @@ Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_
 
 ## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies) sont décrits au §12 et les rendez-vous au §13. Les autres modules de gestion (dossiers dentaires, finances, documents, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies, documents) sont décrits au §12 et les rendez-vous au §13. Les autres modules de gestion (dossiers dentaires, finances, ordonnances et certificats, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
 
 ## 12. Patients
 
@@ -212,6 +212,14 @@ Le bandeau est une aide : l'application ne compare pas les ordonnances aux aller
 
 ### 12.5 Antécédents médicaux (dentiste et assistant(e))
 **Remplir le questionnaire** ou **Mettre à jour** ouvre les questions avec les dernières réponses. Laissez « Non demandé » si la question n'a pas été posée. Chaque enregistrement crée une nouvelle version datée, avec le nom de son auteur ; les **Versions précédentes** restent consultables. L'assistant(e) ne peut modifier que si l'administrateur a activé cette option. L'accueil ne voit ni les antécédents ni les allergies.
+
+### 12.6 Documents (dentiste et assistant(e))
+Radiographies, photos et PDF du patient, en bas de son dossier. L'accueil ne les voit pas.
+- **Ajouter un document** : choisissez le fichier (JPEG, PNG, WebP ou PDF, 25 Mo au maximum), puis sa catégorie. Le titre et la date sont facultatifs. Les fichiers DICOM ne sont pas acceptés : exportez-les en image depuis le logiciel de radiologie.
+- Le document est copié et chiffré. **Le fichier d'origine reste où il était, non chiffré** : supprimez-le s'il n'est plus utile.
+- Cliquez sur le nom d'un document pour l'afficher ; les loupes changent la taille. Un PDF protégé par un mot de passe ne peut pas être affiché.
+- **Corriger** change la catégorie, le titre ou la date. **Retirer** marque un document ajouté par erreur : il reste visible, barré, avec le motif.
+- Les documents font partie des sauvegardes. Si le message « Documents absents ou endommagés sur cet ordinateur » apparaît après une sauvegarde, **gardez les sauvegardes plus anciennes** : elles peuvent contenir ces documents. Prévoyez un disque de sauvegarde assez grand : chaque sauvegarde contient tous les documents.
 
 ## 13. Rendez-vous
 

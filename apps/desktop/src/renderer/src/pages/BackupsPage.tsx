@@ -235,6 +235,11 @@ function RunNowCard({
                   label: labelOf(r.destinationId),
                   reason: codeMessage(t, r.errorCode),
                 })}
+            {r.missingDocuments > 0 && (
+              <span className="block text-destructive">
+                {t('backups.missingDocuments', { n: r.missingDocuments })}
+              </span>
+            )}
           </p>
         ))}
         {error && <FormAlert>{error}</FormAlert>}
@@ -380,6 +385,11 @@ function HistoryCard({
                       {r.status === 'failed' && r.errorCode && (
                         <span className="block text-xs text-muted-foreground">
                           {codeMessage(t, r.errorCode)}
+                        </span>
+                      )}
+                      {r.missingDocuments > 0 && (
+                        <span className="block max-w-72 text-xs text-destructive">
+                          {t('backups.missingDocuments', { n: r.missingDocuments })}
                         </span>
                       )}
                     </td>

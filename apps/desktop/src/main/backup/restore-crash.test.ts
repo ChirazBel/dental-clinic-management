@@ -8,6 +8,7 @@ import { loadOrCreateDatabaseKey, writeProtectedKeyFile } from '../security/keys
 import { verifyAuditChain } from '../services/audit';
 import { createClinicFixture } from '../test-fixtures/clinic-fixture';
 import { killedAt } from '../test-fixtures/kill-self';
+import { addSyntheticDocument } from '../test-fixtures/add-document';
 import { fakeOs, useTempDir } from '../test-utils';
 import { BackupService } from './backup-service';
 import { verifyInstallation } from './installation';
@@ -29,7 +30,8 @@ describe('S17: restore interrupted by a process kill', () => {
     const keyHex = randomBytes(32).toString('hex');
     await writeProtectedKeyFile({ file: join(dataDir, 'keystore.json'), hex: keyHex, ...access });
     const f = await createClinicFixture(dataDir, keyHex);
-    return { ...f, dataDir };
+    const { documentId } = await addSyntheticDocument({ ...f, dataDir }, tempDir());
+    return { ...f, dataDir, documentId };
   }
 
   async function staged() {
@@ -61,6 +63,9 @@ describe('S17: restore interrupted by a process kill', () => {
     });
     return { source, target };
   }
+
+  /** The documents always belong to the database next to them. */
+  const documentsIn = (dataDir: string) => readdirSync(join(dataDir, 'documents'));
 
   async function clinicOf(dataDir: string): Promise<string> {
     const key = await loadOrCreateDatabaseKey({
@@ -95,6 +100,7 @@ describe('S17: restore interrupted by a process kill', () => {
       });
       expect(next.outcome).toBe(state === 'done' ? 'finalized' : 'applied');
       expect(await clinicOf(target.dataDir)).toBe(source.clinicId);
+      expect(documentsIn(target.dataDir)).toEqual([`${source.documentId}.dcmdoc`]);
     },
     60_000,
   );
@@ -108,6 +114,7 @@ describe('S17: restore interrupted by a process kill', () => {
         verify: () => verifyInstallation(target.dataDir, access),
       });
       expect(await clinicOf(target.dataDir)).toBe(target.clinicId);
+      expect(documentsIn(target.dataDir)).toEqual([`${target.documentId}.dcmdoc`]);
     },
     60_000,
   );

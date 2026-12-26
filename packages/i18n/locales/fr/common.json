@@ -12,7 +12,7 @@
     "dentalRecords": "Dossiers dentaires",
     "finance": "Finances",
     "inventory": "Stock",
-    "documents": "Documents",
+    "documents": "Ordonnances",
     "administration": "Administration",
     "settings": "Paramètres",
     "backups": "Sauvegardes",
@@ -149,7 +149,16 @@
       "appointment_not_editable": "Ce rendez-vous a commencé ou est terminé : il ne peut plus être déplacé.",
       "practitioner_unavailable": "Ce dentiste ne peut pas recevoir de rendez-vous. Choisissez-en un autre.",
       "status_not_allowed": "Ce changement de statut n'est pas possible.",
-      "status_too_early": "Il est trop tôt pour ce statut."
+      "status_too_early": "Il est trop tôt pour ce statut.",
+      "document_unreadable": "Ce fichier ne peut pas être lu.",
+      "document_type": "Type de fichier non accepté : choisissez une image JPEG, PNG ou WebP, ou un PDF.",
+      "document_too_large": "Fichier trop volumineux : 25 Mo au maximum.",
+      "document_exists": "Ce fichier est déjà dans le dossier de ce patient.",
+      "document_not_found": "Document introuvable.",
+      "document_withdrawn": "Ce document a été retiré : il ne peut plus être modifié.",
+      "document_missing": "Le fichier de ce document n'est pas sur cet ordinateur. Une sauvegarde plus ancienne peut le contenir.",
+      "document_damaged": "Le fichier de ce document est endommagé et n'est pas affiché. Une sauvegarde plus ancienne peut le contenir.",
+      "storage_full": "Le disque est plein : le document n'a pas été enregistré."
     }
   },
   "admin": {
@@ -283,7 +292,8 @@
       "stale": "Dernière sauvegarde vérifiée le {{date}} : trop ancienne.",
       "last_failed": "La dernière tentative a échoué. Dernière sauvegarde vérifiée le {{date}}.",
       "destination_unavailable": "Un dossier de sauvegarde est inaccessible (disque débranché ?).",
-      "code_rotated": "Le code de récupération a changé : faites une sauvegarde avec le nouveau code."
+      "code_rotated": "Le code de récupération a changé : faites une sauvegarde avec le nouveau code.",
+      "documents_missing": "La sauvegarde du {{date}} est vérifiée, mais des documents de patients manquent ou sont endommagés sur cet ordinateur : ils n'y sont pas."
     }
   },
   "users": {
@@ -389,7 +399,8 @@
       "message": "Aucune sauvegarde vérifiée depuis plus de 24 heures. Faire une sauvegarde avant de quitter ?",
       "backUp": "Sauvegarder maintenant",
       "skip": "Quitter sans sauvegarder"
-    }
+    },
+    "missingDocuments": "Documents absents ou endommagés sur cet ordinateur, donc absents de cette sauvegarde : {{n}}. Gardez les sauvegardes plus anciennes."
   },
   "restore": {
     "chooseFile": "Choisir un fichier de sauvegarde",
@@ -466,7 +477,8 @@
     "fileNumber": "Lettres latines et chiffres, séparés par - ou /.",
     "medicalEmpty": "Répondez à au moins une question avant d'enregistrer.",
     "time": "Heure au format 9:30 ou 14:00.",
-    "pastMidnight": "Le rendez-vous doit se terminer avant minuit."
+    "pastMidnight": "Le rendez-vous doit se terminer avant minuit.",
+    "dateFuture": "Cette date est dans le futur."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -571,7 +583,8 @@
       "stock_movement": "Mouvement de stock",
       "supplier": "Fournisseur",
       "audit_entry": "Entrée du journal",
-      "allergy": "Allergie"
+      "allergy": "Allergie",
+      "document_amendment": "Correction de document"
     },
     "operations": {
       "create": "création",
@@ -614,7 +627,8 @@
       "time": "Heure",
       "fields": "Champs modifiés",
       "files_missing": "Sauvegardes manquantes dans un dossier branché",
-      "folders_unreachable": "Dossiers de sauvegarde inaccessibles"
+      "folders_unreachable": "Dossiers de sauvegarde inaccessibles",
+      "missing_documents": "Documents absents de la sauvegarde"
     },
     "values": {
       "intact": "Aucune altération trouvée",
@@ -1009,6 +1023,60 @@
       "title": "Ce créneau est déjà occupé",
       "description": "Rien n'a encore été enregistré. Ces rendez-vous du même dentiste ou du même patient ont lieu en même temps.",
       "confirm": "Enregistrer quand même"
+    }
+  },
+  "documents": {
+    "title": "Documents",
+    "description": "Radiographies, photos et documents du patient, chiffrés sur cet ordinateur.",
+    "add": "Ajouter un document",
+    "added": "Document ajouté.",
+    "empty": "Aucun document.",
+    "filter": "Catégorie affichée",
+    "all": "Toutes les catégories",
+    "originalKept": "Le fichier d'origine reste où il est, non chiffré : supprimez-le s'il n'est plus utile.",
+    "capturedOn": "Daté du {{date}}",
+    "addedOn": "Ajouté le {{date}}",
+    "amendedOn": "Description corrigée le {{date}}",
+    "withdrawnOn": "Retiré le {{date}}",
+    "correct": "Corriger",
+    "correctNamed": "Corriger la description : {{name}}",
+    "corrected": "Description corrigée.",
+    "withdraw": "Retirer",
+    "withdrawNamed": "Retirer le document : {{name}}",
+    "withdrawQuestion": "Pourquoi retirer ce document ? Il restera visible dans le dossier, marqué comme retiré.",
+    "withdrawn": "Document retiré.",
+    "fields": {
+      "category": "Catégorie",
+      "title": "Titre (facultatif)",
+      "capturedOn": "Date du document (facultatif)"
+    },
+    "categories": {
+      "xray_panoramic": "Radiographie panoramique",
+      "xray_periapical": "Radiographie rétro-alvéolaire",
+      "xray_bitewing": "Radiographie rétro-coronaire (bitewing)",
+      "xray_other": "Autre radiographie",
+      "photo": "Photo",
+      "lab": "Laboratoire",
+      "referral": "Courrier d'un confrère",
+      "prescription": "Ordonnance",
+      "consent": "Consentement signé",
+      "administrative": "Document administratif",
+      "other": "Autre"
+    },
+    "reasons": {
+      "wrong_patient": "Mauvais patient",
+      "entered_in_error": "Ajouté par erreur",
+      "duplicate": "En double"
+    },
+    "viewer": {
+      "back": "Retour au dossier",
+      "zoomIn": "Agrandir",
+      "zoomOut": "Réduire",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "page": "Page {{page}} sur {{total}}",
+      "password": "Ce PDF est protégé par un mot de passe : il ne peut pas être affiché.",
+      "unreadable": "Ce document ne peut pas être affiché : son contenu est peut-être incomplet."
     }
   }
 }

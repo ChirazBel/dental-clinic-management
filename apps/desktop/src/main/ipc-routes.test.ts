@@ -1,4 +1,7 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { ChosenDocument, DocumentContent, DocumentView } from '../shared/documents';
 import type { IpcResult, SessionView } from '../shared/ipc';
 import { IPC_CHANNELS as C } from '../shared/ipc';
 import type { LocalDatabase } from './db/connection';
@@ -11,6 +14,8 @@ import { DeviceContext } from './services/device';
 import { SessionManager } from './services/session-manager';
 import { testBackupContext } from './test-fixtures/backup-context';
 import { testSecurityProbe } from './test-fixtures/security-probe';
+import { syntheticPng } from './test-fixtures/synthetic-documents';
+import { patientData } from './test-fixtures/synthetic-patients';
 import { TEST_KEY, useTempDir, useTestDatabase } from './test-utils';
 
 // Synthetic accounts only.
@@ -28,6 +33,7 @@ function windowSender(id: number): IpcSender {
 }
 
 async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => string) {
+  const dir = dataDir();
   configureTrustedOrigins({ devServerUrl: null });
   const { db, raw } = await openDb();
   const device = await DeviceContext.load(db);
@@ -40,7 +46,7 @@ async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => stri
     raw,
     keyHex: TEST_KEY,
     device,
-    dataDir: dataDir(),
+    dataDir: dir,
     clock,
   });
   const dispatch = createIpcDispatcher(
@@ -53,6 +59,7 @@ async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => stri
       guard,
       clock,
       backup,
+      documentsDir: join(dir, 'documents'),
       security: testSecurityProbe(),
     }),
     NULL_DIAGNOSTIC_LOG,
@@ -69,7 +76,7 @@ async function harness(openDb: () => Promise<LocalDatabase>, dataDir: () => stri
   const advance = (ms: number) => {
     now += ms;
   };
-  return { db, sessions, call, value, state, advance, backup };
+  return { db, sessions, call, value, state, advance, backup, dir };
 }
 
 const denied = (code: string) => ({ ok: false, error: { code } });
@@ -270,6 +277,64 @@ describe('IPC routes with sessions and permissions', () => {
       ok: false,
       code: 'invalid_credentials',
     });
+  });
+
+  it('adds a chosen document through an opaque handle of the window that chose it', async () => {
+    const h = await harness(openDb, tempDir);
+    await completeSetup(h);
+    const { id: colleague } = await h.value<{ id: string }>(1, C.usersCreate, {
+      username: 'dentiste.test',
+      displayName: 'Dr Test',
+      password: RECEPTION_TEMP,
+      roles: ['dentist'],
+    });
+    expect(colleague).toBeTruthy();
+    await h.value(2, C.sessionLogin, 'dentiste.test', RECEPTION_TEMP);
+    await h.value(2, C.sessionChangePassword, RECEPTION_TEMP, RECEPTION_PW);
+    const { patient } = await h.value<{ patient: { id: string } }>(
+      1,
+      C.patientsCreate,
+      patientData({}),
+      { confirmedNew: true },
+    );
+
+    expect(await h.value(1, C.documentsChoose)).toBeNull(); // cancelled
+    const path = join(tempDir(), 'image inventée.png');
+    const content = syntheticPng();
+    writeFileSync(path, content);
+    h.backup.dialogAnswers.document = path;
+    const chosen = await h.value<ChosenDocument>(1, C.documentsChoose);
+    expect(chosen).toEqual({
+      handle: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
+      fileName: 'image inventée.png',
+      type: 'image/png',
+      size: content.length,
+    });
+
+    const input = { category: 'photo', title: null, capturedOn: null };
+    // Neither a path, nor the handle of another window, nor a document as a backup.
+    expect(await h.call(1, C.documentsAdd, patient.id, path, input)).toEqual(
+      denied('invalid_input'),
+    );
+    expect(await h.call(2, C.documentsAdd, patient.id, chosen.handle, input)).toEqual(
+      denied('file_not_found'),
+    );
+    expect(await h.call(1, C.restoreInspect, chosen.handle)).toEqual(denied('file_not_found'));
+
+    const added = await h.value<DocumentView>(1, C.documentsAdd, patient.id, chosen.handle, input);
+    expect(added).toMatchObject({ category: 'photo', addedBy: 'Admin Test' });
+    // A handle is used once.
+    expect(await h.call(1, C.documentsAdd, patient.id, chosen.handle, input)).toEqual(
+      denied('file_not_found'),
+    );
+    const read = await h.value<DocumentContent>(2, C.documentsContent, added.id);
+    expect(Buffer.from(read.bytes).equals(content)).toBe(true);
+    expect(JSON.stringify(await h.value(2, C.documentsList, patient.id))).not.toMatch(
+      /key|sha256|dcmdoc|image inventée/,
+    );
+
+    h.backup.dialogAnswers.document = join(h.dir, 'absent.png');
+    expect(await h.call(1, C.documentsChoose)).toEqual(denied('document_unreadable'));
   });
 
   it('requires a recent password confirmation for sensitive changes (S7)', async () => {

@@ -20,6 +20,7 @@ import { currentAge, formatCalendarDate, patientNames } from '../../lib/patient-
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
+import { DocumentsCard, DocumentViewer } from './Documents';
 import {
   AllergyBanner,
   MedicalProfileForm,
@@ -49,6 +50,16 @@ export function PatientsPage() {
         <Route
           path=":id/medical"
           element={clinical ? <PatientFile view="medical" /> : <Navigate to="/patients" replace />}
+        />
+        <Route
+          path=":id/documents/:documentId"
+          element={
+            can('clinical.documents.read') ? (
+              <PatientFile view="document" />
+            ) : (
+              <Navigate to="/patients" replace />
+            )
+          }
         />
         <Route path="*" element={<Navigate to="/patients" replace />} />
       </Routes>
@@ -234,7 +245,7 @@ function NewPatient() {
   );
 }
 
-type FileView = 'file' | 'edit' | 'medical';
+type FileView = 'file' | 'edit' | 'medical' | 'document';
 
 function PatientFile({ view = 'file' }: { view?: FileView }) {
   const { id } = useParams();
@@ -289,6 +300,8 @@ function ClinicalPatientFile({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { can } = useSession();
+  const { documentId } = useParams();
   const { preferences } = usePreferences();
   const [record, reloadRecord] = useMedicalRecord(patient.id);
   // The router keeps this component between the views of a file: without reloading, the banner
@@ -305,6 +318,18 @@ function ClinicalPatientFile({
       {record.kind === 'error' && <FormAlert>{errorMessage(t, record.error)}</FormAlert>}
       {view === 'file' && record.kind === 'ready' && (
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
+      )}
+      {view === 'file' && can('clinical.documents.read') && (
+        <DocumentsCard patientId={patient.id} />
+      )}
+      {view === 'document' && documentId && (
+        <>
+          <p className="text-sm">
+            <bdi className="font-medium">{patientNames(patient, preferences.language).primary}</bdi>{' '}
+            <span className="ltr-isolate text-muted-foreground">{patient.fileNumber}</span>
+          </p>
+          <DocumentViewer key={documentId} patientId={patient.id} documentId={documentId} />
+        </>
       )}
       {view === 'medical' && record.kind === 'ready' && (
         <Card>

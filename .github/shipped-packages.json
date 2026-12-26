@@ -13,6 +13,7 @@
     "tailwind-merge",
     "tailwindcss",
     "@fontsource-variable/inter",
-    "@fontsource/ibm-plex-sans-arabic"
+    "@fontsource/ibm-plex-sans-arabic",
+    "pdfjs-dist"
   ]
 }

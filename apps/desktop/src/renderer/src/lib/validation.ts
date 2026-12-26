@@ -35,6 +35,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
   field_required: 'validation.required',
   medical_profile_empty: 'validation.medicalEmpty',
   cin_format: 'validation.cin',
+  document_date_future: 'validation.dateFuture',
   appointment_past_midnight: 'validation.pastMidnight',
 };
 

@@ -11,6 +11,13 @@ import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
 import { Role, type Permission } from '@dcm/shared';
 import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
 import type {
+  ChosenDocument,
+  DocumentContent,
+  DocumentInput,
+  DocumentView,
+  DocumentWithdrawReason,
+} from './documents';
+import type {
   AppointmentInput,
   AppointmentListQuery,
   AppointmentSaveResult,
@@ -218,6 +225,7 @@ export interface BackupHealth {
     | 'never'
     | 'stale'
     | 'last_failed'
+    | 'documents_missing'
     | 'destination_unavailable'
     | 'code_rotated';
   /** At least one destination is configured. */
@@ -258,6 +266,7 @@ export interface BackupRecordView {
   size: number | null;
   errorCode: string | null;
   verifiedAt: string | null;
+  missingDocuments: number;
 }
 
 export interface BackupRunResultView {
@@ -265,6 +274,8 @@ export interface BackupRunResultView {
   backupId: string;
   status: 'verified' | 'failed';
   errorCode: string | null;
+  /** Documents missing or damaged on this computer, so not in the backup. */
+  missingDocuments: number;
 }
 
 /** A backup file chosen in the native dialog; the path stays in the main process. */
@@ -590,6 +601,25 @@ export interface DcmBridge {
   };
   security: {
     status(): Promise<IpcResult<SecurityStatusView>>;
+  };
+  /** Patient documents: clinical roles only. */
+  documents: {
+    list(patientId: string): Promise<IpcResult<DocumentView[]>>;
+    /** Opens the native file dialog; null when cancelled. */
+    choose(): Promise<IpcResult<ChosenDocument | null>>;
+    add(patientId: string, handle: string, input: DocumentInput): Promise<IpcResult<DocumentView>>;
+    /** `amendmentId`: the state the user was looking at. Refused with `stale_version` if older. */
+    correct(
+      id: string,
+      amendmentId: string | null,
+      input: DocumentInput,
+    ): Promise<IpcResult<DocumentView>>;
+    withdraw(
+      id: string,
+      amendmentId: string | null,
+      reason: DocumentWithdrawReason,
+    ): Promise<IpcResult<DocumentView>>;
+    content(id: string): Promise<IpcResult<DocumentContent>>;
   };
   /** Medical history and allergies: clinical roles only. */
   medical: {

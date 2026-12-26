@@ -10,6 +10,11 @@
  * - JSON columns are TEXT and validated with zod at the repository boundary.
  */
 import type { Generated, Insertable, Selectable } from 'kysely';
+import type {
+  DocumentCategory,
+  DocumentType,
+  DocumentWithdrawReason,
+} from '../../shared/documents';
 
 export interface LocalDeviceTable {
   /** Always 1: this table holds exactly one row describing this installation. */
@@ -214,6 +219,8 @@ export interface BackupRecordTable {
   /** JSON array of audit-chain heads { deviceId, hash, entries } recorded in the manifest. */
   anchors: string;
   verified_at: string | null;
+  /** Documents whose file was missing or damaged here when the backup was made. */
+  missing_documents: Generated<number>;
 }
 
 export interface PatientTable extends SyncColumns {
@@ -303,6 +310,39 @@ export interface AppointmentTable extends SyncColumns {
   notes: string | null;
 }
 
+/** Append-only (triggers): corrections are `document_amendment` rows (services/documents.ts). */
+export interface DocumentTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  category: DocumentCategory;
+  title: string | null;
+  captured_on: string | null;
+  mime_type: DocumentType;
+  /** Size and digest of the document itself, not of the encrypted file. */
+  size: number;
+  sha256: string;
+}
+
+export interface DocumentAmendmentTable extends SyncColumns {
+  id: string;
+  document_id: string;
+  /** The amendment the user was looking at; null for the first one. */
+  replaces_id: string | null;
+  category: DocumentCategory;
+  title: string | null;
+  captured_on: string | null;
+  withdrawn_reason: DocumentWithdrawReason | null;
+}
+
+/** This workstation's encrypted file of a document. Never synchronised: it holds the file's key. */
+export interface DocumentFileTable {
+  document_id: string;
+  key_hex: string;
+  stored_size: number;
+  stored_sha256: string;
+  stored_at: string;
+}
+
 export interface Database {
   local_device: LocalDeviceTable;
   app_setting: AppSettingTable;
@@ -327,6 +367,9 @@ export interface Database {
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
   appointment: AppointmentTable;
+  document: DocumentTable;
+  document_amendment: DocumentAmendmentTable;
+  document_file: DocumentFileTable;
 }
 
 export type OutboxRow = Selectable<SyncOutboxTable>;

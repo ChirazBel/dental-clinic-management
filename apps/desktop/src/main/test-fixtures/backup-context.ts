@@ -13,6 +13,8 @@ export interface ScriptedDialogs {
   folder: string | null;
   /** Next answer of the file dialog (null: cancelled). */
   file: string | null;
+  /** Next answer of the document dialog (null: cancelled). */
+  document: string | null;
 }
 
 export function testBackupContext(input: {
@@ -23,7 +25,11 @@ export function testBackupContext(input: {
   dataDir: string;
   clock?: () => Date;
 }): BackupIpcContext & { dialogAnswers: ScriptedDialogs; restarts: () => number } {
-  const dialogAnswers: ScriptedDialogs = { folder: null, file: null };
+  const dialogAnswers: ScriptedDialogs = {
+    folder: null,
+    file: null,
+    document: null,
+  };
   let restarts = 0;
   const now = input.clock ?? (() => new Date());
   return {
@@ -47,6 +53,7 @@ export function testBackupContext(input: {
     dialogs: {
       chooseFolder: () => Promise.resolve(dialogAnswers.folder),
       chooseBackupFile: () => Promise.resolve(dialogAnswers.file),
+      chooseDocument: () => Promise.resolve(dialogAnswers.document),
     },
     mode: new AppModeState({ mode: 'normal', restore: null }),
     restart: () => {

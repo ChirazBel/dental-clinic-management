@@ -8,6 +8,7 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOStri
 const good: BackupOverview = {
   destinations: 1,
   availableDestinations: 1,
+  missingDocuments: 0,
   lastVerifiedAt: hoursAgo(2),
   lastAttempt: { at: hoursAgo(2), status: 'verified', errorCode: null },
   lastVerifiedWithCurrentKeyAt: hoursAgo(2),
@@ -33,6 +34,7 @@ describe('backup health', () => {
     expect(state({ lastAttempt: { at: hoursAgo(1), status: 'failed', errorCode: 'x' } })).toBe(
       'attention:last_failed',
     );
+    expect(state({ missingDocuments: 1 })).toBe('attention:documents_missing');
     expect(state({ availableDestinations: 0 })).toBe('attention:destination_unavailable');
     expect(state({ lastVerifiedWithCurrentKeyAt: null })).toBe('attention:code_rotated');
   });

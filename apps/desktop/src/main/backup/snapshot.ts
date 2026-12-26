@@ -21,6 +21,7 @@ import {
   rekeyConnection,
 } from '../db/connection';
 import type { Database } from '../db/schema';
+import type { StoredFile } from '../documents/store';
 import { verifyAuditChain } from '../services/audit';
 import { fileDigest } from './format';
 
@@ -46,6 +47,8 @@ export interface SnapshotInfo {
   schemaVersion: string;
   tables: Record<string, number>;
   audit: { valid: boolean; heads: AuditHead[] };
+  /** The encrypted document files this database refers to. */
+  documents: StoredFile[];
 }
 
 /** What a snapshot holds: compared with the manifest when a backup is read back. */
@@ -53,6 +56,7 @@ export interface SnapshotContents {
   schemaVersion: string;
   tables: Record<string, number>;
   heads: AuditHead[];
+  documents: StoredFile[];
 }
 
 const TABLE_NAME = /^[a-z_][a-z0-9_]{0,63}$/;
@@ -102,6 +106,20 @@ export function checkIntegrity(raw: Sqlite.Database, mode: 'full' | 'quick' = 'f
   }
 }
 
+/** The document files the database refers to; none before migration 0007. */
+function storedDocuments(raw: Sqlite.Database): StoredFile[] {
+  const table = raw
+    .prepare("select 1 from sqlite_master where type = 'table' and name = 'document_file'")
+    .get();
+  if (!table) return [];
+  return raw
+    .prepare(
+      `select document_id as id, stored_size as size, stored_sha256 as sha256
+         from document_file order by document_id`,
+    )
+    .all() as StoredFile[];
+}
+
 function sqlString(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
@@ -130,7 +148,12 @@ function describeSnapshot(raw: Sqlite.Database): SnapshotContents {
   if (!checkIntegrity(raw, 'full')) throw new SnapshotError('integrity_failed');
   const schemaVersion = appliedMigrations(raw).at(-1);
   if (!schemaVersion) throw new SnapshotError('snapshot_failed');
-  return { schemaVersion, tables: tableCounts(raw), heads: auditHeads(raw) };
+  return {
+    schemaVersion,
+    tables: tableCounts(raw),
+    heads: auditHeads(raw),
+    documents: storedDocuments(raw),
+  };
 }
 
 /** Opens a snapshot file, checks its integrity and describes its contents. */
@@ -166,7 +189,7 @@ export async function createSnapshot(
     } catch {
       throw new SnapshotError('snapshot_failed');
     }
-    const { schemaVersion, tables, heads } = describeSnapshot(raw);
+    const { schemaVersion, tables, heads, documents } = describeSnapshot(raw);
     const valid = (await verifyAuditChain(kyselyView(raw))).valid;
     raw.close();
     raw = null;
@@ -179,6 +202,7 @@ export async function createSnapshot(
       schemaVersion,
       tables,
       audit: { valid, heads },
+      documents,
     };
   } catch (error) {
     raw?.close();

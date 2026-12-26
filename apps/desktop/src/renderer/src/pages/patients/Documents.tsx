@@ -222,8 +222,16 @@ function DocumentRow({
   const name = d.title ?? t(`documents.categories.${d.category}`);
   const Icon = d.type === 'application/pdf' ? FileText : Image;
 
+  /** Shows the current state: someone else may have changed it, which refuses the change. */
+  const cancel = () => {
+    setMode(null);
+    setError(null);
+    onChanged();
+  };
+
   const withdraw = async (reason: DocumentWithdrawReason) => {
     setBusy(true);
+    setError(null);
     try {
       await call(window.dcm.documents.withdraw(d.id, d.amendmentId, reason));
       toast.success(t('documents.withdrawn'));
@@ -281,7 +289,7 @@ function DocumentRow({
             capturedOn: d.capturedOn ?? '',
           }}
           save={(input) => call(window.dcm.documents.correct(d.id, d.amendmentId, input))}
-          onClose={() => setMode(null)}
+          onClose={cancel}
           onSaved={() => {
             toast.success(t('documents.corrected'));
             setMode(null);
@@ -308,7 +316,7 @@ function DocumentRow({
               {t(`documents.reasons.${reason}`)}
             </Button>
           ))}
-          <Button size="sm" variant="ghost" onClick={() => setMode(null)}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={cancel}>
             {t('actions.cancel')}
           </Button>
         </div>

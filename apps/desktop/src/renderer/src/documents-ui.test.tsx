@@ -173,6 +173,30 @@ describe('documents on the patient file', () => {
       'duplicate',
     );
   });
+
+  it('shows the current state after a conflict, so that the change can be made again', async () => {
+    const { bridge, user } = await open([XRAY]);
+    const start = () =>
+      user.click(screen.getByRole('button', { name: 'Withdraw the document: Contrôle inventé' }));
+    bridge.documents.withdraw = vi.fn(() => fail('stale_version'));
+    await screen.findByText('Contrôle inventé');
+    await start();
+    await user.click(screen.getByRole('button', { name: 'Duplicate' }));
+    expect(await screen.findByText(/changed in the meantime/)).toBeInTheDocument();
+    // Cancelling, as the message asks, shows the correction another user made.
+    bridge.documents.list = vi.fn(() => ok([{ ...XRAY, amendmentId: LETTER.amendmentId }]));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/changed in the meantime/)).not.toBeInTheDocument();
+    await waitFor(() => expect(bridge.documents.list).toHaveBeenCalled());
+    bridge.documents.withdraw = vi.fn(() => ok(LETTER));
+    await start();
+    await user.click(screen.getByRole('button', { name: 'Duplicate' }));
+    expect(bridge.documents.withdraw).toHaveBeenCalledWith(
+      XRAY.id,
+      LETTER.amendmentId,
+      'duplicate',
+    );
+  });
 });
 
 describe('document viewer', () => {

@@ -24,6 +24,8 @@ export const DIAGNOSTIC_EVENTS = [
   'session_check_failed',
   'password_hashing_ready',
   'password_hashing_failed',
+  'backup_worker_ready',
+  'backup_worker_failed',
   'startup_failed',
   'integrity_checked',
   'recovery_mode_entered',

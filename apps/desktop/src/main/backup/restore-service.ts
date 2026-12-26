@@ -37,6 +37,7 @@ import { clearThrottle, lockedUntil, lockMinutesAfter, recordFailure } from '../
 import { appendAudit, verifyAuditChain, type AuditInput } from '../services/audit';
 import { DeviceContext } from '../services/device';
 import { RECOVERY_THROTTLE_KEY } from '../services/recovery';
+import type { DatabaseTasks } from './database-tasks';
 import { extractBackup } from './extract';
 import { BackupFormatError, readBackupHeader, type BackupHeader } from './format';
 import {
@@ -123,6 +124,8 @@ export interface RestoreDeps {
   current: { db: Kysely<Database>; device: DeviceContext } | null;
   throttle: RestoreThrottle;
   now?: () => Date;
+  /** Where the snapshot is checked. The application passes its worker threads. */
+  tasks?: DatabaseTasks;
 }
 
 export interface BackupSummary {
@@ -290,7 +293,7 @@ export class RestoreService {
     header: BackupHeader,
     entryPoint: RestoreEntryPoint,
   ): Promise<void> {
-    const extracted = await extractBackup(file, bmk, dir);
+    const extracted = await extractBackup(file, bmk, dir, this.deps.tasks);
     const { manifest, snapshotFile } = extracted;
 
     // Audit anchors (S16): the chains must still end exactly at the heads recorded at backup

@@ -416,6 +416,10 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     expect.arrayContaining(['app_started', 'database_opened', 'renderer_ready']),
   );
   expect(events.map((e) => e.event)).not.toContain('ipc_rejected');
+  // Backups work in a worker thread: the built script and its native module load in Electron.
+  await expect
+    .poll(() => diagnosticEvents(dataDir).map((e) => e.event))
+    .toContain('backup_worker_ready');
   const log = readFileSync(join(dataDir, 'logs', 'diagnostics.log'), 'utf8');
   const deviceId = await window.getByTestId('device-id').textContent();
   expect(log).not.toContain(deviceId!);

@@ -6,8 +6,7 @@
 import { rmSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import type Sqlite from 'better-sqlite3-multiple-ciphers';
-import { appliedMigrations, openEncryptedRaw } from '../db/connection';
+import { inlineDatabaseTasks, type DatabaseTasks } from './database-tasks';
 import {
   BackupFormatError,
   readBackupFile,
@@ -16,7 +15,7 @@ import {
   type BackupManifest,
   type PartSink,
 } from './format';
-import { auditHeads, checkIntegrity, tableCounts } from './snapshot';
+import { SnapshotError, type SnapshotContents } from './snapshot';
 
 export interface ExtractedBackup {
   header: BackupHeader;
@@ -55,6 +54,7 @@ export async function extractBackup(
   file: string,
   bmk: Buffer,
   workDir: string,
+  tasks: DatabaseTasks = inlineDatabaseTasks,
 ): Promise<ExtractedBackup> {
   const snapshotFile = join(workDir, 'snapshot.db');
   let sink: FileSink | null = null;
@@ -69,29 +69,24 @@ export async function extractBackup(
     if (!sink || !manifest.parts.some((p) => p.name === SNAPSHOT_PART)) {
       throw new BackupFormatError('invalid_content');
     }
-    let raw: Sqlite.Database | null = null;
+    let contents: SnapshotContents;
     try {
-      try {
-        raw = openEncryptedRaw(snapshotFile, manifest.snapshot_key);
-      } catch {
-        throw new BackupFormatError('invalid_content');
-      }
-      if (!checkIntegrity(raw, 'full')) throw new BackupFormatError('invalid_content');
-      if (appliedMigrations(raw).at(-1) !== manifest.schema_version) {
-        throw new BackupFormatError('invalid_content');
-      }
-      const counts = tableCounts(raw);
-      const expected = manifest.tables;
-      const keys = new Set([...Object.keys(counts), ...Object.keys(expected)]);
-      for (const k of keys) {
-        if (counts[k] !== expected[k]) throw new BackupFormatError('invalid_content');
-      }
-      const heads = auditHeads(raw);
-      if (JSON.stringify(heads) !== JSON.stringify(sortHeads(manifest.audit.heads))) {
-        throw new BackupFormatError('invalid_content');
-      }
-    } finally {
-      raw?.close();
+      contents = await tasks.inspect(snapshotFile, manifest.snapshot_key);
+    } catch (error) {
+      // Only a verdict on the snapshot says the backup is bad; a stopped worker does not.
+      if (error instanceof SnapshotError) throw new BackupFormatError('invalid_content');
+      throw error;
+    }
+    if (contents.schemaVersion !== manifest.schema_version) {
+      throw new BackupFormatError('invalid_content');
+    }
+    const expected = manifest.tables;
+    const keys = new Set([...Object.keys(contents.tables), ...Object.keys(expected)]);
+    for (const k of keys) {
+      if (contents.tables[k] !== expected[k]) throw new BackupFormatError('invalid_content');
+    }
+    if (JSON.stringify(contents.heads) !== JSON.stringify(sortHeads(manifest.audit.heads))) {
+      throw new BackupFormatError('invalid_content');
     }
     return { header, manifest, snapshotFile };
   } catch (error) {

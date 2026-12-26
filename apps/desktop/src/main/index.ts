@@ -11,6 +11,7 @@ import {
 } from 'electron';
 import type { RecoveryReason } from '../shared/ipc';
 import { BackupService } from './backup/backup-service';
+import { WorkerDatabaseTasks } from './backup/database-tasks';
 import { verifyInstallation } from './backup/installation';
 import { applyPendingRestore, DB_FILE, KEY_FILE } from './backup/restore-journal';
 import { databaseThrottle, memoryThrottle, RestoreService } from './backup/restore-service';
@@ -114,6 +115,8 @@ let log: DiagnosticLog = NULL_DIAGNOSTIC_LOG;
 let sessions: SessionManager | null = null;
 let backups: BackupService | null = null;
 let mode: AppModeState | null = null;
+/** Snapshots are made and checked in worker threads, so windows stay usable (T3.12). */
+const databaseTasks = new WorkerDatabaseTasks(join(import.meta.dirname, 'backup-worker.js'));
 
 /** How often idle time and session age are checked. */
 const SESSION_TICK_MS = 15_000;
@@ -204,6 +207,7 @@ async function startNormally(files: FileHandles): Promise<void> {
     dataDir,
     device,
     appVersion: app.getVersion(),
+    tasks: databaseTasks,
   });
   const cleaned = await backups.recoverInterrupted();
   if (cleaned > 0) log.record('backup_interrupted_cleaned', { code: String(cleaned) });
@@ -211,6 +215,7 @@ async function startNormally(files: FileHandles): Promise<void> {
     dataDir,
     current: { db: database.db, device },
     throttle: databaseThrottle(database.db),
+    tasks: databaseTasks,
     ...keyAccess,
   });
   if (restored.outcome === 'rolled_back') {
@@ -317,6 +322,7 @@ function startRecoveryMode(reason: RecoveryReason, files: FileHandles): void {
           dataDir,
           current: null,
           throttle: memoryThrottle(),
+          tasks: databaseTasks,
           ...keyAccess,
         }),
         dialogs,
@@ -369,6 +375,7 @@ async function bootstrap(): Promise<void> {
     startRecoveryMode(reason, files);
   }
   startPasswordHashingSelfTest();
+  startBackupWorkerSelfTest();
   if (!windowOpen) open();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) open();
@@ -457,6 +464,21 @@ function startPasswordHashingSelfTest(): void {
     .catch((error: unknown) => log.record('password_hashing_failed', { code: errorCode(error) }));
 }
 
+/**
+ * Recorded in the diagnostic log like the password self-test: a packaged build whose worker or
+ * native module does not load in a thread is noticed at start, not at the first backup.
+ */
+function startBackupWorkerSelfTest(): void {
+  databaseTasks
+    .selfTest()
+    .then((ok) => log.record(ok ? 'backup_worker_ready' : 'backup_worker_failed'))
+    .catch((error: unknown) => {
+      const code = errorCode(error);
+      // Quitting right after the start is not a failure.
+      if (code !== 'interrupted') log.record('backup_worker_failed', { code });
+    });
+}
+
 function runApplication(): void {
   app.on('second-instance', () => {
     const [window] = BrowserWindow.getAllWindows();
@@ -531,6 +553,8 @@ function runApplication(): void {
       } catch (error) {
         log.record('backup_failed', { code: errorCode(error) });
       }
+      // A snapshot in progress reads the database: it must end before the database is closed.
+      await databaseTasks.stop().catch(() => undefined);
       app.quit();
     })();
   });

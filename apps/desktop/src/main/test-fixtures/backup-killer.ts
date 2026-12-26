@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { BackupService } from '../backup/backup-service';
 import { createClinicFixture } from './clinic-fixture';
 import { killSelf } from './kill-self';
+import { sourceWorkerTasks } from './worker-tasks';
 
 const [dataDir, destDir, keyHex, stage] = process.argv.slice(2) as [string, string, string, string];
 const fixture = await createClinicFixture(dataDir, keyHex);
@@ -23,6 +24,8 @@ const service = new BackupService({
   dataDir,
   device: fixture.device,
   appVersion: '0.1.0-test',
+  // As in the application: the kill lands while a worker thread is writing the snapshot.
+  tasks: sourceWorkerTasks(),
 });
 await service.addDestination(null, { path: destDir });
 process.stdout.write(`ready ${fixture.device.deviceId}\n`);

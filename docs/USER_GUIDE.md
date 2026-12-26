@@ -138,7 +138,7 @@ Menu **Sauvegardes** (administrateurs uniquement ; les autres utilisateurs voien
 - Retirer un dossier demande de confirmer son mot de passe ; les fichiers déjà écrits restent dans le dossier.
 
 ### 8.3 Sauvegarde automatique et manuelle
-- **Sauvegarder maintenant** fait une sauvegarde vérifiée dans chaque dossier accessible.
+- **Sauvegarder maintenant** fait une sauvegarde vérifiée dans chaque dossier accessible. Vous pouvez continuer à travailler pendant ce temps.
 - La sauvegarde automatique a lieu **chaque jour à l'heure choisie** (heure de Tunis, 13:00 par défaut) tant que l'application est ouverte ; si l'heure est passée alors que l'application était fermée, elle est faite au démarrage suivant. Un échec est retenté une heure plus tard.
 - Conservation des sauvegardes automatiques : **7 quotidiennes, 4 hebdomadaires, 12 mensuelles** par dossier. Les sauvegardes manuelles ne sont jamais supprimées automatiquement.
 - À la fermeture, si la dernière sauvegarde vérifiée a plus de 24 heures, l'application propose d'en faire une.

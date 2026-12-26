@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
@@ -26,6 +27,13 @@ export default defineConfig({
   main: {
     build: {
       externalizeDeps: { exclude: bundledWorkspacePackages },
+      rollupOptions: {
+        // The worker thread script is loaded by path (src/main/backup/database-tasks.ts).
+        input: {
+          index: resolve(import.meta.dirname, 'src/main/index.ts'),
+          'backup-worker': resolve(import.meta.dirname, 'src/main/backup/backup-worker.ts'),
+        },
+      },
     },
   },
   preload: {

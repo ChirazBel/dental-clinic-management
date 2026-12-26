@@ -6,14 +6,20 @@
  * workstation's OS-protected database key never leaves the machine, and checked with
  * `integrity_check` before it is used. The plaintext of the database never touches the disk.
  *
- * Limitation (documented in §17.3): VACUUM INTO runs synchronously on the main thread. For a
- * Phase 2 database (accounts and settings, a few MB) this takes well under a second.
+ * SQLite calls are synchronous and take seconds on a large register: the application runs these
+ * functions in a worker thread (database-tasks.ts), on their own connection to the database file.
+ * In WAL mode that connection reads one committed state while the clinic keeps writing.
  */
 import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import type Sqlite from 'better-sqlite3-multiple-ciphers';
+import Sqlite from 'better-sqlite3-multiple-ciphers';
 import { Kysely, SqliteDialect } from 'kysely';
-import { appliedMigrations, openEncryptedRaw, rekeyConnection } from '../db/connection';
+import {
+  appliedMigrations,
+  keyConnection,
+  openEncryptedRaw,
+  rekeyConnection,
+} from '../db/connection';
 import type { Database } from '../db/schema';
 import { verifyAuditChain } from '../services/audit';
 import { fileDigest } from './format';
@@ -40,6 +46,13 @@ export interface SnapshotInfo {
   schemaVersion: string;
   tables: Record<string, number>;
   audit: { valid: boolean; heads: AuditHead[] };
+}
+
+/** What a snapshot holds: compared with the manifest when a backup is read back. */
+export interface SnapshotContents {
+  schemaVersion: string;
+  tables: Record<string, number>;
+  heads: AuditHead[];
 }
 
 const TABLE_NAME = /^[a-z_][a-z0-9_]{0,63}$/;
@@ -101,9 +114,43 @@ export function kyselyView(raw: Sqlite.Database): Kysely<Database> {
   return new Kysely<Database>({ dialect: new SqliteDialect({ database: raw }) });
 }
 
-/** Writes a snapshot of `source` to `file` (which must not exist), encrypted with a new random key. */
+/** `VACUUM INTO` through a read-only connection of its own: the source is never written. */
+function copyDatabase(databaseFile: string, keyHex: string, file: string): void {
+  const source = new Sqlite(databaseFile, { fileMustExist: true, readonly: true, timeout: 5000 });
+  try {
+    keyConnection(source, keyHex);
+    source.exec(`VACUUM INTO ${sqlString(file)}`);
+  } finally {
+    source.close();
+  }
+}
+
+/** Checks an open snapshot and describes it. Throws SnapshotError when it is not usable. */
+function describeSnapshot(raw: Sqlite.Database): SnapshotContents {
+  if (!checkIntegrity(raw, 'full')) throw new SnapshotError('integrity_failed');
+  const schemaVersion = appliedMigrations(raw).at(-1);
+  if (!schemaVersion) throw new SnapshotError('snapshot_failed');
+  return { schemaVersion, tables: tableCounts(raw), heads: auditHeads(raw) };
+}
+
+/** Opens a snapshot file, checks its integrity and describes its contents. */
+export function inspectSnapshot(file: string, keyHex: string): SnapshotContents {
+  let raw: Sqlite.Database;
+  try {
+    raw = openEncryptedRaw(file, keyHex);
+  } catch {
+    throw new SnapshotError('snapshot_failed');
+  }
+  try {
+    return describeSnapshot(raw);
+  } finally {
+    raw.close();
+  }
+}
+
+/** Snapshots `databaseFile` to `file` (which must not exist), encrypted with a new random key. */
 export async function createSnapshot(
-  source: Sqlite.Database,
+  databaseFile: string,
   sourceKeyHex: string,
   file: string,
 ): Promise<SnapshotInfo> {
@@ -111,7 +158,7 @@ export async function createSnapshot(
   let raw: Sqlite.Database | null = null;
   try {
     try {
-      source.exec(`VACUUM INTO ${sqlString(file)}`);
+      copyDatabase(databaseFile, sourceKeyHex, file);
       raw = openEncryptedRaw(file, sourceKeyHex);
       rekeyConnection(raw, snapshotKey);
       raw.close();
@@ -119,11 +166,7 @@ export async function createSnapshot(
     } catch {
       throw new SnapshotError('snapshot_failed');
     }
-    if (!checkIntegrity(raw, 'full')) throw new SnapshotError('integrity_failed');
-    const schemaVersion = appliedMigrations(raw).at(-1);
-    if (!schemaVersion) throw new SnapshotError('snapshot_failed');
-    const tables = tableCounts(raw);
-    const heads = auditHeads(raw);
+    const { schemaVersion, tables, heads } = describeSnapshot(raw);
     const valid = (await verifyAuditChain(kyselyView(raw))).valid;
     raw.close();
     raw = null;

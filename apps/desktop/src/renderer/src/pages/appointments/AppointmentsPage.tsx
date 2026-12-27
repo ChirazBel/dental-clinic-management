@@ -29,6 +29,8 @@ import { AppointmentDetails } from './AppointmentDetails';
 import { AppointmentForm, type AppointmentPrefill } from './AppointmentForm';
 import { calendarColumns, MonthGrid, TimeGrid, type Slot } from './Calendar';
 import { timeRange } from './display';
+import type { AppointmentMove } from './drag';
+import { MoveConfirmation } from './MoveConfirmation';
 import { WaitingEdit, WaitingListPage, WaitingNew } from './WaitingListPage';
 
 interface CalendarState {
@@ -266,6 +268,9 @@ function Calendar({
   );
 }
 
+/** A new confirmation for every drop: a warning about the previous place is not kept. */
+const moveKey = (m: AppointmentMove) => [m.appointment.id, m.columnKey, m.start, m.end].join('/');
+
 function CalendarContent({
   state,
   days,
@@ -280,6 +285,7 @@ function CalendarContent({
   onSlot: ((slot: Slot) => void) | null;
 }) {
   const { t } = useTranslation();
+  const { can } = useSession();
   const { preferences } = usePreferences();
   const from = days[0]!;
   const to = days.at(-1)!;
@@ -291,7 +297,8 @@ function CalendarContent({
       ]),
     [from, to],
   );
-  const [loaded] = useLoader(fetchPeriod);
+  const [loaded, reload] = useLoader(fetchPeriod);
+  const [move, setMove] = useState<AppointmentMove | null>(null);
   return (
     <Ready loaded={loaded}>
       {([all, opening]) => {
@@ -324,6 +331,20 @@ function CalendarContent({
                 )}
                 opening={opening}
                 onSlot={onSlot}
+                proposed={move}
+                onMove={can('appointment.write') ? setMove : null}
+              />
+            )}
+            {move && (
+              <MoveConfirmation
+                key={moveKey(move)}
+                move={move}
+                practitioners={practitioners}
+                onDone={() => {
+                  setMove(null);
+                  reload();
+                }}
+                onCancel={() => setMove(null)}
               />
             )}
           </>

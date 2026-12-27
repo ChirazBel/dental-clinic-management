@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.9 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.10 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -251,7 +251,8 @@ Menu **Rendez-vous** (dentiste et accueil ; consultation seule pour l'assistant(
 - Un rendez-vous peut être saisi plus tôt dans la journée en cours (patient venu sans rendez-vous), mais pas un jour passé.
 
 ### 13.3 Déplacer, suivre, annuler
-Ouvrez le rendez-vous depuis le calendrier.
+- **À la souris**, dans les vues Jour et Semaine : faites glisser le rendez-vous vers une autre heure, un autre jour ou un autre dentiste (vue Jour), par quarts d'heure. Faites glisser son **bord inférieur** pour changer la durée. L'application montre l'ancien et le nouvel horaire : rien n'est enregistré avant **Déplacer** ou **Changer la durée**. La touche Échap abandonne le déplacement en cours. Un horaire déjà occupé ou une fermeture demande une seconde confirmation (§13.2).
+- Pour une autre semaine, une heure précise ou sans souris, ouvrez le rendez-vous depuis le calendrier :
 - **Déplacer ou modifier** : possible tant que le patient n'est pas arrivé. Si vous changez la date ou l'heure d'un rendez-vous confirmé, il redevient « Prévu » : le patient doit confirmer le nouvel horaire.
 - **Statuts** : prévu, confirmé, arrivé, au fauteuil, terminé. Seules les étapes possibles sont proposées : « Arrivé » à partir du jour du rendez-vous, « Absent » une fois l'heure passée. Une erreur se corrige en revenant à l'étape précédente.
 - **Annuler le rendez-vous** demande un motif. Le rendez-vous reste dans l'historique et son horaire redevient libre. Il peut être remis à « Prévu ».
@@ -266,4 +267,4 @@ Pour un patient qui attend un rendez-vous, ou un rendez-vous plus tôt. Bouton *
 - Si le patient avait déjà un autre rendez-vous, il est rappelé mais **pas annulé** : annulez-le vous-même si le nouveau le remplace.
 - **Retirer** enlève un patient de la liste sans lui donner de rendez-vous.
 
-Les fauteuils, les types de rendez-vous et le déplacement à la souris ne sont pas encore disponibles.
+Les fauteuils et les types de rendez-vous ne sont pas encore disponibles.

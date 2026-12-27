@@ -1,6 +1,11 @@
 import { clinicDateKey, clinicTimeKey } from '@dcm/i18n';
 import { addDays, addMonths, monthWeeks, toAsciiDigits, weekOf } from '@dcm/shared';
-import { minutesOfDay, type AppointmentView } from '../../../shared/appointments';
+import {
+  DURATION_STEP_MINUTES,
+  MAX_DURATION_MINUTES,
+  minutesOfDay,
+  type AppointmentView,
+} from '../../../shared/appointments';
 import type { DayOpening } from '../../../shared/opening';
 
 export const CALENDAR_VIEWS = ['day', 'week', 'month'] as const;
@@ -131,4 +136,40 @@ export function groupByDay(appointments: AppointmentView[]): Map<string, Appoint
     days.set(day, [...(days.get(day) ?? []), a]);
   }
   return days;
+}
+
+/** Dragging moves and resizes by steps of a quarter of an hour. */
+export const DRAG_STEP_MINUTES = 15;
+/** An appointment ends on the day it starts. */
+const LAST_MINUTE = 24 * 60 - 1;
+
+export interface DaySpan {
+  /** Minutes after midnight, clinic time. */
+  start: number;
+  end: number;
+}
+
+/** To the nearest quarter of an hour, but back to `original` when dragged less than half of one. */
+function snap(original: number, delta: number): number {
+  if (Math.abs(delta) < DRAG_STEP_MINUTES / 2) return original;
+  return Math.round((original + delta) / DRAG_STEP_MINUTES) * DRAG_STEP_MINUTES;
+}
+
+/** The time of an appointment dragged by `delta` minutes, within the hours drawn. */
+export function movedSpan({ start, end }: DaySpan, delta: number, hours: DaySpan): DaySpan {
+  const duration = end - start;
+  const latest = Math.min(hours.end, LAST_MINUTE) - duration;
+  const moved = Math.max(hours.start, Math.min(snap(start, delta), latest));
+  return { start: moved, end: moved + duration };
+}
+
+/**
+ * The time of an appointment whose end was dragged by `delta` minutes. The duration is what is
+ * rounded: it must be a multiple of five minutes, whatever the start is.
+ */
+export function resizedSpan({ start, end }: DaySpan, delta: number): DaySpan {
+  const longest = Math.min(MAX_DURATION_MINUTES, LAST_MINUTE - start);
+  const limit = Math.floor(longest / DURATION_STEP_MINUTES) * DURATION_STEP_MINUTES;
+  const duration = Math.min(Math.max(snap(end - start, delta), DRAG_STEP_MINUTES), limit);
+  return { start, end: start + duration };
 }

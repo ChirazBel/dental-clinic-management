@@ -19,6 +19,7 @@ import {
   expect,
   test,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import {
@@ -271,6 +272,18 @@ async function restoreFrom(
   await window.getByTestId('restore-confirm').check();
   await window.getByTestId('restore-start').click();
   await expect(window.getByTestId('restore-staged')).toBeVisible({ timeout: 60_000 });
+}
+
+/** Drags an element down with the mouse, as a user does. */
+async function dragBy(window: Page, element: Locator, pixels: number): Promise<void> {
+  await element.scrollIntoViewIfNeeded();
+  const box = (await element.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await window.mouse.move(x, y);
+  await window.mouse.down();
+  await window.mouse.move(x, y + pixels / 2);
+  await window.mouse.move(x, y + pixels);
+  await window.mouse.up();
 }
 
 /** Backs up now from the Backups page and returns the verified backup file. */
@@ -1187,8 +1200,27 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   const [a, b] = [(await block.boundingBox())!, (await second.boundingBox())!];
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
 
+  // Drag the second one an hour later with the mouse: asked first. One quarter is 1rem high.
+  const quarter = 16;
+  await dragBy(window, second, 4 * quarter);
+  const confirmation = window.getByTestId('move-confirmation');
+  await expect(confirmation).toContainText('15:15–15:45');
+  await window.screenshot({ path: `test-results/calendar-move-${process.platform}.png` });
+  await confirmation.getByRole('button', { name: 'Annuler' }).click();
+  await expect(second).toBeVisible();
+  await dragBy(window, second, 4 * quarter);
+  await confirmation.getByRole('button', { name: 'Déplacer' }).click();
+  const moved = grid.getByRole('link', { name: /^15:15–15:45/ });
+  await expect(moved).toBeVisible();
+  // Then make it longer, from its lower edge.
+  await dragBy(window, moved.locator('[data-resize]'), 2 * quarter);
+  await confirmation.getByRole('button', { name: 'Changer la durée' }).click();
+  const longer = grid.getByRole('link', { name: /^15:15–16:15/ });
+  await expect(longer).toBeVisible();
+  await expect(confirmation).toHaveCount(0);
+
   // Cancel the second one, with a reason.
-  await second.click();
+  await longer.click();
   await window.getByRole('button', { name: 'Annuler le rendez-vous' }).click();
   await window.getByLabel("Motif de l'annulation").selectOption('clinic');
   await window

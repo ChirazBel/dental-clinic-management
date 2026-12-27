@@ -2,9 +2,9 @@
 /** Calendar and appointments (T3.5). Synthetic data only. */
 import { clinicDateKey, createI18n, type Language } from '@dcm/i18n';
 import { addDays, weekOf, type Role } from '@dcm/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AppointmentSaveResult,
   AppointmentStatus,
@@ -389,5 +389,183 @@ describe('an appointment', () => {
       { confirmed: false },
     );
     expect(await screen.findByText('Appointment changed.')).toBeInTheDocument();
+  });
+});
+
+describe('dragging an appointment', () => {
+  const TOMORROW = addDays(TODAY, 1);
+
+  /**
+   * jsdom draws nothing: columns of 100 px side by side, one pixel per minute from 8:00. The day
+   * view of tomorrow has one column per dentist.
+   */
+  async function openDay(options: Parameters<typeof open>[0] = {}) {
+    const opened = await open(options);
+    await opened.user.click(await screen.findByRole('radio', { name: 'Day' }));
+    await opened.user.click(screen.getByRole('button', { name: 'Next day' }));
+    await screen.findByRole('region', { name: 'Dr Alpha' });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const section = this.closest('section');
+      const index = section ? [...section.parentElement!.children].indexOf(section) - 1 : 0;
+      return new DOMRect(index * 100, 0, 100, 600);
+    });
+    return opened;
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 };
+  /** Presses at 14:10 in the first column (x 50, y 370) and drops at `to`. */
+  function drag(element: Element, to: { x: number; y: number }, type = 'mouse') {
+    const event = { ...pointer, pointerType: type };
+    fireEvent.pointerDown(element, { ...event, clientX: 50, clientY: 370 });
+    fireEvent.pointerMove(window, { ...event, clientX: to.x, clientY: to.y });
+    return () => {
+      fireEvent.pointerUp(window, { ...event, clientX: to.x, clientY: to.y });
+      fireEvent.click(element);
+    };
+  }
+  const saved = (b: DcmBridge) =>
+    (b.appointments.update = vi.fn(() =>
+      ok<AppointmentSaveResult>({ status: 'saved', appointment: appointment({}, TOMORROW) }),
+    ));
+
+  it('asks before it moves an appointment to another time and dentist', async () => {
+    const confirmed = appointment({ status: 'confirmed', notes: 'Remarque' }, TOMORROW);
+    const { bridge, user } = await openDay({ list: [confirmed], prepare: saved });
+    const link = await screen.findByRole('link', { name: NAME });
+    const drop = drag(link, { x: 150, y: 430 });
+    expect(await screen.findByTestId('move-preview')).toHaveTextContent('15:00–15:30');
+    expect(
+      within(screen.getByRole('region', { name: 'Dr Beta' })).getByTestId('move-preview'),
+    ).toBeInTheDocument();
+    drop();
+
+    // The click that ends the drag does not open the appointment, and nothing is saved yet.
+    const group = await screen.findByRole('group', { name: /Move this appointment\? Ben Exemple/ });
+    expect(window.location.hash).toBe('#/appointments');
+    expect(bridge.appointments.update).not.toHaveBeenCalled();
+    expect(group).toHaveTextContent('14:00–14:30 · Dr Alpha');
+    expect(group).toHaveTextContent('15:00–15:30 · Dr Beta');
+    expect(group).toHaveTextContent('must be confirmed again');
+    const button = within(group).getByRole('button', { name: 'Move' });
+    expect(button).toHaveFocus();
+    const loads = vi.mocked(bridge.appointments.list).mock.calls.length;
+    await user.click(button);
+    expect(bridge.appointments.update).toHaveBeenCalledWith(
+      confirmed.id,
+      1,
+      {
+        practitionerId: DR_B.id,
+        date: TOMORROW,
+        time: '15:00',
+        durationMinutes: 30,
+        notes: 'Remarque',
+      },
+      { confirmed: false },
+    );
+    await waitFor(() => expect(screen.queryByTestId('move-confirmation')).toBeNull());
+    expect(screen.getByText('Appointment changed.')).toBeInTheDocument();
+    expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1);
+  });
+
+  it('asks again when the new time is taken, and Cancel saves nothing', async () => {
+    const mine = appointment({}, TOMORROW);
+    const other = appointment({ id: 'other', practitioner: DR_B }, TOMORROW, '15:00');
+    const { bridge, user } = await openDay({
+      list: [mine, other],
+      prepare: (b) =>
+        (b.appointments.update = vi.fn(() =>
+          ok<AppointmentSaveResult>({ status: 'confirm', overlaps: [other], closed: null }),
+        )),
+    });
+    const [link] = await screen.findAllByRole('link', { name: NAME });
+    drag(link!, { x: 150, y: 430 })();
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
+    expect(await screen.findByTestId('booking-warning')).toHaveTextContent('15:00–15:30');
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    expect(vi.mocked(bridge.appointments.update).mock.lastCall![3]).toEqual({ confirmed: true });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('move-confirmation')).toBeNull();
+    expect(screen.queryByTestId('move-preview')).toBeNull();
+    expect(bridge.appointments.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('changes the duration from the lower edge', async () => {
+    const { bridge, user } = await openDay({
+      list: [appointment({}, TOMORROW)],
+      prepare: saved,
+    });
+    const link = await screen.findByRole('link', { name: NAME });
+    // Sideways as well: a longer appointment stays with its dentist.
+    drag(link.querySelector('[data-resize]')!, { x: 150, y: 402 })();
+    await user.click(await screen.findByRole('button', { name: 'Change the duration' }));
+    expect(vi.mocked(bridge.appointments.update).mock.lastCall![2]).toMatchObject({
+      practitionerId: DR_A.id,
+      time: '14:00',
+      durationMinutes: 60,
+    });
+  });
+
+  it('reloads the calendar when someone else changed the appointment', async () => {
+    const { bridge, user } = await openDay({
+      list: [appointment({}, TOMORROW)],
+      prepare: (b) => (b.appointments.update = vi.fn(() => fail('appointment_changed'))),
+    });
+    const loads = vi.mocked(bridge.appointments.list).mock.calls.length;
+    drag(await screen.findByRole('link', { name: NAME }), { x: 50, y: 430 })();
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
+    expect(await screen.findByTestId('toast-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('move-confirmation')).toBeNull();
+    expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1);
+  });
+
+  it('forgets a drag that is cancelled, brought back or dropped outside', async () => {
+    await openDay({ list: [appointment({}, TOMORROW)] });
+    const link = await screen.findByRole('link', { name: NAME });
+    drag(link, { x: 150, y: 430 });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('move-preview')).toBeNull();
+    fireEvent.pointerUp(window, { ...pointer, clientX: 150, clientY: 430 });
+    drag(link, { x: 52, y: 376 })();
+    drag(link, { x: 900, y: 430 })();
+    drag(link, { x: 150, y: 430 }, 'touch')(); // a finger scrolls
+    expect(screen.queryByTestId('move-confirmation')).toBeNull();
+  });
+
+  it('still opens the appointment with a click', async () => {
+    await openDay({ list: [appointment({}, TOMORROW)] });
+    const link = await screen.findByRole('link', { name: NAME });
+    drag(link, { x: 52, y: 371 })();
+    await waitFor(() => expect(window.location.hash).toMatch(/appointments\/01900000/));
+  });
+
+  it('is not offered once the patient arrived, nor to an assistant', async () => {
+    const arrived = appointment({ status: 'arrived' }, TOMORROW);
+    await openDay({ list: [arrived] });
+    const link = await screen.findByRole('link', { name: NAME });
+    expect(link.querySelector('[data-resize]')).toBeNull();
+    drag(link, { x: 150, y: 430 });
+    expect(screen.queryByTestId('move-preview')).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+    await openDay({ role: 'assistant', list: [appointment({}, TOMORROW)] });
+    drag(await screen.findByRole('link', { name: NAME }), { x: 150, y: 430 });
+    expect(screen.queryByTestId('move-preview')).toBeNull();
+  });
+
+  it('never proposes an earlier day', async () => {
+    // The week view of today: a column before today refuses the drop, unless today is Monday.
+    const { user } = await openDay({ list: [appointment()] });
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    await user.click(screen.getByRole('radio', { name: 'Week' }));
+    const link = await screen.findByRole('link', { name: NAME });
+    const index = weekOf(TODAY).indexOf(TODAY);
+    fireEvent.pointerDown(link, { ...pointer, clientX: index * 100 + 50, clientY: 370 });
+    for (let day = 0; day < 7; day++) {
+      fireEvent.pointerMove(window, { ...pointer, clientX: day * 100 + 50, clientY: 430 });
+      expect(screen.queryByTestId('move-preview') === null).toBe(day < index);
+    }
   });
 });

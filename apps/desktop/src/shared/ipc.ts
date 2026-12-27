@@ -34,6 +34,8 @@ import type {
   OpeningQuery,
   OpeningView,
   PlannedClosureView,
+  PlannedSeasonView,
+  SeasonInput,
 } from './opening';
 import type { FreeSlot, WaitingInput, WaitingUpdateInput, WaitingView } from './waiting';
 import type {
@@ -605,6 +607,11 @@ export interface DcmBridge {
     get(query: OpeningQuery): Promise<IpcResult<OpeningView>>;
     /** `version`: the hours they are based on, or null for the first time. */
     saveHours(version: number | null, hours: OpeningHours): Promise<IpcResult<null>>;
+    /** Periods with their own hours, not over yet, and the appointments these leave outside. */
+    seasons(): Promise<IpcResult<PlannedSeasonView[]>>;
+    addSeason(input: SeasonInput): Promise<IpcResult<null>>;
+    updateSeason(id: string, version: number, input: SeasonInput): Promise<IpcResult<null>>;
+    removeSeason(id: string, version: number): Promise<IpcResult<null>>;
     /** Closures not over yet, with the number of appointments booked meanwhile. */
     closures(): Promise<IpcResult<PlannedClosureView[]>>;
     addClosures(closures: ClosureInput[]): Promise<IpcResult<null>>;

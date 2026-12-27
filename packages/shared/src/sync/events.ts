@@ -68,6 +68,7 @@ export const ENTITY_REGISTRY = {
   clinic_profile: { dataClass: 'administrative', policy: 'field-merge' },
   clinic_hours: { dataClass: 'administrative', policy: 'field-merge' },
   clinic_closure: { dataClass: 'administrative', policy: 'field-merge' },
+  clinic_season: { dataClass: 'administrative', policy: 'field-merge' },
   audit_entry: { dataClass: 'security', policy: 'append-only' },
 } as const satisfies Record<string, { dataClass: DataClass; policy: ConflictPolicy }>;
 

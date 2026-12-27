@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.11 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.12 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -86,12 +86,12 @@ Choisissez ce que les comptes assistant(e) peuvent écrire en aidant au traiteme
 ### 5.3 Informations du cabinet
 Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, téléphone, e-mail, matricule fiscal et numéro de convention CNAM. Les erreurs (e-mail invalide, caractères non autorisés dans le téléphone, texte trop long) s'affichent sous le champ concerné avant l'enregistrement. Chaque modification est inscrite au journal d'audit avec **le nom des champs modifiés, jamais leur contenu**.
 
-### 5.4 Horaires d'ouverture et jours de fermeture
+### 5.4 Horaires d'ouverture, périodes et jours de fermeture
 - **Horaires d'ouverture** : cochez les jours ouverts, puis indiquez l'ouverture, la fermeture et, s'il y en a une, la pause. Pour une journée continue, laissez la pause vide. **Copier le premier jour ouvert sur les autres** évite de tout retaper.
+- **Horaires d'une période** : pour le Ramadan ou l'été, **Ajouter une période**, donnez-lui un nom, un premier et un dernier jour, puis changez les horaires proposés (ce sont les horaires habituels). Ils s'appliquent ces jours-là seulement, et les horaires habituels reprennent ensuite. Deux périodes ne peuvent pas partager un même jour. Les dates sont à saisir chaque année ; pour le Ramadan, corrigez-les dès l'annonce officielle avec **Modifier**. La liste indique combien de rendez-vous déjà pris se trouvent en dehors de ces horaires : l'application ne les déplace pas.
 - **Ajouter les jours fériés** propose les jours fériés tunisiens de l'année. Décochez ceux où le cabinet travaille. Les dates des fêtes religieuses sont des **estimations** : corrigez-les dès l'annonce officielle. Si la fermeture est déjà enregistrée, retirez-la puis ajoutez-la avec la bonne date.
 - **Ajouter une fermeture** : congé, formation ou autre, sur un ou plusieurs jours. Le nom, facultatif, s'affiche dans le calendrier.
 - Une fermeture ne déplace et n'annule aucun rendez-vous. Le nombre de rendez-vous déjà pris ces jours-là est indiqué : l'accueil doit prévenir les patients.
-- Si vos horaires changent pendant le ramadan ou l'été, modifiez-les au début et à la fin de la période.
 
 ### 5.5 Types de rendez-vous
 - **Types de rendez-vous** : par exemple contrôle, détartrage ou urgence. **Ajouter un type** demande un nom, une durée habituelle et une couleur. Le nom est visible par l'accueil et l'assistant(e).

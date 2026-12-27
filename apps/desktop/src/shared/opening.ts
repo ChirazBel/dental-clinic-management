@@ -6,7 +6,7 @@
 import { daysBetween, HOLIDAYS, weekOf } from '@dcm/shared';
 import { z } from 'zod';
 import { minutesOfDay, TimeInput } from './appointments';
-import { field } from './patients';
+import { field, oneLine } from './patients';
 
 /** Columns of `clinic_hours`, from Monday. */
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -42,11 +42,28 @@ export const OpeningHoursSchema = z
   .strict();
 export type OpeningHours = z.infer<typeof OpeningHoursSchema>;
 
+/** Last day at most a year after the first. */
+const MAX_RANGE_DAYS = 366;
+const inOrder = (r: { from: string; to: string }) =>
+  r.from <= r.to && daysBetween(r.from, r.to) < MAX_RANGE_DAYS;
+
+/** Hours for a period, such as Ramadan or summer: they replace those of the week. */
+export const SeasonInputSchema = z
+  .object({
+    name: z.string().max(4000).transform(oneLine).pipe(z.string().min(1).max(60)),
+    from: z.iso.date(),
+    to: z.iso.date(),
+    hours: OpeningHoursSchema,
+  })
+  .strict()
+  .refine(inOrder, { path: ['to'], message: 'closure_range' });
+export type SeasonInput = z.input<typeof SeasonInputSchema>;
+export type SeasonData = z.output<typeof SeasonInputSchema>;
+
 /** Codes are stored: never rename or reuse one. */
 export const CLOSURE_REASONS = [...HOLIDAYS, 'leave', 'training', 'other'] as const;
 export type ClosureReason = (typeof CLOSURE_REASONS)[number];
 
-export const MAX_CLOSURE_DAYS = 366;
 export const ClosureInputSchema = z
   .object({
     from: z.iso.date(),
@@ -55,10 +72,7 @@ export const ClosureInputSchema = z
     label: field(z.string().max(80)),
   })
   .strict()
-  .refine((c) => c.from <= c.to && daysBetween(c.from, c.to) < MAX_CLOSURE_DAYS, {
-    path: ['to'],
-    message: 'closure_range',
-  });
+  .refine(inOrder, { path: ['to'], message: 'closure_range' });
 export type ClosureInput = z.input<typeof ClosureInputSchema>;
 export type ClosureData = z.output<typeof ClosureInputSchema>;
 
@@ -85,11 +99,23 @@ export interface PlannedClosureView extends ClosureView {
   booked: number;
 }
 
+export interface SeasonView extends SeasonData {
+  id: string;
+  version: number;
+}
+
+/** For the administrator: how many appointments to come are outside those hours. */
+export interface PlannedSeasonView extends SeasonView {
+  outside: number;
+}
+
 export interface OpeningView {
   /** Null until an administrator enters them: nothing is then considered closed. */
   hours: OpeningHours | null;
   /** Version the next change of the hours is based on. */
   hoursVersion: number | null;
+  /** Periods with their own hours that touch the days asked for, in order. */
+  seasons: SeasonView[];
   /** Closures that touch the days asked for, in order. */
   closures: ClosureView[];
 }
@@ -101,11 +127,15 @@ export interface DayOpening {
 }
 
 export function dayOpening(
-  opening: Pick<OpeningView, 'hours' | 'closures'>,
+  opening: Pick<OpeningView, 'hours' | 'seasons' | 'closures'>,
   date: string,
 ): DayOpening {
   const closure = opening.closures.find((c) => c.from <= date && date <= c.to) ?? null;
-  return { closure, periods: closure ? [] : (opening.hours?.[weekdayOf(date)] ?? null) };
+  // Periods do not overlap, unless two computers each added one offline: then the later one counts,
+  // on every computer.
+  const season = opening.seasons.findLast((s) => s.from <= date && date <= s.to);
+  const hours = season?.hours ?? opening.hours;
+  return { closure, periods: closure ? [] : (hours?.[weekdayOf(date)] ?? null) };
 }
 
 /** Why the clinic is closed at the time of an appointment. */

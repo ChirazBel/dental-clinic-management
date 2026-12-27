@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0010_appointment_types', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0011_seasons', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -107,8 +107,12 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       remove: vi.fn(unexpected),
     },
     opening: {
-      get: vi.fn(() => ok({ hours: null, hoursVersion: null, closures: [] })),
+      get: vi.fn(() => ok({ hours: null, hoursVersion: null, seasons: [], closures: [] })),
       saveHours: vi.fn(unexpected),
+      seasons: vi.fn(() => ok([])),
+      addSeason: vi.fn(unexpected),
+      updateSeason: vi.fn(unexpected),
+      removeSeason: vi.fn(unexpected),
       closures: vi.fn(() => ok([])),
       addClosures: vi.fn(unexpected),
       removeClosure: vi.fn(unexpected),

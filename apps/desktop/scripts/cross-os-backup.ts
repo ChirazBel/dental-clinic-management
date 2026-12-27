@@ -39,7 +39,7 @@ import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { authenticate, createUser } from '../src/main/services/accounts';
 import { addAppointmentType, listAppointmentTypes } from '../src/main/services/appointment-types';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
-import { addClosures, getOpening } from '../src/main/services/opening';
+import { addClosures, addSeason, getOpening } from '../src/main/services/opening';
 import { addWaiting, listWaiting } from '../src/main/services/waiting';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
@@ -80,6 +80,22 @@ const CLOSURE = {
   reason: 'leave',
   label: 'Congé إجازة',
 } as const;
+
+const MORNING = [{ from: '09:00', to: '13:00' }];
+const SEASON = {
+  name: 'Ramadan رمضان',
+  from: APPOINTMENT_DAY,
+  to: '2090-03-30',
+  hours: {
+    mon: MORNING,
+    tue: MORNING,
+    wed: MORNING,
+    thu: MORNING,
+    fri: MORNING,
+    sat: [],
+    sun: [],
+  },
+};
 
 const WAITING_NOTE = 'Remarque inventée ملاحظة';
 
@@ -136,6 +152,7 @@ async function create(outDir: string): Promise<void> {
         { confirmed: false },
       );
       await addClosures(w, [CLOSURE]);
+      await addSeason(w, SEASON);
       await addWaiting(w, {
         patientId: created.patient.id,
         practitionerId,
@@ -286,9 +303,15 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         appointment.type.colour !== TYPE.colour
       )
         fail(`${label}: the appointments differ`);
-      const { closures } = await getOpening(local.db, day);
+      const { closures, seasons } = await getOpening(local.db, day);
       if (closures.length !== 1 || closures[0]!.label !== CLOSURE.label)
         fail(`${label}: the closed days differ`);
+      if (
+        seasons.length !== 1 ||
+        seasons[0]!.name !== SEASON.name ||
+        JSON.stringify(seasons[0]!.hours) !== JSON.stringify(SEASON.hours)
+      )
+        fail(`${label}: the hours of the period differ`);
       const waiting = await listWaiting(local.db, new Date());
       if (
         waiting.length !== 1 ||

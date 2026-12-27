@@ -33,7 +33,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **Opening hours** for each day of the week, with one break, set by an administrator.
 - **Closed days**: leave, training and public holidays. The Tunisian public holidays of a year are proposed in one list; the dates of the religious ones are estimates to check and correct. The administrator sees how many appointments are already booked on a closed day.
 - The **calendar** greys out closed hours and names closed days. Booking, moving or taking back an appointment while the clinic is closed is asked first, never refused.
-- Database migration `0008_opening`.
+- **Hours of a period**, for Ramadan or summer: they replace the usual hours from the first to the last day. The administrator sees how many appointments already booked fall outside.
+- Database migrations `0008_opening` and `0011_seasons`.
 
 ### Added — Phase 3: appointment types
 - **Appointment types** (for example check-up, scaling, emergency), set by an administrator with a usual duration and one of eight colours. Choosing a type for an appointment proposes its duration.

@@ -198,6 +198,12 @@ Two computers working offline may add the same patient twice, or book the same r
 
 `appointment` gains `type_id` (null: no type), without a foreign key: an appointment received before its type is kept. The duration is copied when the appointment is booked, never read from the type afterwards. Two computers working offline may add the same name twice: the database does not refuse it, and one of the two can be removed.
 
+## 2j. Implemented tables (migration `0011_seasons`, Phase 3)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `clinic_season` | ⇄ field-merge | `id`, `name` (1 to 60 characters), `starts_on`, `ends_on` (days, both included), `mon` … `sun` (as in `clinic_hours`) | Hours that replace those of the week on these days; a closure still wins. The service refuses two periods on the same day. The database does not, because two computers can each add one offline: both are kept, and the one that starts later counts on the shared days. Removing one sets `deleted_at`. Index on `ends_on` |
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -206,7 +212,7 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h). Appointment types: migration `0010_appointment_types` (§2i).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h). Appointment types: migration `0010_appointment_types` (§2i). Hours of a period: migration `0011_seasons` (§2j).
 - There is no `chair` table: the clinic has one chair (Q-B15). There is no `practitioner` table: dentists are accounts with the dentist role.
 
 ### Phase 4 — dental records

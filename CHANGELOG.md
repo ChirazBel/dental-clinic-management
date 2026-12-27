@@ -34,6 +34,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The **calendar** greys out closed hours and names closed days. Booking, moving or taking back an appointment while the clinic is closed is asked first, never refused.
 - Database migration `0008_opening`.
 
+### Added — Phase 3: appointment types
+- **Appointment types** (for example check-up, scaling, emergency), set by an administrator with a usual duration and one of eight colours. Choosing a type for an appointment proposes its duration.
+- The **calendar** writes the type and marks the end edge of the appointment with its colour. The start edge and the background still show the status.
+- A type that is removed is no longer offered; the appointments that have it keep it.
+- Database migration `0010_appointment_types`.
+
 ### Added — Phase 3: waiting list
 - **Waiting list** for patients who want an appointment, or an earlier one: dentist, duration, preferred days and times, and priority. It is opened from the calendar or a patient file.
 - **A freed time is offered**: a cancelled appointment, and the booking form while no patient is chosen, show the waiting patients that time suits, with their phone number.

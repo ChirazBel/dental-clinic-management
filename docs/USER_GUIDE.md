@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.10 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.11 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -93,7 +93,12 @@ Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, télépho
 - Une fermeture ne déplace et n'annule aucun rendez-vous. Le nombre de rendez-vous déjà pris ces jours-là est indiqué : l'accueil doit prévenir les patients.
 - Si vos horaires changent pendant le ramadan ou l'été, modifiez-les au début et à la fin de la période.
 
-### 5.5 Code de récupération
+### 5.5 Types de rendez-vous
+- **Types de rendez-vous** : par exemple contrôle, détartrage ou urgence. **Ajouter un type** demande un nom, une durée habituelle et une couleur. Le nom est visible par l'accueil et l'assistant(e).
+- Changer la durée d'un type ne change aucun rendez-vous déjà pris. Un nouveau nom ou une nouvelle couleur s'affiche aussi sur les rendez-vous existants.
+- **Retirer** un type : il n'est plus proposé, mais les rendez-vous qui l'ont déjà le gardent.
+
+### 5.6 Code de récupération
 **Générer un nouveau code de récupération** remplace le code du cabinet (confirmation du mot de passe demandée). Lisez d'abord le guide de récupération : après un changement de code, **faites tout de suite une sauvegarde** (§8.3), car les anciennes sauvegardes restent protégées par l'ancien code.
 
 ## 6. Sécurité
@@ -239,12 +244,14 @@ Menu **Rendez-vous** (dentiste et accueil ; consultation seule pour l'assistant(
 - **Jour** (une colonne par dentiste), **Semaine** ou **Mois**. Les flèches passent à la période précédente ou suivante, **Aujourd'hui** revient à la date du jour, **Aller à la date** ouvre une date précise.
 - S'il y a plusieurs dentistes, choisissez-en un pour ne voir que ses rendez-vous.
 - Les rendez-vous annulés et les absences sont masqués ; cochez **Afficher les annulations et les absences** pour les voir.
+- Le bord de début et le fond d'un rendez-vous indiquent son statut ; le bord de fin a la couleur de son type (§5.5), dont le nom est écrit avant celui du dentiste.
 - Les heures sont toujours celles de Tunis.
 - Les heures et les jours de fermeture sont grisés ; le nom de la fermeture s'affiche sous la date (§5.4).
 
 ### 13.2 Prendre un rendez-vous
 - **Nouveau rendez-vous**, ou un clic sur une heure libre du calendrier, ou le bouton **Nouveau rendez-vous** du dossier du patient.
 - Cherchez puis choisissez le patient, le dentiste, la date, l'heure (`9:30`, `9h30` ou `930`) et la durée.
+- **Type** (si le cabinet en a créé, §5.5) : le type choisi propose sa durée habituelle, que vous pouvez changer.
 - **Remarque** : visible par l'accueil. N'y écrivez aucune information médicale.
 - **« Ce créneau est déjà occupé »** : le même dentiste ou le même patient a déjà un rendez-vous à ce moment. Rien n'est encore enregistré ; changez l'heure, ou choisissez **Enregistrer quand même**.
 - **« Le cabinet est fermé ce jour-là »** ou **« En dehors des horaires d'ouverture »** : rien n'est encore enregistré. Changez l'heure, ou choisissez **Enregistrer quand même** (une urgence, par exemple).
@@ -267,4 +274,4 @@ Pour un patient qui attend un rendez-vous, ou un rendez-vous plus tôt. Bouton *
 - Si le patient avait déjà un autre rendez-vous, il est rappelé mais **pas annulé** : annulez-le vous-même si le nouveau le remplace.
 - **Retirer** enlève un patient de la liste sans lui donner de rendez-vous.
 
-Les fauteuils et les types de rendez-vous ne sont pas encore disponibles.
+Les fauteuils ne sont pas encore disponibles.

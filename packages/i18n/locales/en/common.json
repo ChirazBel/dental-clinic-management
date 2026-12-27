@@ -163,7 +163,10 @@
       "waiting_entry_not_found": "This request is no longer on the waiting list.",
       "waiting_entry_closed": "An appointment was already given for this request, or it was taken off the waiting list.",
       "already_waiting": "This patient is already on the waiting list: edit their request.",
-      "documents_missing": "Documents of this backup are missing or damaged in the “dcm-documents” folder, which is kept next to the file."
+      "documents_missing": "Documents of this backup are missing or damaged in the “dcm-documents” folder, which is kept next to the file.",
+      "appointment_type_unavailable": "This appointment type has been removed. Choose another one.",
+      "appointment_type_not_found": "This appointment type has already been removed.",
+      "appointment_type_exists": "Another appointment type already has this name."
     }
   },
   "admin": {
@@ -601,7 +604,8 @@
       "document_amendment": "Document correction",
       "clinic_hours": "Opening hours",
       "clinic_closure": "Closed day",
-      "waiting_list_entry": "Waiting list request"
+      "waiting_list_entry": "Waiting list request",
+      "appointment_type": "Appointment type"
     },
     "operations": {
       "create": "created",
@@ -1008,7 +1012,8 @@
       "time": "Time",
       "duration": "Duration",
       "notes": "Note",
-      "cancelReason": "Reason for cancelling"
+      "cancelReason": "Reason for cancelling",
+      "type": "Type"
     },
     "status": {
       "scheduled": "Scheduled",
@@ -1046,7 +1051,10 @@
       "to": "New",
       "move": "Move",
       "resize": "Change the duration"
-    }
+    },
+    "unknownType": "Unknown type",
+    "noType": "No type",
+    "typeHint": "Choosing a type proposes its usual duration; you can change it."
   },
   "documents": {
     "title": "Documents",
@@ -1210,5 +1218,34 @@
       "urgent": "Urgent"
     },
     "cancelOther": "Remember to cancel it if the new one replaces it."
+  },
+  "appointmentTypes": {
+    "title": "Appointment types",
+    "description": "For example check-up, scaling or emergency. The type proposes a duration and colours the appointment in the calendar.",
+    "empty": "No types: appointments are booked without one.",
+    "add": "Add a type",
+    "edit": "Edit",
+    "editNamed": "Edit the type: {{name}}",
+    "remove": "Remove",
+    "removeNamed": "Remove the type: {{name}}",
+    "saved": "Appointment type saved.",
+    "removed": "Type removed. Appointments that already have it keep it.",
+    "nameHint": "Visible to reception and assistants.",
+    "durationHint": "Changing it changes no appointment already booked.",
+    "fields": {
+      "name": "Name",
+      "duration": "Usual duration",
+      "colour": "Colour"
+    },
+    "colours": {
+      "blue": "Blue",
+      "teal": "Teal",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "violet": "Violet"
+    }
   }
 }

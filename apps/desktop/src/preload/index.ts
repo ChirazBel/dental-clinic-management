@@ -118,6 +118,13 @@ const bridge: DcmBridge = {
     addAllergy: (patientId, input) => ipcRenderer.invoke(C.allergyAdd, patientId, input),
     endAllergy: (id, version, reason) => ipcRenderer.invoke(C.allergyEnd, id, version, reason),
   },
+  appointmentTypes: {
+    list: () => ipcRenderer.invoke(C.appointmentTypesList),
+    add: (input) => ipcRenderer.invoke(C.appointmentTypesAdd, input),
+    update: (id, version, input) =>
+      ipcRenderer.invoke(C.appointmentTypesUpdate, id, version, input),
+    remove: (id, version) => ipcRenderer.invoke(C.appointmentTypesRemove, id, version),
+  },
   opening: {
     get: (query) => ipcRenderer.invoke(C.openingGet, query),
     saveHours: (version, hours) => ipcRenderer.invoke(C.openingSaveHours, version, hours),

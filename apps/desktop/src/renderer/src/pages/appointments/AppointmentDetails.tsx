@@ -28,6 +28,7 @@ import {
   patientName,
   StatusBadge,
   timeRange,
+  TypeName,
 } from './display';
 import { WaitingMatches } from './waiting';
 
@@ -111,6 +112,7 @@ export function AppointmentDetails({
       'practitioner',
       <bdi>{a.practitioner.displayName ?? t('appointments.unknownPractitioner')}</bdi>,
     ],
+    ['type', a.type && <TypeName type={a.type} />],
     ['cancelReason', a.cancelReason && t(`appointments.cancelReasons.${a.cancelReason}`)],
     ['notes', a.notes && <bdi className="whitespace-pre-wrap">{a.notes}</bdi>],
   ];

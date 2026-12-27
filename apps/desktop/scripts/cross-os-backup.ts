@@ -37,6 +37,7 @@ import { memoryThrottle, RestoreService } from '../src/main/backup/restore-servi
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { authenticate, createUser } from '../src/main/services/accounts';
+import { addAppointmentType, listAppointmentTypes } from '../src/main/services/appointment-types';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
 import { addClosures, getOpening } from '../src/main/services/opening';
 import { addWaiting, listWaiting } from '../src/main/services/waiting';
@@ -70,6 +71,7 @@ interface Expected {
 }
 
 const access = { os: fakeOs(), allowInsecureDevKey: false };
+const TYPE = { name: 'Contrôle inventé', durationMinutes: 45, colour: 'teal' } as const;
 /** Far in the future: appointments cannot be booked on an earlier day. */
 const APPOINTMENT_DAY = '2090-03-01';
 const CLOSURE = {
@@ -118,6 +120,8 @@ async function create(outDir: string): Promise<void> {
         roles: ['dentist'],
         mustChangePassword: false,
       });
+      await addAppointmentType(w, TYPE);
+      const [type] = await listAppointmentTypes(trx);
       await createAppointment(
         w,
         {
@@ -126,6 +130,7 @@ async function create(outDir: string): Promise<void> {
           date: APPOINTMENT_DAY,
           time: '09:30',
           durationMinutes: 45,
+          typeId: type!.id,
           notes: null,
         },
         { confirmed: false },
@@ -276,7 +281,9 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         others.length > 0 ||
         appointment?.startsAt !== `${APPOINTMENT_DAY}T08:30:00.000Z` ||
         appointment.patient.lastName !== 'Kéfi' ||
-        appointment.practitioner.displayName !== 'Dr Test'
+        appointment.practitioner.displayName !== 'Dr Test' ||
+        appointment.type?.name !== TYPE.name ||
+        appointment.type.colour !== TYPE.colour
       )
         fail(`${label}: the appointments differ`);
       const { closures } = await getOpening(local.db, day);

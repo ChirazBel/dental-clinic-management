@@ -45,6 +45,7 @@ const APPOINTMENT: AppointmentView = {
   id: '01900000-0000-7000-8000-0000000000e1',
   patient: { ...PATIENT, id: '01900000-0000-7000-8000-0000000000b2', firstName: 'Ali' },
   practitioner: DR_B,
+  type: null,
   startsAt: `${TOMORROW}T14:00:00.000Z`,
   endsAt: `${TOMORROW}T14:30:00.000Z`,
   status: 'cancelled',

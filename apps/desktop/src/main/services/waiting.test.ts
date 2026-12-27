@@ -73,6 +73,7 @@ describe('waiting list', () => {
         date,
         time,
         durationMinutes: minutes,
+        typeId: null,
         notes: null,
       });
     return {

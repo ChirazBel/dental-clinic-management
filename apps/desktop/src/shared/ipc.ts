@@ -27,6 +27,7 @@ import type {
   BookingOptions,
   PractitionerView,
 } from './appointments';
+import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
 import type {
   ClosureInput,
   OpeningHours,
@@ -668,6 +669,15 @@ export interface DcmBridge {
       version: number,
       reason: AllergyEndReason,
     ): Promise<IpcResult<MedicalRecordView>>;
+  };
+  /** Types of appointments: read by every user, changed by administrators. */
+  appointmentTypes: {
+    /** The types that can be chosen, by name. */
+    list(): Promise<IpcResult<AppointmentTypeView[]>>;
+    add(input: AppointmentTypeInput): Promise<IpcResult<null>>;
+    update(id: string, version: number, input: AppointmentTypeInput): Promise<IpcResult<null>>;
+    /** Appointments that have it keep it. */
+    remove(id: string, version: number): Promise<IpcResult<null>>;
   };
   /** Create, update and setStatus answer `overlap` (nothing saved) until the user confirms it. */
   appointments: {

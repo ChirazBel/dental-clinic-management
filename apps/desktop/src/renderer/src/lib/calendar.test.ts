@@ -27,6 +27,7 @@ function at(id: string, from: string, minutes: number): AppointmentView {
       phonePrimary: null,
     },
     practitioner: { id: 'd', displayName: 'Dr Test' },
+    type: null,
     startsAt: new Date(start).toISOString(),
     endsAt: new Date(start + minutes * 60_000).toISOString(),
     status: 'scheduled',

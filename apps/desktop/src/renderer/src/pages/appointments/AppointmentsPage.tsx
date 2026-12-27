@@ -10,6 +10,7 @@ import {
   type AppointmentView,
   type PractitionerView,
 } from '../../../../shared/appointments';
+import type { AppointmentTypeView } from '../../../../shared/appointment-types';
 import { TestDataNotice } from '../../components/TestDataNotice';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -48,7 +49,11 @@ export interface NewAppointmentState extends AppointmentPrefill {
   backTo?: string;
 }
 
-const fetchPractitioners = () => call(window.dcm.appointments.practitioners());
+const fetchChoices = () =>
+  Promise.all([
+    call(window.dcm.appointments.practitioners()),
+    call(window.dcm.appointmentTypes.list()),
+  ]);
 
 export function AppointmentsPage() {
   const { can } = useSession();
@@ -60,7 +65,7 @@ export function AppointmentsPage() {
     practitionerId: null,
     showReleased: false,
   }));
-  const [practitioners] = useLoader(fetchPractitioners);
+  const [choices] = useLoader(fetchChoices);
   const change = useCallback(
     (part: Partial<CalendarState>) => setCalendar((c) => ({ ...c, ...part })),
     [],
@@ -70,8 +75,8 @@ export function AppointmentsPage() {
   return (
     <div className="flex flex-col gap-4">
       <TestDataNotice />
-      <Ready loaded={practitioners}>
-        {(dentists) => (
+      <Ready loaded={choices}>
+        {([dentists, types]) => (
           <Routes>
             <Route
               index
@@ -81,7 +86,7 @@ export function AppointmentsPage() {
               path="new"
               element={
                 write && dentists.length > 0 ? (
-                  <NewAppointment practitioners={dentists} onBooked={showDay} />
+                  <NewAppointment practitioners={dentists} types={types} onBooked={showDay} />
                 ) : (
                   back
                 )
@@ -96,11 +101,15 @@ export function AppointmentsPage() {
               path="waiting/:id/edit"
               element={write ? <WaitingEdit practitioners={dentists} /> : back}
             />
-            <Route path=":id" element={<Appointment practitioners={dentists} />} />
+            <Route path=":id" element={<Appointment practitioners={dentists} types={types} />} />
             <Route
               path=":id/edit"
               element={
-                write ? <Appointment practitioners={dentists} edit onMoved={showDay} /> : back
+                write ? (
+                  <Appointment practitioners={dentists} types={types} edit onMoved={showDay} />
+                ) : (
+                  back
+                )
               }
             />
             <Route path="*" element={back} />
@@ -356,9 +365,11 @@ function CalendarContent({
 
 function NewAppointment({
   practitioners,
+  types,
   onBooked,
 }: {
   practitioners: PractitionerView[];
+  types: AppointmentTypeView[];
   onBooked(date: string): void;
 }) {
   const { t } = useTranslation();
@@ -390,6 +401,7 @@ function NewAppointment({
               waitingList={waitingList}
               prefill={prefill}
               practitioners={practitioners}
+              types={types}
               onCancel={() =>
                 void navigate(backTo ?? (patientId ? `/patients/${patientId}` : '/appointments'), {
                   replace: true,
@@ -416,6 +428,7 @@ function NewAppointment({
 
 interface AppointmentProps {
   practitioners: PractitionerView[];
+  types: AppointmentTypeView[];
   edit?: boolean;
   onMoved?(date: string): void;
 }
@@ -429,6 +442,7 @@ function Appointment(props: AppointmentProps) {
 function LoadedAppointment({
   id,
   practitioners,
+  types,
   edit = false,
   onMoved,
 }: AppointmentProps & { id: string }) {
@@ -454,6 +468,7 @@ function LoadedAppointment({
                 appointment={appointment}
                 patient={appointment.patient}
                 practitioners={practitioners}
+                types={types}
                 onCancel={leave}
                 onSaved={(a) => {
                   toast.success(t('appointments.saved'));

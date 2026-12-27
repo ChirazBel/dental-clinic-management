@@ -44,6 +44,7 @@ export const ENTITY_REGISTRY = {
   patient_medical_profile: { dataClass: 'clinical', policy: 'manual-review' },
   allergy: { dataClass: 'clinical', policy: 'manual-review' },
   appointment: { dataClass: 'administrative', policy: 'field-merge' },
+  appointment_type: { dataClass: 'administrative', policy: 'field-merge' },
   waiting_list_entry: { dataClass: 'administrative', policy: 'field-merge' },
   clinical_note: { dataClass: 'clinical', policy: 'append-only' },
   tooth_condition: { dataClass: 'clinical', policy: 'manual-review' },

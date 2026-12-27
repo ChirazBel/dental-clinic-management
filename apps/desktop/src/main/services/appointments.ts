@@ -25,6 +25,7 @@ import {
 import { closedNotice, dayOpening, type ClosedNotice } from '../../shared/opening';
 import { zonedTime } from '../backup/schedule';
 import type { Database } from '../db/schema';
+import { listAppointmentTypes } from './appointment-types';
 import { dayRangeUtc } from './audit-review';
 import { getOpening } from './opening';
 import { getPatient } from './patients';
@@ -39,6 +40,7 @@ export class AppointmentError extends Error {
       | 'appointment_changed'
       | 'appointment_in_past'
       | 'appointment_not_editable'
+      | 'appointment_type_unavailable'
       | 'practitioner_unavailable'
       | 'status_not_allowed'
       | 'status_too_early',
@@ -51,30 +53,37 @@ export class AppointmentError extends Error {
 const MINUTE_MS = 60_000;
 
 function appointments(db: Db) {
-  return db
-    .selectFrom('appointment as a')
-    .innerJoin('patient as p', 'p.id', 'a.patient_id')
-    .leftJoin('user_account as u', 'u.id', 'a.practitioner_id')
-    .select([
-      'a.id',
-      'a.practitioner_id',
-      'a.starts_at',
-      'a.ends_at',
-      'a.status',
-      'a.cancel_reason',
-      'a.notes',
-      'a.version',
-      'p.id as patient_id',
-      'p.file_number',
-      'p.last_name',
-      'p.first_name',
-      'p.last_name_ar',
-      'p.first_name_ar',
-      'p.birth_date',
-      'p.phone_primary',
-      'u.display_name',
-    ])
-    .where('a.deleted_at', 'is', null);
+  return (
+    db
+      .selectFrom('appointment as a')
+      .innerJoin('patient as p', 'p.id', 'a.patient_id')
+      .leftJoin('user_account as u', 'u.id', 'a.practitioner_id')
+      // Removed types too: the appointment keeps its type.
+      .leftJoin('appointment_type as ty', 'ty.id', 'a.type_id')
+      .select([
+        'a.id',
+        'a.practitioner_id',
+        'a.starts_at',
+        'a.ends_at',
+        'a.status',
+        'a.cancel_reason',
+        'a.notes',
+        'a.version',
+        'a.type_id',
+        'ty.name as type_name',
+        'ty.colour as type_colour',
+        'p.id as patient_id',
+        'p.file_number',
+        'p.last_name',
+        'p.first_name',
+        'p.last_name_ar',
+        'p.first_name_ar',
+        'p.birth_date',
+        'p.phone_primary',
+        'u.display_name',
+      ])
+      .where('a.deleted_at', 'is', null)
+  );
 }
 
 type Row = Awaited<ReturnType<ReturnType<typeof appointments>['execute']>>[number];
@@ -93,6 +102,7 @@ function toView(row: Row): AppointmentView {
       phonePrimary: row.phone_primary,
     },
     practitioner: { id: row.practitioner_id, displayName: row.display_name },
+    type: row.type_id ? { id: row.type_id, name: row.type_name, colour: row.type_colour } : null,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     status: row.status,
@@ -142,6 +152,12 @@ export async function listPractitioners(db: Db): Promise<PractitionerView[]> {
 export async function requirePractitioner(db: Db, id: string): Promise<void> {
   if (!(await listPractitioners(db)).some((p) => p.id === id)) {
     throw new AppointmentError('practitioner_unavailable');
+  }
+}
+
+async function requireType(db: Db, id: string | null): Promise<void> {
+  if (id && !(await listAppointmentTypes(db)).some((type) => type.id === id)) {
+    throw new AppointmentError('appointment_type_unavailable');
   }
 }
 
@@ -232,6 +248,7 @@ export async function createAppointment(
 ): Promise<AppointmentSaveResult> {
   await getPatient(ctx.trx, input.patientId);
   await requirePractitioner(ctx.trx, input.practitionerId);
+  await requireType(ctx.trx, input.typeId);
   const times = slotTimes(input);
   refusePastDay(times.starts_at, ctx.now);
   if (!options.confirmed) {
@@ -247,6 +264,7 @@ export async function createAppointment(
   const values = {
     patient_id: input.patientId,
     practitioner_id: input.practitionerId,
+    type_id: input.typeId,
     ...times,
     status: 'scheduled' as const,
     cancel_reason: null,
@@ -286,10 +304,13 @@ export async function updateAppointment(
   const retimed = moved || times.ends_at !== current.endsAt;
   const otherPractitioner = input.practitionerId !== current.practitioner.id;
   if (otherPractitioner) await requirePractitioner(ctx.trx, input.practitionerId);
+  const otherType = input.typeId !== (current.type?.id ?? null);
+  if (otherType) await requireType(ctx.trx, input.typeId);
   if (moved) refusePastDay(times.starts_at, ctx.now);
 
   const changes = {
     ...(otherPractitioner && { practitioner_id: input.practitionerId }),
+    ...(otherType && { type_id: input.typeId }),
     // Always both: merging one computer's start with another's end could give a nonsense time.
     ...(retimed && times),
     ...(input.notes !== current.notes && { notes: input.notes }),

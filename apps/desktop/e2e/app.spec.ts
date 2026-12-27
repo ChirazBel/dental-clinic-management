@@ -51,6 +51,7 @@ async function launch(
   // dictionaries, component updates). afterEach asserts that there were none.
   const netLog = `${dataDir}-net-${netLogs.length}.json`;
   netLogs.push(netLog);
+  launchedDir = dataDir;
   return electron.launch({
     args: [...(isLinux ? ['--no-sandbox'] : []), `--log-net-log=${netLog}`, appDir],
     env: {
@@ -68,7 +69,9 @@ async function launch(
  * default 5 s on Linux, so the wait is explicit.
  */
 async function visibleWindow(app: ElectronApplication): Promise<Page> {
-  const window = await app.firstWindow();
+  const window = await app.firstWindow().catch((error: unknown) => {
+    throw startFailure('no window', launchedDir, error);
+  });
   await expect
     .poll(
       () =>
@@ -129,18 +132,23 @@ async function relaunchAfterKill(dir: string): Promise<ElectronApplication> {
   try {
     return await launch(dir);
   } catch (error) {
-    const alive =
-      process.platform === 'win32'
-        ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
-            encoding: 'utf8',
-          }).trim()
-        : '';
-    const events = diagnosticEvents(dir).map((e) => `${e.event}:${e['code'] ?? ''}`);
-    throw new Error(
-      `relaunch failed; electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
-      { cause: error },
-    );
+    throw startFailure('relaunch failed', dir, error);
   }
+}
+
+/** What is known of a start that failed: the processes alive and the app's own events (codes). */
+function startFailure(message: string, dir: string, cause: unknown): Error {
+  const alive =
+    process.platform === 'win32'
+      ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
+          encoding: 'utf8',
+        }).trim()
+      : '';
+  const events = diagnosticEvents(dir).map((e) => `${e['t'] ?? ''} ${e.event}:${e['code'] ?? ''}`);
+  return new Error(
+    `${message} (${new Date().toISOString()}); electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
+    { cause },
+  );
 }
 
 /** Lifecycle events from the diagnostic log the app writes in its data directory. */
@@ -309,6 +317,8 @@ async function login(window: Page, username: string, password: string): Promise<
 }
 
 let dataDir: string;
+/** Data directory of the latest launch. */
+let launchedDir: string;
 let extraDirs: string[] = [];
 let netLogs: string[] = [];
 
@@ -373,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0009_waiting_list');
+  await expect(status).toContainText('0010_appointment_types');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -416,6 +426,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
     process: 'undefined',
     bridge: [
       'app',
+      'appointmentTypes',
       'appointments',
       'audit',
       'backup',
@@ -1159,6 +1170,24 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   let window = await visibleWindow(app);
   await completeSetup(window);
 
+  // Two types of appointments, with a usual duration and a colour.
+  await window.locator('a[href="#/administration"]').first().click();
+  const types = window.getByTestId('appointment-types');
+  for (const [name, duration, colour] of [
+    ['Contrôle', '45', 'Vert'],
+    ['Urgence', '15', 'Rouge'],
+  ] as const) {
+    await types.getByRole('button', { name: 'Ajouter un type' }).click();
+    await types.getByLabel('Nom').fill(name);
+    await types.getByLabel('Durée habituelle').selectOption(duration);
+    await types.getByRole('radio', { name: colour }).check();
+    if (name === 'Urgence') {
+      await types.screenshot({ path: `test-results/types-fr-${process.platform}.png` });
+    }
+    await types.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(types.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  }
+
   // An invented patient; the appointment is made from their file.
   await window.getByRole('link', { name: /^Patients/ }).click();
   await window.getByRole('link', { name: 'Nouveau patient' }).click();
@@ -1176,10 +1205,13 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await expect(form.getByTestId('chosen-patient')).toContainText('A-00001');
   await expect(form.getByLabel('Dentiste')).toHaveText(new RegExp(ADMIN.displayName));
   await form.getByLabel('Heure').fill('14h');
+  await form.getByLabel('Type').selectOption('Contrôle');
+  await expect(form.getByLabel('Durée')).toHaveValue('45');
+  await form.getByLabel('Durée').selectOption('30');
   await form.getByLabel('Remarque').fill('Remarque inventée');
   await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
   const grid = window.getByTestId('time-grid');
-  const block = grid.getByRole('link', { name: /^14:00–14:30, Ben Exemple Zoé/ });
+  const block = grid.getByRole('link', { name: /^14:00–14:30, Ben Exemple Zoé, Contrôle/ });
   await expect(block).toBeVisible();
   await expect(window.getByTestId('synthetic-only')).toBeVisible();
 
@@ -1232,6 +1264,12 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await window.getByRole('link', { name: 'Retour au calendrier' }).click();
   await expect(grid.getByRole('link', { name: /Ben Exemple Zoé/ })).toHaveCount(1);
 
+  // Removing a type keeps it on the appointments that have it.
+  await window.locator('a[href="#/administration"]').first().click();
+  await types.getByRole('button', { name: 'Retirer le type : Contrôle' }).click();
+  await expect(types.getByRole('listitem')).toHaveCount(1);
+  await window.locator('a[href="#/appointments"]').click();
+
   // Confirm the first one, then move it: it must be confirmed again.
   await block.click();
   await window.getByRole('button', { name: 'Marquer confirmé' }).click();
@@ -1261,7 +1299,7 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await window.getByRole('radio', { name: 'العربية' }).click();
   await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
   await window.locator('a[href="#/appointments"]').click();
-  const arabic = window.getByRole('link', { name: /^16:30–17:00, بن مثال زوي/ });
+  const arabic = window.getByRole('link', { name: /^16:30–17:00, بن مثال زوي, Contrôle/ });
   await expect(arabic).toBeVisible();
   // Right to left: the first day of the week is on the right.
   const days = window.getByTestId('time-grid').getByRole('region');

@@ -15,6 +15,7 @@ import type {
   DocumentType,
   DocumentWithdrawReason,
 } from '../../shared/documents';
+import type { TypeColour } from '../../shared/appointment-types';
 import type { ClosureReason, Weekday } from '../../shared/opening';
 import type { WaitingPriority, WaitingStatus } from '../../shared/waiting';
 
@@ -311,11 +312,21 @@ export interface AllergyTable extends SyncColumns {
   end_reason: 'entered_in_error' | 'ruled_out' | null;
 }
 
+/** Kinds of appointments of the clinic. A removed one stays, marked as deleted. */
+export interface AppointmentTypeTable extends SyncColumns {
+  id: string;
+  name: string;
+  duration_minutes: number;
+  colour: TypeColour;
+}
+
 export interface AppointmentTable extends SyncColumns {
   id: string;
   patient_id: string;
   /** The account of the dentist. No foreign key: see migration 0006. */
   practitioner_id: string;
+  /** No foreign key: see migration 0010. */
+  type_id: string | null;
   /** UTC instants, always `YYYY-MM-DDTHH:MM:00.000Z` so that text order is time order. */
   starts_at: string;
   ends_at: string;
@@ -403,6 +414,7 @@ export interface Database {
   patient_search_index: PatientSearchIndexTable;
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
+  appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;
   waiting_list_entry: WaitingListEntryTable;
   document: DocumentTable;

@@ -224,6 +224,7 @@ describe('calendar', () => {
         phonePrimary: null,
       },
       practitioner: { id: '01900000-0000-7000-8000-0000000000a1', displayName: 'Dr Alpha' },
+      type: null,
       startsAt: `${TODAY}T13:00:00.000Z`,
       endsAt: `${TODAY}T13:30:00.000Z`,
       status: 'cancelled',

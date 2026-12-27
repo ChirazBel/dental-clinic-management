@@ -10,6 +10,7 @@ import type {
   AppointmentStatus,
   AppointmentView,
 } from '../../shared/appointments';
+import type { AppointmentTypeView } from '../../shared/appointment-types';
 import type { DcmBridge } from '../../shared/ipc';
 import { PatientInputSchema, type PatientView } from '../../shared/patients';
 import { App } from './App';
@@ -42,6 +43,7 @@ function appointment(
     id: '01900000-0000-7000-8000-0000000000e1',
     patient: PATIENT,
     practitioner: DR_A,
+    type: null,
     startsAt: new Date(start).toISOString(),
     endsAt: new Date(start + 30 * 60_000).toISOString(),
     status: 'scheduled',
@@ -237,6 +239,7 @@ describe('booking', () => {
       date: TODAY,
       time: '14:15',
       durationMinutes: 30,
+      typeId: null,
       notes: '',
     };
     expect(await within(form).findByTestId('booking-warning')).toHaveTextContent('14:00–14:30');
@@ -384,11 +387,91 @@ describe('an appointment', () => {
         date: addDays(TODAY, 1),
         time: '09:05',
         durationMinutes: 30,
+        typeId: null,
         notes: 'Remarque',
       },
       { confirmed: false },
     );
     expect(await screen.findByText('Appointment changed.')).toBeInTheDocument();
+  });
+});
+
+describe('appointment types', () => {
+  const CHECKUP: AppointmentTypeView = {
+    id: '01900000-0000-7000-8000-0000000000f1',
+    name: 'Contrôle',
+    durationMinutes: 15,
+    colour: 'teal',
+    version: 1,
+  };
+  const typed = { id: CHECKUP.id, name: CHECKUP.name, colour: CHECKUP.colour };
+  const withTypes =
+    (types: AppointmentTypeView[], result = appointment()) =>
+    (b: DcmBridge) => {
+      b.appointmentTypes.list = vi.fn(() => ok(types));
+      const saved = () => ok<AppointmentSaveResult>({ status: 'saved', appointment: result });
+      b.appointments.create = vi.fn(saved);
+      b.appointments.update = vi.fn(saved);
+    };
+
+  it('shows the type in the calendar, in words and with its colour', async () => {
+    await open({ list: [appointment({ type: typed })] });
+    const link = await screen.findByRole('link', { name: NAME });
+    expect(link).toHaveAccessibleName(
+      '14:00–14:30, Ben Exemple Zoé, Contrôle, Dr Alpha, Scheduled',
+    );
+    expect(link).toHaveTextContent('Contrôle · Dr Alpha');
+    expect(link.querySelector('[data-type-colour]')).toHaveAttribute('data-type-colour', 'teal');
+  });
+
+  it('proposes the usual duration of the chosen type, which can be changed', async () => {
+    const { bridge, user } = await open({
+      path: '/new',
+      dentists: [DR_A],
+      prepare: withTypes([
+        CHECKUP,
+        { ...CHECKUP, id: CHECKUP.id.replace('f1', 'f2'), name: 'Long', durationMinutes: 75 },
+      ]),
+    });
+    const form = await screen.findByRole('form', { name: 'New appointment' });
+    const duration = within(form).getByLabelText('Duration');
+    await user.selectOptions(within(form).getByLabelText('Type'), 'Long');
+    expect(duration).toHaveValue('75');
+    await user.selectOptions(within(form).getByLabelText('Type'), 'Contrôle');
+    expect(duration).toHaveValue('15');
+    await user.selectOptions(duration, '20 minutes');
+    await user.type(within(form).getByRole('searchbox'), 'exemple');
+    await user.click(await within(form).findByRole('button', { name: NAME }));
+    await user.type(within(form).getByLabelText('Time'), '14:00');
+    await user.click(within(form).getByRole('button', { name: 'Book appointment' }));
+    expect(bridge.appointments.create).toHaveBeenCalledWith(
+      expect.objectContaining({ typeId: CHECKUP.id, durationMinutes: 20 }),
+      { confirmed: false },
+    );
+  });
+
+  it('does not ask for a type when the clinic has none', async () => {
+    await open({ path: '/new' });
+    await screen.findByRole('form', { name: 'New appointment' });
+    expect(screen.queryByLabelText('Type')).not.toBeInTheDocument();
+  });
+
+  it('keeps a removed type, and its duration, when the appointment is edited', async () => {
+    const mine = appointment({ type: typed }, addDays(TODAY, 1));
+    const { bridge, user } = await open({
+      path: `/${mine.id}/edit`,
+      list: [mine],
+      prepare: withTypes([], mine),
+    });
+    expect(await screen.findByLabelText('Type')).toHaveDisplayValue('Contrôle');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(bridge.appointments.update).toHaveBeenCalledWith(
+      mine.id,
+      1,
+      expect.objectContaining({ typeId: CHECKUP.id, durationMinutes: 30 }),
+      { confirmed: false },
+    );
+    expect(await screen.findByTestId('appointment')).toHaveTextContent('TypeContrôle');
   });
 });
 
@@ -432,7 +515,8 @@ describe('dragging an appointment', () => {
     ));
 
   it('asks before it moves an appointment to another time and dentist', async () => {
-    const confirmed = appointment({ status: 'confirmed', notes: 'Remarque' }, TOMORROW);
+    const type = { id: '01900000-0000-7000-8000-0000000000f1', name: null, colour: null };
+    const confirmed = appointment({ status: 'confirmed', notes: 'Remarque', type }, TOMORROW);
     const { bridge, user } = await openDay({ list: [confirmed], prepare: saved });
     const link = await screen.findByRole('link', { name: NAME });
     const drop = drag(link, { x: 150, y: 430 });
@@ -461,6 +545,7 @@ describe('dragging an appointment', () => {
         date: TOMORROW,
         time: '15:00',
         durationMinutes: 30,
+        typeId: type.id,
         notes: 'Remarque',
       },
       { confirmed: false },

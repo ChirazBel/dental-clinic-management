@@ -239,6 +239,7 @@ describe('restore', () => {
             date: clinicDateKey(T0),
             time: '16:30',
             durationMinutes: 45,
+            typeId: null,
             notes: null,
           },
           { confirmed: false },

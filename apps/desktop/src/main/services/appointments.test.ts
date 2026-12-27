@@ -78,6 +78,7 @@ describe('appointments', () => {
         date: TODAY,
         time: '14:00',
         durationMinutes: 30,
+        typeId: null,
         ...over,
       });
     return {
@@ -103,6 +104,7 @@ describe('appointments', () => {
               date: TODAY,
               time: '14:00',
               durationMinutes: 30,
+              typeId: a.type?.id ?? null,
               notes: a.notes,
               ...over,
             }),
@@ -420,6 +422,7 @@ describe('appointment input', () => {
     date: TODAY,
     time: '14:00',
     durationMinutes: 30,
+    typeId: null,
   };
   const ok = (over: object) => AppointmentInputSchema.safeParse({ ...VALID, ...over }).success;
 
@@ -435,6 +438,9 @@ describe('appointment input', () => {
       { durationMinutes: 485 },
       { time: '23:30', durationMinutes: 30 },
       { practitionerId: 'x' },
+      { typeId: 'x' },
+      // Left out: refused, so that no caller drops the type of an appointment by mistake.
+      { typeId: undefined },
       { notes: 'x'.repeat(501) },
       { status: 'completed' },
     ]) {

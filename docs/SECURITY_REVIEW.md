@@ -246,6 +246,7 @@ Known limits: as for the register, viewing is not audited (Q-L6). The allergy ba
 | The list of dentists gives an id and a display name only, never a username or a role | `services/appointments.test.ts` |
 | Reasons for cancelling are fixed codes; the note is visible to reception and the form says that no medical information belongs there | `shared/appointments.ts`, `appointments.notesHint` in the three catalogues |
 | Nothing is deleted; an outdated change is refused; an occupied time is never booked silently | `services/appointments.test.ts` |
+| A slip of the mouse changes nothing: a dragged appointment is saved only after a confirmation that shows both times, through the same checks as the form. It is not offered to assistants or once the patient has arrived | `appointments-ui.test.tsx`; E2E |
 | One call reads at most 42 days | `services/appointments.test.ts` |
 | The audit log holds field names only; notes are encrypted at rest | `services/appointments.test.ts`; E2E scans `clinic.db` and its WAL |
 | A calendar that could not be loaded shows an error, never free time | `appointments-ui.test.tsx` |

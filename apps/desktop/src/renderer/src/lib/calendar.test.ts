@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { AppointmentView } from '../../../shared/appointments';
 import {
   closedSpans,
+  movedSpan,
   normalizeTime,
   placeAppointments,
+  resizedSpan,
   stepDate,
   visibleDays,
   visibleHours,
@@ -102,4 +104,33 @@ describe('time as typed', () => {
   it.each(['', '9:3', 'midi', '14:000'])('leaves %j for the validation to refuse', (typed) =>
     expect(normalizeTime(typed)).toBe(typed),
   );
+});
+
+describe('dragging', () => {
+  const hours = { start: 8 * 60, end: 18 * 60 };
+  const span = (start: number, end: number) => ({ start, end });
+
+  it('moves by quarters of an hour and keeps the duration', () => {
+    expect(movedSpan(span(600, 640), 22, hours)).toEqual(span(615, 655));
+    expect(movedSpan(span(600, 640), -23, hours)).toEqual(span(570, 610));
+    // From an odd time to a round one, but not when only the day changes.
+    expect(movedSpan(span(610, 640), 14, hours)).toEqual(span(630, 660));
+    expect(movedSpan(span(610, 640), 7, hours)).toEqual(span(610, 640));
+  });
+
+  it('stays within the hours drawn, and ends on the same day', () => {
+    expect(movedSpan(span(600, 660), -500, hours)).toEqual(span(480, 540));
+    expect(movedSpan(span(600, 660), 900, hours)).toEqual(span(1020, 1080));
+    expect(movedSpan(span(1300, 1360), 900, span(480, 1440)).end).toBe(1439);
+  });
+
+  it('changes the duration to one the form accepts, whatever the start is', () => {
+    expect(resizedSpan(span(607, 637), 20)).toEqual(span(607, 652));
+    expect(resizedSpan(span(600, 630), 3)).toEqual(span(600, 630));
+    expect(resizedSpan(span(600, 630), -200)).toEqual(span(600, 615));
+    expect(resizedSpan(span(600, 630), 2000)).toEqual(span(600, 1080)); // eight hours
+    const late = resizedSpan(span(1402, 1417), 500);
+    expect(late.end).toBeLessThan(1440);
+    expect((late.end - late.start) % 5).toBe(0);
+  });
 });

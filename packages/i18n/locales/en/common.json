@@ -1038,7 +1038,15 @@
       "description": "These appointments of the same dentist or the same patient are at the same time.",
       "confirm": "Save anyway"
     },
-    "notSavedYet": "Nothing has been saved yet."
+    "notSavedYet": "Nothing has been saved yet.",
+    "drag": {
+      "moveQuestion": "Move this appointment?",
+      "resizeQuestion": "Change the duration of this appointment?",
+      "from": "Now",
+      "to": "New",
+      "move": "Move",
+      "resize": "Change the duration"
+    }
   },
   "documents": {
     "title": "Documents",

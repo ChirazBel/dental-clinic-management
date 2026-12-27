@@ -1,8 +1,12 @@
 import { clinicDateKey, formatDateKey, type Language } from '@dcm/i18n';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { AppointmentView, PractitionerView } from '../../../../shared/appointments';
+import {
+  isEditable,
+  type AppointmentView,
+  type PractitionerView,
+} from '../../../../shared/appointments';
 import { dayOpening, type DayOpening, type OpeningView } from '../../../../shared/opening';
 import { ClosureName, Periods } from '../../components/opening';
 import {
@@ -17,6 +21,7 @@ import { usePreferences } from '../../lib/preferences';
 import { useNow } from '../../lib/use-now';
 import { cn } from '../../lib/utils';
 import { patientName, STATUS_STYLE, timeRange } from './display';
+import { useAppointmentDrag, type AppointmentMove } from './drag';
 
 export interface Slot {
   date: string;
@@ -31,11 +36,14 @@ function AppointmentLink({
   className,
   style,
   compact = false,
+  onGrab,
 }: {
   appointment: AppointmentView;
   className?: string;
   style?: CSSProperties;
   compact?: boolean;
+  /** The mouse was pressed on the appointment, or on its lower edge. */
+  onGrab?: ((event: PointerEvent, kind: AppointmentMove['kind']) => void) | null;
 }) {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
@@ -50,8 +58,10 @@ function AppointmentLink({
       title={label}
       data-status={a.status}
       style={style}
+      draggable={false}
+      {...(onGrab && { onPointerDown: (e: PointerEvent) => onGrab(e, 'move') })}
       className={cn(
-        'block overflow-hidden rounded border border-s-4 px-1.5 text-xs leading-4 hover:brightness-95',
+        'group block overflow-hidden rounded border border-s-4 px-1.5 text-xs leading-4 hover:brightness-95',
         FOCUS,
         block,
         a.status === 'cancelled' && 'line-through',
@@ -64,11 +74,22 @@ function AppointmentLink({
         <bdi className="truncate font-medium">{name}</bdi>
       </span>
       {!compact && <bdi className="block truncate text-muted-foreground">{practitioner}</bdi>}
+      {onGrab && (
+        <span
+          aria-hidden="true"
+          data-resize
+          className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize group-hover:bg-foreground/20"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onGrab(e, 'resize');
+          }}
+        />
+      )}
     </Link>
   );
 }
 
-interface Column {
+export interface Column {
   key: string;
   label: string;
   date: string;
@@ -130,10 +151,16 @@ export function TimeGrid({
   columns,
   opening,
   onSlot,
+  proposed = null,
+  onMove = null,
 }: {
   columns: Column[];
   opening: OpeningView;
   onSlot: ((slot: Slot) => void) | null;
+  /** A move that waits for the user's answer. */
+  proposed?: AppointmentMove | null;
+  /** An appointment was dropped somewhere else. Null: appointments cannot be dragged. */
+  onMove?: ((move: AppointmentMove) => void) | null;
 }) {
   const { t } = useTranslation();
   const today = clinicDateKey(useNow());
@@ -142,8 +169,22 @@ export function TimeGrid({
   const { first, last } = visibleHours(placed.flat(), openings);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const height = { height: rem((last - first) * 60) };
+  const drag = useAppointmentDrag({
+    columns,
+    hours: { start: first * 60, end: last * 60 },
+    today,
+    onMove,
+  });
+  const move = drag.move ?? proposed;
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card" data-testid="time-grid">
+    <div
+      className={cn(
+        'overflow-x-auto rounded-lg border bg-card',
+        drag.move && 'cursor-grabbing select-none',
+      )}
+      data-testid="time-grid"
+      onClickCapture={drag.onClickCapture}
+    >
       <div
         className="grid min-w-max"
         style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(7rem, 1fr))` }}
@@ -179,7 +220,7 @@ export function TimeGrid({
                 {t('opening.openFrom')} <Periods periods={openings[index]!.periods} />
               </p>
             )}
-            <div className="relative" style={height}>
+            <div className="relative" style={height} ref={drag.columnRef(column.key)}>
               {closedSpans(openings[index]!, first * 60, last * 60).map(({ start, end }) => (
                 <div
                   key={start}
@@ -224,7 +265,15 @@ export function TimeGrid({
                     <AppointmentLink
                       appointment={appointment}
                       compact={end - start < 30}
-                      className="absolute"
+                      onGrab={
+                        onMove && isEditable(appointment.status)
+                          ? (e, kind) => drag.grab(e, kind, { appointment, start, end }, column)
+                          : null
+                      }
+                      className={cn(
+                        'absolute',
+                        move?.appointment.id === appointment.id && 'opacity-40',
+                      )}
                       style={{
                         top: rem(start - first * 60),
                         height: rem(Math.max(end - start, MIN_DRAWN_MINUTES)),
@@ -235,6 +284,21 @@ export function TimeGrid({
                   </li>
                 ))}
               </ul>
+              {move && move.columnKey === column.key && (
+                <div
+                  aria-hidden="true"
+                  data-testid="move-preview"
+                  className="pointer-events-none absolute inset-x-0 z-10 rounded border-2 border-dashed border-primary bg-primary/15 px-1.5 text-xs font-semibold text-primary"
+                  style={{
+                    top: rem(move.start - first * 60),
+                    height: rem(Math.max(move.end - move.start, MIN_DRAWN_MINUTES)),
+                  }}
+                >
+                  <span className="ltr-isolate tabular-nums">
+                    {timeOfMinutes(move.start)}–{timeOfMinutes(move.end)}
+                  </span>
+                </div>
+              )}
             </div>
           </section>
         ))}

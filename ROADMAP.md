@@ -41,7 +41,7 @@ Delivered so far:
 - **Patient register** (T3.1, T3.2, T3.3): registration and editing in French and/or Arabic, file numbers that stay unique offline (provisional format, Q-B1), duplicate detection, search by name in either script, phone, file number or ID document. A notice on every patient screen reminds users that real patient data is not allowed yet.
 - **Medical history and allergies** (T3.4): versioned questionnaire, allergies with severity, and a permanent banner on the patient file for clinical roles.
 - **Backups in the background** (T3.12): the snapshot and its check no longer freeze the window, which documents and years of history need.
-- **Appointments** (T3.5): day, week and month calendar per dentist, booking, moving, cancelling and visit statuses, with a warning before double-booking. Chairs, appointment types and drag and drop remain (T3.13).
+- **Appointments** (T3.5): day, week and month calendar per dentist, booking, moving, cancelling and visit statuses, with a warning before double-booking. An appointment is moved or made longer by dragging it, and confirmed before it is saved. Chairs and appointment types remain (T3.13).
 - **Opening hours and closed days** (T3.7): weekly hours with a break, leave and Tunisian public holidays, shown in the calendar, with a question before booking while the clinic is closed.
 - **Waiting list** (T3.17): patients who wait for an appointment or an earlier one, with the days and times that suit them. A freed time is proposed to those it suits, urgent first; booking takes them off the list.
 - **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores.

@@ -22,6 +22,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Added — Phase 3: appointments
 - **Calendar** by day (one column per dentist), week and month, in Tunis time, with a filter by dentist. Cancelled and missed appointments are hidden until asked for.
 - **Booking** from the calendar or a patient file, **moving**, and **statuses** from scheduled to completed, cancelled (with a reason) or no-show.
+- **Dragging** an appointment to another time, day or dentist, or its lower edge to change the duration. The old and the new time are shown, and nothing is saved until the user confirms.
 - A warning before booking over another appointment of the same dentist or patient; nothing is saved until it is confirmed.
 - Moving a confirmed appointment sets it back to scheduled: the patient confirmed the earlier time.
 - Dentists and reception book; assistants only read; administrators without a clinic role see nothing.

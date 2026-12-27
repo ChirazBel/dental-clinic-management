@@ -1,12 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "lib": ["ES2023"],
     "types": ["node"]
   },
   "include": [
     "electron.vite.config.ts",
     "vitest.config.ts",
+    "vitest.large.config.ts",
     "playwright.config.ts",
     "src/main/**/*",
     "src/preload/**/*",

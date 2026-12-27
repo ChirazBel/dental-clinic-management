@@ -32,7 +32,7 @@ import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { controlClass } from '../patients/PatientForm';
-import { DEFAULT_DURATION, DURATIONS } from './AppointmentForm';
+import { DEFAULT_DURATION, durationChoices } from './AppointmentForm';
 import { PatientPicker, type ChosenPatient } from './PatientPicker';
 import { NextAppointment, WaitingPatient, WaitingPreferences, weekdayName } from './waiting';
 
@@ -354,7 +354,6 @@ function WaitingForm({
       displayName: entry.practitioner.displayName ?? t('appointments.unknownPractitioner'),
     });
   }
-  const durations = [...new Set([...DURATIONS, values.durationMinutes])].sort((a, b) => a - b);
   const title = t(entry ? 'waiting.edit' : 'waiting.add');
   return (
     <Card>
@@ -407,7 +406,7 @@ function WaitingForm({
                   value={values.durationMinutes}
                   onChange={(e) => set({ durationMinutes: Number(e.target.value) })}
                 >
-                  {durations.map((n) => (
+                  {durationChoices(values.durationMinutes).map((n) => (
                     <option key={n} value={n}>
                       {t('appointments.minutes', { count: n })}
                     </option>

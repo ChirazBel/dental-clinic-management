@@ -36,6 +36,7 @@ import {
   AppointmentUpdateSchema,
   BookingOptionsSchema,
 } from '../shared/appointments';
+import { AppointmentTypeInputSchema } from '../shared/appointment-types';
 import {
   DocumentInputSchema,
   DocumentWithdrawReason,
@@ -85,6 +86,12 @@ import {
   setAppointmentStatus,
   updateAppointment,
 } from './services/appointments';
+import {
+  addAppointmentType,
+  listAppointmentTypes,
+  removeAppointmentType,
+  updateAppointmentType,
+} from './services/appointment-types';
 import { appendAudit } from './services/audit';
 import { auditFilterOptions, listAuditEntries } from './services/audit-review';
 import {
@@ -434,6 +441,35 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([IdInput, VersionInput]),
       async (call, id, version) => {
         await write(call, (w) => removeClosure(w, id, version));
+        return null;
+      },
+    ),
+
+    // --- Appointment types (T3.13) ---------------------------------------------------------------
+    [IPC_CHANNELS.appointmentTypesList]: route({ kind: 'session' }, none, () =>
+      listAppointmentTypes(db),
+    ),
+    [IPC_CHANNELS.appointmentTypesAdd]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([AppointmentTypeInputSchema]),
+      async (call, input) => {
+        await write(call, (w) => addAppointmentType(w, input));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.appointmentTypesUpdate]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput, AppointmentTypeInputSchema]),
+      async (call, id, version, input) => {
+        await write(call, (w) => updateAppointmentType(w, id, version, input));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.appointmentTypesRemove]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput]),
+      async (call, id, version) => {
+        await write(call, (w) => removeAppointmentType(w, id, version));
         return null;
       },
     ),

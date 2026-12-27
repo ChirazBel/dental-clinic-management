@@ -70,6 +70,7 @@ describe('opening hours and closures', () => {
       date,
       time,
       durationMinutes,
+      typeId: null,
       notes: null,
     });
     return {

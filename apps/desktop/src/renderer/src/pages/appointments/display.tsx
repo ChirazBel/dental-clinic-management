@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { clinicTimeKey, type Language } from '@dcm/i18n';
 import {
   Armchair,
@@ -16,6 +17,7 @@ import type {
   AppointmentView,
 } from '../../../../shared/appointments';
 import type { ClosedNotice } from '../../../../shared/opening';
+import { ColourSwatch } from '../../components/appointment-type';
 import { ClosureName, Periods } from '../../components/opening';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -46,6 +48,19 @@ export function StatusBadge({ status }: { status: AppointmentStatus }) {
       <Icon className="size-3" aria-hidden="true" />
       {t(`appointments.status.${status}`)}
     </Badge>
+  );
+}
+
+export const typeLabel = (type: NonNullable<AppointmentView['type']>, t: TFunction) =>
+  type.name ?? t('appointments.unknownType');
+
+export function TypeName({ type }: { type: NonNullable<AppointmentView['type']> }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-2">
+      {type.colour && <ColourSwatch colour={type.colour} />}
+      <bdi>{typeLabel(type, t)}</bdi>
+    </span>
   );
 }
 

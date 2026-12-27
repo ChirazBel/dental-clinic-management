@@ -61,6 +61,11 @@ export const IPC_CHANNELS = {
   allergyAdd: 'medical:allergy-add',
   allergyEnd: 'medical:allergy-end',
 
+  appointmentTypesList: 'appointment-types:list',
+  appointmentTypesAdd: 'appointment-types:add',
+  appointmentTypesUpdate: 'appointment-types:update',
+  appointmentTypesRemove: 'appointment-types:remove',
+
   appointmentsList: 'appointments:list',
   appointmentsGet: 'appointments:get',
   appointmentsPractitioners: 'appointments:practitioners',

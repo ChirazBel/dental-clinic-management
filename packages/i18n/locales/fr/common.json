@@ -163,7 +163,10 @@
       "waiting_entry_not_found": "Cette demande n'est plus sur la liste d'attente.",
       "waiting_entry_closed": "Un rendez-vous a déjà été donné pour cette demande, ou elle a été retirée de la liste d'attente.",
       "already_waiting": "Ce patient est déjà sur la liste d'attente : modifiez sa demande.",
-      "documents_missing": "Des documents de cette sauvegarde sont introuvables ou endommagés dans le dossier « dcm-documents », rangé à côté du fichier."
+      "documents_missing": "Des documents de cette sauvegarde sont introuvables ou endommagés dans le dossier « dcm-documents », rangé à côté du fichier.",
+      "appointment_type_unavailable": "Ce type de rendez-vous a été retiré. Choisissez-en un autre.",
+      "appointment_type_not_found": "Ce type de rendez-vous a déjà été retiré.",
+      "appointment_type_exists": "Un type de rendez-vous porte déjà ce nom."
     }
   },
   "admin": {
@@ -601,7 +604,8 @@
       "document_amendment": "Correction de document",
       "clinic_hours": "Horaires d'ouverture",
       "clinic_closure": "Jour de fermeture",
-      "waiting_list_entry": "Demande de rendez-vous (liste d'attente)"
+      "waiting_list_entry": "Demande de rendez-vous (liste d'attente)",
+      "appointment_type": "Type de rendez-vous"
     },
     "operations": {
       "create": "création",
@@ -1012,7 +1016,8 @@
       "time": "Heure",
       "duration": "Durée",
       "notes": "Remarque",
-      "cancelReason": "Motif de l'annulation"
+      "cancelReason": "Motif de l'annulation",
+      "type": "Type"
     },
     "status": {
       "scheduled": "Prévu",
@@ -1050,7 +1055,10 @@
       "to": "Nouveau",
       "move": "Déplacer",
       "resize": "Changer la durée"
-    }
+    },
+    "unknownType": "Type inconnu",
+    "noType": "Aucun type",
+    "typeHint": "Le type choisi propose sa durée habituelle ; vous pouvez la changer."
   },
   "documents": {
     "title": "Documents",
@@ -1216,5 +1224,34 @@
       "urgent": "Urgent"
     },
     "cancelOther": "Pensez à l'annuler si le nouveau le remplace."
+  },
+  "appointmentTypes": {
+    "title": "Types de rendez-vous",
+    "description": "Par exemple contrôle, détartrage ou urgence. Le type propose une durée et colore le rendez-vous dans le calendrier.",
+    "empty": "Aucun type : les rendez-vous se prennent sans type.",
+    "add": "Ajouter un type",
+    "edit": "Modifier",
+    "editNamed": "Modifier le type : {{name}}",
+    "remove": "Retirer",
+    "removeNamed": "Retirer le type : {{name}}",
+    "saved": "Type de rendez-vous enregistré.",
+    "removed": "Type retiré. Les rendez-vous qui l'ont déjà le gardent.",
+    "nameHint": "Visible par l'accueil et l'assistante.",
+    "durationHint": "Changer cette durée ne change aucun rendez-vous déjà pris.",
+    "fields": {
+      "name": "Nom",
+      "duration": "Durée habituelle",
+      "colour": "Couleur"
+    },
+    "colours": {
+      "blue": "Bleu",
+      "teal": "Turquoise",
+      "green": "Vert",
+      "yellow": "Jaune",
+      "orange": "Orange",
+      "red": "Rouge",
+      "pink": "Rose",
+      "violet": "Violet"
+    }
   }
 }

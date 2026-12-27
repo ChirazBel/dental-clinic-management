@@ -5,6 +5,7 @@
 import { clinicDateKey } from '@dcm/i18n';
 import { daysBetween } from '@dcm/shared';
 import { z } from 'zod';
+import type { TypeColour } from './appointment-types';
 import type { ClosedNotice } from './opening';
 import { clean, field, type PatientSummary } from './patients';
 
@@ -64,17 +65,21 @@ export const TimeInput = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const minutesOfDay = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+export const DurationInput = z
+  .number()
+  .int()
+  .min(DURATION_STEP_MINUTES)
+  .max(MAX_DURATION_MINUTES)
+  .multipleOf(DURATION_STEP_MINUTES);
+
 const editableFields = {
   practitionerId: z.uuid(),
   /** Day and time in the clinic (Africa/Tunis); the main process converts them to an instant. */
   date: z.iso.date(),
   time: TimeInput,
-  durationMinutes: z
-    .number()
-    .int()
-    .min(DURATION_STEP_MINUTES)
-    .max(MAX_DURATION_MINUTES)
-    .multipleOf(DURATION_STEP_MINUTES),
+  durationMinutes: DurationInput,
+  /** Null: no type. Never absent, so that a caller cannot drop the type by leaving it out. */
+  typeId: z.uuid().nullable(),
   notes: field(z.string().max(500), (v) => clean(v).trim()),
 };
 
@@ -132,6 +137,8 @@ export interface AppointmentView {
   patient: PatientSummary;
   /** `displayName` is null if the account is not on this computer. */
   practitioner: { id: string; displayName: string | null };
+  /** Also a type the clinic has removed since. `name` is null if it is not on this computer. */
+  type: { id: string; name: string | null; colour: TypeColour | null } | null;
   startsAt: string;
   endsAt: string;
   status: AppointmentStatus;

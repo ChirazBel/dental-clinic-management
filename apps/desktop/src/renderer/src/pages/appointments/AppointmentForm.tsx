@@ -8,6 +8,7 @@ import {
   type AppointmentView,
   type PractitionerView,
 } from '../../../../shared/appointments';
+import type { AppointmentTypeView } from '../../../../shared/appointment-types';
 import { FreeSlotSchema, type WaitingView } from '../../../../shared/waiting';
 import { Button } from '../../components/ui/button';
 import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
@@ -17,7 +18,7 @@ import { errorMessage } from '../../lib/errors';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { cn } from '../../lib/utils';
 import { controlClass } from '../patients/PatientForm';
-import { BookingWarning, type BookingQuestion } from './display';
+import { BookingWarning, typeLabel, type BookingQuestion } from './display';
 import { PatientPicker, type ChosenPatient } from './PatientPicker';
 import { NextAppointment, WaitingMatches, WaitingPreferences } from './waiting';
 
@@ -30,7 +31,10 @@ export interface AppointmentPrefill {
   practitionerId?: string | null;
 }
 
-export const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+/** The usual durations, and the one already chosen. */
+export const durationChoices = (current: number) =>
+  [...new Set([...DURATIONS, current])].sort((a, b) => a - b);
 export const DEFAULT_DURATION = 30;
 
 const FORMAT_HINTS = {
@@ -45,6 +49,7 @@ export function AppointmentForm({
   prefill = {},
   waitingList = [],
   practitioners,
+  types,
   onCancel,
   onSaved,
 }: {
@@ -55,6 +60,7 @@ export function AppointmentForm({
   /** To take the patient off the list when the appointment is booked. */
   waitingList?: WaitingView[];
   practitioners: PractitionerView[];
+  types: AppointmentTypeView[];
   onCancel(): void;
   onSaved(appointment: AppointmentView): void;
 }) {
@@ -69,6 +75,7 @@ export function AppointmentForm({
         practitionerId: appointment.practitioner.id,
         date: clinicDateKey(start),
         time: clinicTimeKey(start),
+        typeId: appointment.type?.id ?? null,
         durationMinutes: (Date.parse(appointment.endsAt) - start) / 60_000,
         notes: appointment.notes ?? '',
       };
@@ -79,6 +86,7 @@ export function AppointmentForm({
       practitionerId: prefill.practitionerId ?? asked ?? only,
       date: prefill.date ?? clinicDateKey(Date.now()),
       time: prefill.time ?? '',
+      typeId: null as string | null,
       durationMinutes: waiting?.durationMinutes ?? DEFAULT_DURATION,
       notes: '',
     };
@@ -147,12 +155,16 @@ export function AppointmentForm({
       displayName: appointment.practitioner.displayName ?? t('appointments.unknownPractitioner'),
     });
   }
+  // Nor is a type that the clinic has removed.
+  const kinds: { id: string; name: string }[] = [...types];
+  if (appointment?.type && !kinds.some((k) => k.id === appointment.type?.id)) {
+    kinds.push({ id: appointment.type.id, name: typeLabel(appointment.type, t) });
+  }
   const freeSlot = FreeSlotSchema.safeParse({
     practitionerId: values.practitionerId,
     date: values.date,
     time: normalizeTime(values.time),
   });
-  const durations = [...new Set([...DURATIONS, values.durationMinutes])].sort((a, b) => a - b);
   const time = normalizeTime(values.time);
   const end = /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
     ? minutesOfDay(time) + values.durationMinutes
@@ -206,6 +218,33 @@ export function AppointmentForm({
         />
       )}
       <div className="grid gap-4 sm:grid-cols-2">
+        {kinds.length > 0 && (
+          <Field
+            label={t('appointments.fields.type')}
+            hint={t('appointments.typeHint')}
+            error={fieldMessage(t, errors.typeId)}
+          >
+            {(props) => (
+              <select
+                {...props}
+                className={cn(controlClass, 'h-9')}
+                value={values.typeId ?? ''}
+                onChange={(e) => {
+                  const typeId = e.target.value || null;
+                  const usual = types.find((type) => type.id === typeId)?.durationMinutes;
+                  set({ typeId, ...(usual && { durationMinutes: usual }) });
+                }}
+              >
+                <option value="">{t('appointments.noType')}</option>
+                {kinds.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <Field
           label={t('appointments.fields.practitioner')}
           error={fieldMessage(t, errors.practitionerId)}
@@ -276,7 +315,7 @@ export function AppointmentForm({
               value={values.durationMinutes}
               onChange={(e) => set({ durationMinutes: Number(e.target.value) })}
             >
-              {durations.map((n) => (
+              {durationChoices(values.durationMinutes).map((n) => (
                 <option key={n} value={n}>
                   {t('appointments.minutes', { count: n })}
                 </option>

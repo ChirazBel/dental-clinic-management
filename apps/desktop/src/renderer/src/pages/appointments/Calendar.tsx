@@ -8,6 +8,7 @@ import {
   type PractitionerView,
 } from '../../../../shared/appointments';
 import { dayOpening, type DayOpening, type OpeningView } from '../../../../shared/opening';
+import { TYPE_COLOUR_CLASS } from '../../components/appointment-type';
 import { ClosureName, Periods } from '../../components/opening';
 import {
   closedSpans,
@@ -20,7 +21,7 @@ import {
 import { usePreferences } from '../../lib/preferences';
 import { useNow } from '../../lib/use-now';
 import { cn } from '../../lib/utils';
-import { patientName, STATUS_STYLE, timeRange } from './display';
+import { patientName, STATUS_STYLE, timeRange, typeLabel } from './display';
 import { useAppointmentDrag, type AppointmentMove } from './drag';
 
 export interface Slot {
@@ -50,7 +51,14 @@ function AppointmentLink({
   const { icon: Icon, block } = STATUS_STYLE[a.status];
   const name = patientName(a, preferences.language);
   const practitioner = a.practitioner.displayName ?? t('appointments.unknownPractitioner');
-  const label = [timeRange(a), name, practitioner, t(`appointments.status.${a.status}`)].join(', ');
+  const type = a.type && typeLabel(a.type, t);
+  const label = [
+    timeRange(a),
+    name,
+    ...(type ? [type] : []),
+    practitioner,
+    t(`appointments.status.${a.status}`),
+  ].join(', ');
   return (
     <Link
       to={`/appointments/${a.id}`}
@@ -61,9 +69,10 @@ function AppointmentLink({
       draggable={false}
       {...(onGrab && { onPointerDown: (e: PointerEvent) => onGrab(e, 'move') })}
       className={cn(
-        'group block overflow-hidden rounded border border-s-4 px-1.5 text-xs leading-4 hover:brightness-95',
+        'group relative block overflow-hidden rounded border border-s-4 px-1.5 text-xs leading-4 hover:brightness-95',
         FOCUS,
         block,
+        a.type?.colour && 'pe-2.5',
         a.status === 'cancelled' && 'line-through',
         className,
       )}
@@ -73,7 +82,25 @@ function AppointmentLink({
         <span className="ltr-isolate shrink-0 tabular-nums">{timeRange(a).slice(0, 5)}</span>
         <bdi className="truncate font-medium">{name}</bdi>
       </span>
-      {!compact && <bdi className="block truncate text-muted-foreground">{practitioner}</bdi>}
+      {!compact && (
+        <span className="block truncate text-muted-foreground">
+          {type && (
+            <>
+              <bdi className="text-foreground">{type}</bdi>
+              {' · '}
+            </>
+          )}
+          <bdi>{practitioner}</bdi>
+        </span>
+      )}
+      {/* The start edge and the background show the status; the end edge, the type. */}
+      {a.type?.colour && (
+        <span
+          aria-hidden="true"
+          data-type-colour={a.type.colour}
+          className={cn('absolute inset-y-0 end-0 w-1.5', TYPE_COLOUR_CLASS[a.type.colour])}
+        />
+      )}
       {onGrab && (
         <span
           aria-hidden="true"

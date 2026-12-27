@@ -247,11 +247,12 @@ Known limits: as for the register, viewing is not audited (Q-L6). The allergy ba
 | Reasons for cancelling are fixed codes; the note is visible to reception and the form says that no medical information belongs there | `shared/appointments.ts`, `appointments.notesHint` in the three catalogues |
 | Nothing is deleted; an outdated change is refused; an occupied time is never booked silently | `services/appointments.test.ts` |
 | A slip of the mouse changes nothing: a dragged appointment is saved only after a confirmation that shows both times, through the same checks as the form. It is not offered to assistants or once the patient has arrived | `appointments-ui.test.tsx`; E2E |
+| Appointment types are changed with `admin.settings` only, and their list holds no patient data. An appointment refuses a type that does not exist or was removed; the audit log holds no type name | `ipc-authorization.test.ts`, `services/appointment-types.test.ts` |
 | One call reads at most 42 days | `services/appointments.test.ts` |
 | The audit log holds field names only; notes are encrypted at rest | `services/appointments.test.ts`; E2E scans `clinic.db` and its WAL |
 | A calendar that could not be loaded shows an error, never free time | `appointments-ui.test.tsx` |
 
-Known limits: that a person has an appointment with a dentist is itself sensitive (professional secrecy, Q-L6). Viewing is not audited. Two computers working offline can book the same time; this is flagged only once synchronisation exists (FR-APT-8, T6.4).
+Known limits: that a person has an appointment with a dentist is itself sensitive (professional secrecy, Q-L6). The name of its type, which the clinic chooses, may reveal a treatment to reception and assistants (Q-B19). Viewing is not audited. Two computers working offline can book the same time; this is flagged only once synchronisation exists (FR-APT-8, T6.4).
 
 ## 4j. Controls implemented in Phase 3: patient documents (verifiable)
 

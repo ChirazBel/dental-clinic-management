@@ -57,6 +57,7 @@ export function MoveConfirmation({
             date: move.date,
             time: timeOfMinutes(move.start),
             durationMinutes: move.end - move.start,
+            typeId: a.type?.id ?? null,
             notes: a.notes ?? '',
           },
           { confirmed },

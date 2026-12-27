@@ -24,6 +24,7 @@ import { useReauth } from '../../lib/reauth';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { ClinicProfileForm } from '../auth/SetupWizard';
+import { AppointmentTypesSection } from './AppointmentTypesSection';
 import { ClosuresSection } from './ClosuresSection';
 import { OpeningHoursSection } from './OpeningHoursSection';
 
@@ -39,6 +40,7 @@ export function AdministrationPage() {
       {can('admin.settings') && <ClinicProfileSection />}
       {can('admin.settings') && <OpeningHoursSection />}
       {can('admin.settings') && <ClosuresSection />}
+      {can('admin.settings') && <AppointmentTypesSection />}
       {can('admin.recovery') && <RecoveryCodeSection />}
     </div>
   );

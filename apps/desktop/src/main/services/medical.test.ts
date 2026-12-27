@@ -85,7 +85,7 @@ describe('medical record', () => {
   it('records one event and one audit entry per write, without any clinical value in the audit', async () => {
     const m = await setup();
     await m.save(null, {
-      conditions: { blood_borne_infection: 'yes' },
+      conditions: { hiv: 'yes' },
       otherNotes: 'Remarque inventée',
     });
     const { allergies } = await m.add({
@@ -103,14 +103,27 @@ describe('medical record', () => {
     ]);
     expect(JSON.parse(events[1]!.payload)).toMatchObject({
       patient_id: m.id,
-      conditions: { blood_borne_infection: 'yes' },
+      conditions: { hiv: 'yes' },
     });
     const audit = await m.db.selectFrom('audit_log').selectAll().execute();
     expect(audit).toHaveLength(4);
-    expect(JSON.stringify(audit)).not.toMatch(
-      /blood_borne|inventée|nicilline|Urticaire|severe|ruled_out/,
-    );
+    expect(JSON.stringify(audit)).not.toMatch(/hiv|inventée|nicilline|Urticaire|severe|ruled_out/);
     expect((await verifyAuditChain(m.db)).valid).toBe(true);
+  });
+
+  it('keeps an answer to the retired question as given, without answering the new ones', async () => {
+    const m = await setup();
+    const first = await m.save(null, { conditions: { blood_borne_infection: 'yes' } });
+    expect((await m.record()).profile!.conditions).toEqual({ blood_borne_infection: 'yes' });
+    // The next version can carry it along, or replace it once the patient was asked again.
+    const second = await m.save(first.profile!.id, {
+      conditions: { blood_borne_infection: 'yes', diabetes: 'no' },
+    });
+    const third = await m.save(second.profile!.id, {
+      conditions: { hepatitis_or_blood_borne: 'yes', hiv: 'no' },
+    });
+    expect(third.profile!.conditions).toEqual({ hepatitis_or_blood_borne: 'yes', hiv: 'no' });
+    expect(await medicalHistoryVersions(m.db, m.id)).toHaveLength(3);
   });
 
   it('never presents a missing answer as "no allergies"', async () => {

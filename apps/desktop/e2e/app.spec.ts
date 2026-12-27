@@ -953,11 +953,16 @@ test('registers, searches and edits patients in both scripts, across a restart',
   await expect(banner).toHaveAttribute('data-status', 'not_recorded');
   await window.getByRole('link', { name: 'Remplir le questionnaire' }).click();
   await window.getByRole('group', { name: 'Diabète' }).getByRole('radio', { name: 'Oui' }).check();
+  await window
+    .getByRole('group', { name: 'VIH (sida)' })
+    .getByRole('radio', { name: 'Non', exact: true })
+    .check();
   await window.getByLabel('Médicaments en cours').fill('Traitement inventé');
   await window.getByRole('checkbox', { name: /aucune allergie connue/ }).check();
   await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(banner).toHaveAttribute('data-status', 'none_known');
   await expect(window.getByTestId('medical-history')).toContainText('Diabète');
+  await expect(window.getByTestId('medical-history')).toContainText('VIH (sida)');
   await window.getByRole('button', { name: 'Ajouter une allergie' }).click();
   const allergyForm = window.getByRole('form', { name: 'Ajouter une allergie' });
   await allergyForm.getByLabel('Substance').fill('Substance inventée');

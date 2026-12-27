@@ -150,7 +150,7 @@ Search text is normalised by `@dcm/shared` (`patients/text.ts`): changing those 
 
 | Table | Sync | Columns (besides sync columns) | Notes |
 |---|---|---|---|
-| `patient_medical_profile` | ⇄ manual-review | `id`, `patient_id` FK, `replaces_id` FK self, `conditions` JSON object (code → yes/no), `condition_details`, `medications`, `pregnancy` (no/pregnant/possible/breastfeeding), `smoking` (never/former/current), `other_notes`, `no_known_allergies` | One row per save; rows are never updated. The current version is the one with the latest `last_hlc`, so saving it does not touch the `patient` row that reception reads. `replaces_id` is not unique: two computers may replace the same version offline, both rows are kept, and Phase 6 flags them. A condition not asked about is absent from `conditions`; NULL means "not recorded" |
+| `patient_medical_profile` | ⇄ manual-review | `id`, `patient_id` FK, `replaces_id` FK self, `conditions` JSON object (code → yes/no), `condition_details`, `medications`, `pregnancy` (no/pregnant/possible/breastfeeding), `smoking` (never/former/current), `other_notes`, `no_known_allergies` | One row per save; rows are never updated. The current version is the one with the latest `last_hlc`, so saving it does not touch the `patient` row that reception reads. `replaces_id` is not unique: two computers may replace the same version offline, both rows are kept, and Phase 6 flags them. A condition not asked about is absent from `conditions`; the code `blood_borne_infection` is no longer asked and only appears in earlier answers; NULL means "not recorded" |
 | `allergy` | ⇄ manual-review | `id`, `patient_id` FK, `substance`, `reaction`, `severity` (unknown/mild/moderate/severe/anaphylaxis), `ended_at`, `end_reason` (entered_in_error/ruled_out) | Never deleted or reworded: ended with a reason, then recorded anew. CHECK: end date and reason together |
 
 "No known allergies" only counts if it was saved after the last change to the patient's allergies; otherwise the status is "not recorded" and the patient must be asked again.
@@ -207,7 +207,7 @@ Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
 Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h). Appointment types: migration `0010_appointment_types` (§2i).
-- `chair` ⇄, and the column `chair_id` on `appointment` (T3.13). There is no `practitioner` table: dentists are accounts with the dentist role (Q-B15).
+- There is no `chair` table: the clinic has one chair (Q-B15). There is no `practitioner` table: dentists are accounts with the dentist role.
 
 ### Phase 4 — dental records
 - `tooth_condition` ⇄ (manual-review): `id, patient_id, tooth_fdi (INTEGER CHECK valid FDI), surfaces (subset of M,O,D,B,L/P,I), condition_code, recorded_at, recorded_by, superseded_by NULL`. The odontogram at time *t* = conditions recorded ≤ t not superseded by t.

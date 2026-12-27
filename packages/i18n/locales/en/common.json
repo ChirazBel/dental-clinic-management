@@ -954,6 +954,8 @@
       "cancer_treatment": "Radiotherapy or chemotherapy",
       "immunosuppression": "Weakened immunity or immunosuppressive treatment",
       "blood_borne_infection": "Blood-borne infection (hepatitis B or C, HIV)",
+      "hepatitis_or_blood_borne": "Hepatitis B or C, or another blood-borne infection (other than HIV)",
+      "hiv": "HIV (AIDS)",
       "anaesthesia_problem": "Problem during an anaesthetic"
     }
   },

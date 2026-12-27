@@ -955,6 +955,8 @@
       "cancer_treatment": "Radiothérapie ou chimiothérapie",
       "immunosuppression": "Déficit immunitaire ou traitement immunosuppresseur",
       "blood_borne_infection": "Infection transmissible par le sang (hépatite B ou C, VIH)",
+      "hepatitis_or_blood_borne": "Hépatite B ou C, ou autre infection transmissible par le sang (hors VIH)",
+      "hiv": "VIH (sida)",
       "anaesthesia_problem": "Incident lors d'une anesthésie"
     }
   },

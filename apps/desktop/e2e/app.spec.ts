@@ -51,6 +51,7 @@ async function launch(
   // dictionaries, component updates). afterEach asserts that there were none.
   const netLog = `${dataDir}-net-${netLogs.length}.json`;
   netLogs.push(netLog);
+  launchedDir = dataDir;
   return electron.launch({
     args: [...(isLinux ? ['--no-sandbox'] : []), `--log-net-log=${netLog}`, appDir],
     env: {
@@ -68,7 +69,9 @@ async function launch(
  * default 5 s on Linux, so the wait is explicit.
  */
 async function visibleWindow(app: ElectronApplication): Promise<Page> {
-  const window = await app.firstWindow();
+  const window = await app.firstWindow().catch((error: unknown) => {
+    throw startFailure('no window', launchedDir, error);
+  });
   await expect
     .poll(
       () =>
@@ -129,18 +132,23 @@ async function relaunchAfterKill(dir: string): Promise<ElectronApplication> {
   try {
     return await launch(dir);
   } catch (error) {
-    const alive =
-      process.platform === 'win32'
-        ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
-            encoding: 'utf8',
-          }).trim()
-        : '';
-    const events = diagnosticEvents(dir).map((e) => `${e.event}:${e['code'] ?? ''}`);
-    throw new Error(
-      `relaunch failed; electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
-      { cause: error },
-    );
+    throw startFailure('relaunch failed', dir, error);
   }
+}
+
+/** What is known of a start that failed: the processes alive and the app's own events (codes). */
+function startFailure(message: string, dir: string, cause: unknown): Error {
+  const alive =
+    process.platform === 'win32'
+      ? execFileSync('tasklist', ['/FI', 'IMAGENAME eq electron.exe', '/FO', 'CSV', '/NH'], {
+          encoding: 'utf8',
+        }).trim()
+      : '';
+  const events = diagnosticEvents(dir).map((e) => `${e['t'] ?? ''} ${e.event}:${e['code'] ?? ''}`);
+  return new Error(
+    `${message} (${new Date().toISOString()}); electron processes: ${alive || 'none'}; diagnostic events: ${events.join(', ')}`,
+    { cause },
+  );
 }
 
 /** Lifecycle events from the diagnostic log the app writes in its data directory. */
@@ -309,6 +317,8 @@ async function login(window: Page, username: string, password: string): Promise<
 }
 
 let dataDir: string;
+/** Data directory of the latest launch. */
+let launchedDir: string;
 let extraDirs: string[] = [];
 let netLogs: string[] = [];
 

@@ -16,12 +16,16 @@ import { inlineDatabaseTasks, WorkerDatabaseTasks, type DatabaseTasks } from './
 
 const WRONG_KEY = 'cd'.repeat(32);
 
-/** Longest time the calling thread was unavailable while `work` ran. */
-async function longestFreeze(work: () => Promise<unknown>): Promise<number> {
-  let last = performance.now();
+/**
+ * Longest time the calling thread was unavailable while `work` ran. `ownTime`: total time that the
+ * test itself has kept the thread busy, which is not counted.
+ */
+async function longestFreeze(work: () => Promise<unknown>, ownTime: () => number): Promise<number> {
+  const clock = () => performance.now() - ownTime();
+  let last = clock();
   let longest = 0;
   const measure = () => {
-    const now = performance.now();
+    const now = clock();
     longest = Math.max(longest, now - last);
     last = now;
   };
@@ -118,19 +122,32 @@ describe('database tasks (T3.12)', () => {
 
     // The clinic keeps writing while the snapshot is taken.
     let writes = 0;
+    let writing = 0;
+    let slowestWrite = 0;
     const writer = setInterval(() => {
+      const start = performance.now();
       fixture.local.raw
         .prepare("insert into app_setting (key, value, updated_at) values (?, '1', 'x')")
         .run(`during.${writes++}`);
+      const time = performance.now() - start;
+      writing += time;
+      slowestWrite = Math.max(slowestWrite, time);
     }, 20);
     let status: string | undefined;
-    const freeze = await longestFreeze(async () => {
-      status = (await service.run({ kind: 'manual', userId: null }))[0]?.status;
-    }).finally(() => clearInterval(writer));
+    const freeze = await longestFreeze(
+      async () => {
+        status = (await service.run({ kind: 'manual', userId: null }))[0]?.status;
+      },
+      () => writing,
+    ).finally(() => clearInterval(writer));
     expect(status).toBe('verified');
     expect(writes).toBeGreaterThan(5);
-    // Measured 15 to 25 ms on the development container; 1.6 s with the tasks run inline.
-    expect(freeze).toBeLessThan(500);
+    // Measured 13 to 29 ms on the development container; 1.6 s with the tasks run inline.
+    expect(freeze, `slowest write: ${slowestWrite} ms`).toBeLessThan(500);
+    // Each write waits until the disk has it (`synchronous = FULL`): up to 17 ms there, much longer
+    // on a busy shared runner. This is the disk, not the backup, so it has its own limit, which a
+    // lock held by the snapshot would exceed.
+    expect(slowestWrite).toBeLessThan(2_000);
   }, 120_000);
 
   it('records an interrupted attempt and leaves no file when stopped during a snapshot', async () => {

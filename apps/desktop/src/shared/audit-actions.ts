@@ -100,6 +100,7 @@ export const AUDIT_DETAIL_FIELDS = {
   files_missing: 'count',
   folders_unreachable: 'count',
   missing_documents: 'count',
+  separate_documents: 'count',
   // Flags.
   enabled: 'flag',
   locked: 'flag',

@@ -3,7 +3,7 @@ import { AlertTriangle, FileArchive, RotateCcw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BackupFileSummary, ChosenBackupFile, RestoreContext } from '../../../shared/ipc';
-import { call } from '../lib/bridge';
+import { BridgeError, call } from '../lib/bridge';
 import { errorMessage } from '../lib/errors';
 import { Button } from './ui/button';
 import { Checkbox, Field, FormAlert, Input } from './ui/input';
@@ -35,6 +35,9 @@ export function RestoreWizard({
   const [state, setState] = useState<State>({ step: 'choose' });
   const [code, setCode] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  /** Documents stored next to the backup were not found: offer to restore without them. */
+  const [documentsMissing, setDocumentsMissing] = useState(false);
+  const [acceptMissing, setAcceptMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +50,8 @@ export function RestoreWizard({
       const summary = await call(window.dcm.restore.inspect(context, file.handle));
       setCode('');
       setConfirmed(false);
+      setDocumentsMissing(false);
+      setAcceptMissing(false);
       setState({ step: 'review', file, summary });
     } catch (e) {
       setError(errorMessage(t, e));
@@ -67,15 +72,20 @@ export function RestoreWizard({
             context,
             state.file.handle,
             state.summary.needsRecoveryCode ? code : null,
+            acceptMissing,
           ),
         ),
       );
+      // The code is not kept once used.
+      setCode('');
       if (done) setState({ step: 'staged' });
     } catch (e) {
       setError(errorMessage(t, e));
+      // The code was right, and the user has to start again: once the folder is there, or without
+      // the documents.
+      if (e instanceof BridgeError && e.code === 'documents_missing') setDocumentsMissing(true);
+      else setCode('');
     } finally {
-      // The code is not kept once used.
-      setCode('');
       setBusy(false);
     }
   };
@@ -143,6 +153,15 @@ export function RestoreWizard({
           {t('restore.otherClinic')}
         </p>
       )}
+      {summary.documents === 'separate_folder_missing' && (
+        <p
+          className="flex items-start gap-2 rounded-lg bg-warning/15 p-3 text-sm text-warning"
+          data-testid="restore-documents-folder"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('restore.documentsFolderMissing')}
+        </p>
+      )}
       {summary.needsRecoveryCode ? (
         <Field label={t('restore.codeLabel')} hint={t('restore.codeHint')}>
           {(props) => (
@@ -167,6 +186,14 @@ export function RestoreWizard({
         checked={confirmed}
         onChange={(e) => setConfirmed(e.target.checked)}
       />
+      {documentsMissing && (
+        <Checkbox
+          data-testid="restore-accept-missing"
+          label={t('restore.acceptMissingDocuments')}
+          checked={acceptMissing}
+          onChange={(e) => setAcceptMissing(e.target.checked)}
+        />
+      )}
       {busy && <p className="text-sm text-muted-foreground">{t('restore.working')}</p>}
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex flex-wrap gap-2">

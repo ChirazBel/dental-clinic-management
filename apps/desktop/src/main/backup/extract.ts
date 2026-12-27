@@ -2,7 +2,8 @@
  * Full verification of a backup file: authenticate every byte, extract the database snapshot to
  * a work directory (it stays encrypted under its snapshot key), open it, run integrity_check and
  * compare it with the manifest. Every document in the backup must be one the database describes,
- * byte for byte. Used after every backup and before every restore.
+ * byte for byte. Used after every backup and before every restore. The files of documents stored
+ * next to the backup (`manifest.documents`) are not read here: the callers check them.
  */
 import { rmSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
@@ -110,6 +111,14 @@ export async function extractBackup(
       if (document?.size !== part.size || document.sha256 !== part.sha256) {
         throw new BackupFormatError('invalid_content');
       }
+    }
+    const byId = new Map(contents.documents.map((d) => [d.id, d]));
+    for (const listed of manifest.documents ?? []) {
+      const document = byId.get(listed.id);
+      if (document?.size !== listed.size || document.sha256 !== listed.sha256) {
+        throw new BackupFormatError('invalid_content');
+      }
+      byId.delete(listed.id); // listed once
     }
     return { header, manifest, snapshotFile };
   } catch (error) {

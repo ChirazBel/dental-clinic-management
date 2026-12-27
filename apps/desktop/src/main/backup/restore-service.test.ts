@@ -175,6 +175,7 @@ describe('restore', () => {
         entry_point: 'setup',
         backup_schema_version: LATEST_SCHEMA_VERSION,
         audit: 'valid',
+        missing_documents: 0,
       });
       expect(await local.db.selectFrom('auth_session').selectAll().execute()).toEqual([]);
 

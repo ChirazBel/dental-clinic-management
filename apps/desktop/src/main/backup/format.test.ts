@@ -299,6 +299,14 @@ describe('backup container format v1', () => {
       await expect(readBackupHeader(f.target)).rejects.toMatchObject({
         code: 'unsupported_format',
       });
+      // The same container with a header this version does not know (as format 2 was, T3.15).
+      const text = f.bytes.subarray(12, f.bodyOffset).toString('utf8');
+      const unknown = Buffer.from(f.bytes);
+      unknown.write(text.replace('"format":1', '"format":3'), 12, 'utf8');
+      f.write(unknown);
+      await expect(readBackupHeader(f.target)).rejects.toMatchObject({
+        code: 'unsupported_format',
+      });
       await expect(readBackupHeader(join(f.dir, 'missing.dcmbackup'))).rejects.toMatchObject({
         code: 'not_a_backup',
       });

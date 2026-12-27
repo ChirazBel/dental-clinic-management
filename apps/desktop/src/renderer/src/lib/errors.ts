@@ -41,6 +41,7 @@ const KNOWN = new Set([
   'snapshot_failed',
   'integrity_failed',
   'verification_failed',
+  'documents_missing',
   'backup_failed',
   'blocked',
   'interrupted',

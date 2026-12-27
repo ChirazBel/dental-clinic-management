@@ -20,6 +20,10 @@
  * - The plaintext stream is a sequence of parts: u16 name length, name, u64 size, bytes; a zero
  *   name length ends it. The first part is `manifest.json`.
  *
+ * Header `format` 2 (T3.15) is the same container without the documents: its manifest lists them
+ * in `documents`, and their encrypted files are next to the backup (separate-documents.ts). An
+ * application that does not know them refuses the backup instead of restoring it without them.
+ *
  * Nothing secret is ever written unencrypted. Errors carry codes only.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
@@ -30,6 +34,9 @@ import { KdfParamsSchema, WrappedKeySchema, type WrappedKey } from '../security/
 
 export const MAGIC = Buffer.from([0x44, 0x43, 0x4d, 0x42, 0x4b, 0x50, 0x00, 0x01]); // DCMBKP\0\1
 export const FORMAT_VERSION = 1;
+/** The documents are not in the file: see separate-documents.ts. */
+export const SEPARATE_DOCUMENTS_FORMAT = 2;
+const FormatSchema = z.literal([FORMAT_VERSION, SEPARATE_DOCUMENTS_FORMAT]);
 export const DEFAULT_CHUNK_SIZE = 1024 * 1024;
 export const BACKUP_EXTENSION = '.dcmbackup';
 /** Name of a backup file this application wrote (also used by the audit check). */
@@ -71,7 +78,7 @@ const b64 = (bytes: number) =>
 
 export const HeaderSchema = z
   .object({
-    format: z.literal(FORMAT_VERSION),
+    format: FormatSchema,
     backup_id: uuid,
     clinic_id: uuid,
     source_device_id: uuid,
@@ -96,7 +103,7 @@ export type BackupHeader = z.infer<typeof HeaderSchema>;
 export type HeaderInput = Omit<
   BackupHeader,
   'format' | 'nonce_prefix' | 'chunk_size' | 'wrapped_dek'
->;
+> & { format?: BackupHeader['format'] };
 
 export const PartInfoSchema = z
   .object({
@@ -116,9 +123,18 @@ export const AuditHeadSchema = z
   })
   .strict();
 
+/** An encrypted document stored next to the backup. */
+export const SeparateDocumentSchema = z
+  .object({
+    id: uuid,
+    size: PartInfoSchema.shape.size,
+    sha256: PartInfoSchema.shape.sha256,
+  })
+  .strict();
+
 export const ManifestSchema = z
   .object({
-    format: z.literal(FORMAT_VERSION),
+    format: FormatSchema,
     backup_id: uuid,
     clinic_id: uuid,
     created_at: z.iso.datetime(),
@@ -128,8 +144,11 @@ export const ManifestSchema = z
     parts: z.array(PartInfoSchema).min(1).max(100_000),
     tables: z.record(z.string().regex(/^[a-z_][a-z0-9_]{0,63}$/), z.number().int().nonnegative()),
     audit: z.object({ valid: z.boolean(), heads: z.array(AuditHeadSchema) }).strict(),
+    /** Only in format 2, which always has it. */
+    documents: z.array(SeparateDocumentSchema).max(100_000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((m) => (m.documents !== undefined) === (m.format === SEPARATE_DOCUMENTS_FORMAT));
 export type BackupManifest = z.infer<typeof ManifestSchema>;
 
 export const SNAPSHOT_PART = 'database.sqlite';
@@ -272,7 +291,7 @@ export async function writeBackupFile(
   const prefix = randomBytes(8);
   const base = {
     ...input.header,
-    format: FORMAT_VERSION as typeof FORMAT_VERSION,
+    format: input.header.format ?? FORMAT_VERSION,
     nonce_prefix: prefix.toString('base64'),
     chunk_size: chunkSize,
   };
@@ -372,7 +391,7 @@ export async function readBackupHeader(path: string): Promise<OpenedHeader> {
     if (
       parsed !== null &&
       typeof parsed === 'object' &&
-      (parsed as { format?: unknown }).format !== FORMAT_VERSION
+      !FormatSchema.safeParse((parsed as { format?: unknown }).format).success
     ) {
       throw new BackupFormatError('unsupported_format');
     }
@@ -577,6 +596,7 @@ class ContainerParser {
       const result = ManifestSchema.safeParse(parsed);
       if (
         !result.success ||
+        result.data.format !== this.header.format ||
         result.data.backup_id !== this.header.backup_id ||
         result.data.clinic_id !== this.header.clinic_id ||
         result.data.schema_version !== this.header.schema_version ||

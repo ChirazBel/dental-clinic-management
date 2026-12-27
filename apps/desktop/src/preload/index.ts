@@ -70,8 +70,8 @@ const bridge: DcmBridge = {
   restore: {
     chooseFile: (context) => ipcRenderer.invoke(restoreChannels(context).choose),
     inspect: (context, handle) => ipcRenderer.invoke(restoreChannels(context).inspect, handle),
-    start: (context, handle, code) =>
-      ipcRenderer.invoke(restoreChannels(context).start, handle, code),
+    start: (context, handle, code, acceptMissingDocuments) =>
+      ipcRenderer.invoke(restoreChannels(context).start, handle, code, acceptMissingDocuments),
   },
   clinic: {
     profile: () => ipcRenderer.invoke(C.clinicProfileGet),

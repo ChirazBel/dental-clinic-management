@@ -120,6 +120,7 @@ function summary(s: Awaited<ReturnType<RestoreService['inspect']>>): BackupFileS
     compatible: s.compatible,
     needsRecoveryCode: s.needsRecoveryCode,
     sameClinic: s.sameClinic,
+    documents: s.documents,
   };
 }
 
@@ -144,12 +145,13 @@ function restoreRoutes(
     ),
     [channels.start]: route(
       access.start,
-      z.tuple([FileHandleInput, RecoveryCodeInput]),
-      async (call, handle, code) => {
+      z.tuple([FileHandleInput, RecoveryCodeInput, z.boolean()]),
+      async (call, handle, code, acceptMissingDocuments) => {
         if (ctx.mode.restartRequired) throw new DomainError('restart_required');
         await ctx.restore.stage({
           file: files.resolve(call.ownerId, handle),
           ...(code !== null ? { recoveryCode: code } : {}),
+          acceptMissingDocuments,
           entryPoint: context,
           userId: call.user?.userId ?? null,
         });

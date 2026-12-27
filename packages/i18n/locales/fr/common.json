@@ -162,7 +162,8 @@
       "closure_not_found": "Cette fermeture a déjà été retirée.",
       "waiting_entry_not_found": "Cette demande n'est plus sur la liste d'attente.",
       "waiting_entry_closed": "Un rendez-vous a déjà été donné pour cette demande, ou elle a été retirée de la liste d'attente.",
-      "already_waiting": "Ce patient est déjà sur la liste d'attente : modifiez sa demande."
+      "already_waiting": "Ce patient est déjà sur la liste d'attente : modifiez sa demande.",
+      "documents_missing": "Des documents de cette sauvegarde sont introuvables ou endommagés dans le dossier « dcm-documents », rangé à côté du fichier."
     }
   },
   "admin": {
@@ -367,7 +368,8 @@
       "enabled": "Sauvegarde quotidienne activée",
       "time": "Heure",
       "save": "Enregistrer l'horaire",
-      "saved": "Horaire enregistré."
+      "saved": "Horaire enregistré.",
+      "documents": "Les documents des patients sont rangés une seule fois, chiffrés, dans le dossier « dcm-documents » à côté des sauvegardes automatiques : ne le supprimez pas, et copiez-le avec elles."
     },
     "history": {
       "title": "Historique",
@@ -386,13 +388,15 @@
         "verified": "Vérifiée",
         "failed": "Échec",
         "pruned": "Supprimée (conservation)",
-        "missing": "Fichier introuvable"
+        "missing": "Fichier introuvable",
+        "documents_missing": "Documents manquants"
       },
       "verify": "Revérifier",
       "verifyResults": {
         "verified": "Le fichier est intact.",
         "missing": "Le fichier est introuvable.",
-        "damaged": "Le fichier est endommagé."
+        "damaged": "Le fichier est endommagé.",
+        "documents_missing": "Le fichier est intact, mais des documents rangés à côté (dossier « dcm-documents ») sont introuvables ou endommagés. La prochaine sauvegarde automatique les remettra si cet ordinateur les a encore."
       },
       "removedDestination": "Dossier retiré"
     },
@@ -404,7 +408,8 @@
       "backUp": "Sauvegarder maintenant",
       "skip": "Quitter sans sauvegarder"
     },
-    "missingDocuments": "Documents absents ou endommagés sur cet ordinateur, donc absents de cette sauvegarde : {{n}}. Gardez les sauvegardes plus anciennes."
+    "missingDocuments": "Documents absents ou endommagés sur cet ordinateur, donc absents de cette sauvegarde : {{n}}. Gardez les sauvegardes plus anciennes.",
+    "runNowHint": "Fait une sauvegarde complète en un seul fichier, documents compris, que vous pouvez emporter seule. Elle n'est jamais supprimée automatiquement."
   },
   "restore": {
     "chooseFile": "Choisir un fichier de sauvegarde",
@@ -425,7 +430,9 @@
     "restartNow": "Redémarrer maintenant",
     "appliedNotice": "La sauvegarde a été restaurée. Connectez-vous avec un compte de la sauvegarde.",
     "rolledBackNotice": "La restauration n'a pas pu être terminée : les données précédentes ont été remises en place.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "documentsFolderMissing": "Les documents des patients de cette sauvegarde sont dans un dossier « dcm-documents », qui n'est pas à côté du fichier. Copiez-le au même endroit avant de restaurer.",
+    "acceptMissingDocuments": "Restaurer sans les documents introuvables. Ils seront signalés comme absents dans les dossiers des patients."
   },
   "recoveryMode": {
     "title": "Récupération des données",
@@ -638,7 +645,8 @@
       "fields": "Champs modifiés",
       "files_missing": "Sauvegardes manquantes dans un dossier branché",
       "folders_unreachable": "Dossiers de sauvegarde inaccessibles",
-      "missing_documents": "Documents absents de la sauvegarde"
+      "missing_documents": "Documents absents de la sauvegarde",
+      "separate_documents": "Documents rangés à côté de la sauvegarde"
     },
     "values": {
       "intact": "Aucune altération trouvée",

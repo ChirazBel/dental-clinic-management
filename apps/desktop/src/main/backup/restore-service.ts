@@ -8,7 +8,9 @@
  *      key id (also retired keys), otherwise the recovery code (Argon2id, throttled);
  *   2. authenticate and extract the whole file, open the snapshot with its snapshot key,
  *      integrity_check, compare it with the manifest (tables, parts, audit heads); the patient
- *      documents stay encrypted with the keys in the database and are staged as they are;
+ *      documents stay encrypted with the keys in the database and are staged as they are, from
+ *      the backup or from the folder next to it; if any is missing there, nothing is restored
+ *      unless the user accepted it;
  *   3. check the audit chains against the anchors in the manifest (S16);
  *   4. re-key the snapshot to a brand-new database key, run the migrations (S15) and check again;
  *   5. give the restored database a new device identity, end every session and append
@@ -20,7 +22,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { uuidv7 } from '@dcm/shared';
 import type { Kysely } from 'kysely';
 import {
@@ -32,7 +34,7 @@ import {
 } from '../db/connection';
 import { MIGRATIONS } from '../db/migrations';
 import type { Database } from '../db/schema';
-import { DOCUMENTS_DIR } from '../documents/store';
+import { documentFileName, DOCUMENTS_DIR } from '../documents/store';
 import { writeProtectedKeyFile, type OsCredentialProtection } from '../security/keystore';
 import { openWithRecoveryCode } from '../security/recovery-code';
 import { clearThrottle, lockedUntil, lockMinutesAfter, recordFailure } from '../services/accounts';
@@ -41,7 +43,13 @@ import { DeviceContext } from '../services/device';
 import { RECOVERY_THROTTLE_KEY } from '../services/recovery';
 import type { DatabaseTasks } from './database-tasks';
 import { extractBackup } from './extract';
-import { BackupFormatError, readBackupHeader, type BackupHeader } from './format';
+import {
+  BackupFormatError,
+  readBackupHeader,
+  SEPARATE_DOCUMENTS_FORMAT,
+  type BackupHeader,
+  type BackupManifest,
+} from './format';
 import {
   DB_FILE,
   KEY_FILE,
@@ -53,6 +61,12 @@ import {
   writeJournal,
   type RestoreEntryPoint,
 } from './restore-journal';
+import {
+  readIntactFile,
+  SEPARATE_DOCUMENTS_DIR,
+  separateDocumentPath,
+  writeNewFile,
+} from './separate-documents';
 import { checkIntegrity, kyselyView } from './snapshot';
 
 export type RestoreErrorCode =
@@ -61,6 +75,7 @@ export type RestoreErrorCode =
   | 'corrupt_header'
   | 'damaged'
   | 'invalid_content'
+  | 'documents_missing'
   | 'backup_too_new'
   | 'recovery_code_required'
   | 'invalid_code'
@@ -143,6 +158,8 @@ export interface BackupSummary {
   needsRecoveryCode: boolean;
   /** Null when no clinic is set up here yet. */
   sameClinic: boolean | null;
+  /** In the file, in the folder next to it, or in such a folder that is not there. */
+  documents: 'included' | 'separate' | 'separate_folder_missing';
 }
 
 const KNOWN_SCHEMAS = new Set(Object.keys(MIGRATIONS));
@@ -184,6 +201,12 @@ export class RestoreService {
       compatible: KNOWN_SCHEMAS.has(header.schema_version),
       needsRecoveryCode: (await this.localBmk(header.key_id)) === null,
       sameClinic: await this.sameClinic(header.clinic_id),
+      documents:
+        header.format !== SEPARATE_DOCUMENTS_FORMAT
+          ? 'included'
+          : existsSync(join(dirname(file), SEPARATE_DOCUMENTS_DIR))
+            ? 'separate'
+            : 'separate_folder_missing',
     };
   }
 
@@ -194,6 +217,8 @@ export class RestoreService {
   async stage(input: {
     file: string;
     recoveryCode?: string;
+    /** Restore even if documents stored next to the backup are missing or damaged. */
+    acceptMissingDocuments?: boolean;
     entryPoint: RestoreEntryPoint;
     userId: string | null;
   }): Promise<{ restoreId: string; backupId: string }> {
@@ -225,7 +250,14 @@ export class RestoreService {
       const bmk = await this.unlock(header, input.recoveryCode);
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       try {
-        await this.prepare(input.file, bmk, dir, header, input.entryPoint);
+        await this.prepare(
+          input.file,
+          bmk,
+          dir,
+          header,
+          input.entryPoint,
+          input.acceptMissingDocuments ?? false,
+        );
       } finally {
         bmk.fill(0);
       }
@@ -294,12 +326,15 @@ export class RestoreService {
     dir: string,
     header: BackupHeader,
     entryPoint: RestoreEntryPoint,
+    acceptMissingDocuments: boolean,
   ): Promise<void> {
     const documentsDir = join(dir, DOCUMENTS_DIR);
     mkdirSync(documentsDir, { mode: 0o700 });
     const extracted = await extractBackup(file, bmk, dir, this.deps.tasks, documentsDir);
-    if (readdirSync(documentsDir).length === 0) rmSync(documentsDir, { recursive: true });
     const { manifest, snapshotFile } = extracted;
+    const missing = await this.stageSeparateDocuments(file, manifest, documentsDir);
+    if (missing > 0 && !acceptMissingDocuments) throw new RestoreError('documents_missing');
+    if (readdirSync(documentsDir).length === 0) rmSync(documentsDir, { recursive: true });
 
     // Audit anchors (S16): the chains must still end exactly at the heads recorded at backup
     // time (extractBackup compared the heads), and be intact if they were intact then.
@@ -364,6 +399,7 @@ export class RestoreService {
               entry_point: entryPoint,
               backup_schema_version: header.schema_version,
               audit: auditFlag,
+              missing_documents: missing,
             },
           },
         );
@@ -388,6 +424,28 @@ export class RestoreService {
       allowInsecureDevKey: this.deps.allowInsecureDevKey,
       hex: newKey,
     });
+  }
+
+  /**
+   * Copies the documents stored next to the backup. One that is missing or damaged there may
+   * still be on this computer, whose documents are deleted once the restore has succeeded.
+   * Returns how many were found nowhere.
+   */
+  private async stageSeparateDocuments(
+    file: string,
+    manifest: BackupManifest,
+    documentsDir: string,
+  ): Promise<number> {
+    let missing = 0;
+    for (const document of manifest.documents ?? []) {
+      const name = documentFileName(document.id);
+      const data =
+        (await readIntactFile(separateDocumentPath(dirname(file), document.sha256), document)) ??
+        (await readIntactFile(join(this.deps.dataDir, DOCUMENTS_DIR, name), document));
+      if (data) await writeNewFile(join(documentsDir, name), data);
+      else missing += 1;
+    }
+    return missing;
   }
 
   private async localBmk(keyId: string): Promise<Buffer | null> {

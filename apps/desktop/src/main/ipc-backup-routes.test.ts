@@ -235,9 +235,11 @@ describe('backup and restore IPC', () => {
       sameClinic: true,
     });
     h.advance(6 * 60_000);
-    expect(await h.call(1, C.restoreStart, chosen.handle, null)).toEqual(denied('reauth_required'));
+    expect(await h.call(1, C.restoreStart, chosen.handle, null, false)).toEqual(
+      denied('reauth_required'),
+    );
     await h.value(1, C.sessionReauth, ADMIN_PW);
-    expect(await h.value(1, C.restoreStart, chosen.handle, null)).toEqual({
+    expect(await h.value(1, C.restoreStart, chosen.handle, null, false)).toEqual({
       restartRequired: true,
     });
     expect(readJournal(h.dataDir)).toMatchObject({ state: 'staged', entry_point: 'admin' });
@@ -283,14 +285,20 @@ describe('backup and restore IPC', () => {
       needsRecoveryCode: true,
       sameClinic: null,
     });
-    expect(await h.call(1, C.setupRestoreStart, chosen.handle, null)).toEqual(
+    expect(await h.call(1, C.setupRestoreStart, chosen.handle, null, false)).toEqual(
       denied('recovery_code_required'),
     );
-    expect(await h.call(1, C.setupRestoreStart, chosen.handle, 'WRONG-CODE')).toEqual(
+    expect(await h.call(1, C.setupRestoreStart, chosen.handle, 'WRONG-CODE', false)).toEqual(
       denied('invalid_code'),
     );
     expect(
-      await h.value(1, C.setupRestoreStart, chosen.handle, fixture.recoveryCode.toLowerCase()),
+      await h.value(
+        1,
+        C.setupRestoreStart,
+        chosen.handle,
+        fixture.recoveryCode.toLowerCase(),
+        false,
+      ),
     ).toEqual({ restartRequired: true });
     expect(readJournal(h.dataDir)).toMatchObject({ entry_point: 'setup' });
     await h.local.close();
@@ -363,7 +371,7 @@ describe('backup and restore IPC', () => {
     });
     const chosen = (await call(R.chooseFile)) as IpcResult<{ handle: string }>;
     if (!chosen.ok) throw new Error('choose');
-    expect(await call(R.restore, chosen.value.handle, fixture.recoveryCode)).toEqual({
+    expect(await call(R.restore, chosen.value.handle, fixture.recoveryCode, false)).toEqual({
       ok: true,
       value: { restartRequired: true },
     });

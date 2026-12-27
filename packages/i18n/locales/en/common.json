@@ -162,7 +162,8 @@
       "closure_not_found": "This closure has already been removed.",
       "waiting_entry_not_found": "This request is no longer on the waiting list.",
       "waiting_entry_closed": "An appointment was already given for this request, or it was taken off the waiting list.",
-      "already_waiting": "This patient is already on the waiting list: edit their request."
+      "already_waiting": "This patient is already on the waiting list: edit their request.",
+      "documents_missing": "Documents of this backup are missing or damaged in the “dcm-documents” folder, which is kept next to the file."
     }
   },
   "admin": {
@@ -367,7 +368,8 @@
       "enabled": "Daily backup enabled",
       "time": "Time",
       "save": "Save schedule",
-      "saved": "Schedule saved."
+      "saved": "Schedule saved.",
+      "documents": "Patient documents are stored once, encrypted, in the “dcm-documents” folder next to the automatic backups: do not delete it, and copy it along with them."
     },
     "history": {
       "title": "History",
@@ -386,13 +388,15 @@
         "verified": "Verified",
         "failed": "Failed",
         "pruned": "Deleted (retention)",
-        "missing": "File not found"
+        "missing": "File not found",
+        "documents_missing": "Documents missing"
       },
       "verify": "Verify again",
       "verifyResults": {
         "verified": "The file is intact.",
         "missing": "The file cannot be found.",
-        "damaged": "The file is damaged."
+        "damaged": "The file is damaged.",
+        "documents_missing": "The file is intact, but documents kept next to it (“dcm-documents” folder) are missing or damaged. The next automatic backup puts them back if this computer still has them."
       },
       "removedDestination": "Removed folder"
     },
@@ -404,7 +408,8 @@
       "backUp": "Back up now",
       "skip": "Quit without backing up"
     },
-    "missingDocuments": "Documents missing or damaged on this computer, so not in this backup: {{n}}. Keep the older backups."
+    "missingDocuments": "Documents missing or damaged on this computer, so not in this backup: {{n}}. Keep the older backups.",
+    "runNowHint": "Makes a complete backup in a single file, documents included, that you can take away on its own. It is never deleted automatically."
   },
   "restore": {
     "chooseFile": "Choose a backup file",
@@ -425,7 +430,9 @@
     "restartNow": "Restart now",
     "appliedNotice": "The backup was restored. Log in with an account from the backup.",
     "rolledBackNotice": "The restore could not be completed: the previous data was put back.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "documentsFolderMissing": "The patient documents of this backup are in a “dcm-documents” folder, which is not next to the file. Copy it to the same place before restoring.",
+    "acceptMissingDocuments": "Restore without the missing documents. They will be shown as missing in the patient records."
   },
   "recoveryMode": {
     "title": "Data recovery",
@@ -638,7 +645,8 @@
       "fields": "Changed fields",
       "files_missing": "Backups missing from a connected folder",
       "folders_unreachable": "Backup folders out of reach",
-      "missing_documents": "Documents not in the backup"
+      "missing_documents": "Documents not in the backup",
+      "separate_documents": "Documents kept next to the backup"
     },
     "values": {
       "intact": "No alteration found",

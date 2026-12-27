@@ -78,7 +78,7 @@ The reset, successful or not, is recorded in the audit log (without the code or 
 
 1. Plug in the backup disk and install the application.
 2. At first launch: **Restore a backup** instead of setting up a new clinic.
-3. Choose the most recent `.dcmbackup` file, check the date shown, enter the recovery code **valid for that backup** (§3), confirm, then **Restart now**.
+3. Choose the most recent `.dcmbackup` file, check the date shown, enter the recovery code **valid for that backup** (§3), confirm, then **Restart now**. If you copy an **automatic** backup to another disk, also copy the `dcm-documents` folder next to it: it holds the patients' X-rays, photos and PDFs. A **manual** backup holds everything in one file.
 4. Log in with an account from the backup. The computer receives a new identifier.
 5. **Backups**: check the backup folder, then **Back up now**.
 

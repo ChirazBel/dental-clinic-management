@@ -14,7 +14,7 @@ const fixture = join(import.meta.dirname, '../test-fixtures/backup-killer.ts');
 describe('S18: backup interrupted by a crash', () => {
   const tempDir = useTempDir();
 
-  it.each(['snapshot', 'write', 'verify'])(
+  it.each(['snapshot', 'documents', 'write', 'verify'])(
     'leaves no valid-looking file and recovers when killed during %s',
     async (stage) => {
       const dataDir = tempDir();
@@ -43,7 +43,11 @@ describe('S18: backup interrupted by a crash', () => {
           appVersion: '0.1.0-test',
         });
         await service.recoverInterrupted();
-        expect(readdirSync(dest)).toEqual([]);
+        // Documents already copied are complete files, kept for the next backup.
+        const documents = stage === 'documents' ? ['dcm-documents'] : [];
+        expect(readdirSync(dest)).toEqual(documents);
+        const names = documents.flatMap((d) => readdirSync(join(dest, d)));
+        expect(names.filter((n) => n.length !== 2)).toEqual([]);
         expect(readdirSync(dataDir).includes('backup-work')).toBe(false);
         const history = await service.history();
         if (stage === 'snapshot') {
@@ -55,9 +59,12 @@ describe('S18: backup interrupted by a crash', () => {
         expect(await verifyAuditChain(local.db)).toMatchObject({ valid: true });
 
         // The next backup succeeds.
-        const [result] = await service.run({ kind: 'manual', userId: null });
-        expect(result).toMatchObject({ status: 'verified' });
-        expect(readdirSync(dest)).toHaveLength(1);
+        const [result] = await service.run({
+          kind: stage === 'documents' ? 'scheduled' : 'manual',
+          userId: null,
+        });
+        expect(result).toMatchObject({ status: 'verified', missingDocuments: 0 });
+        expect(readdirSync(dest)).toHaveLength(1 + documents.length);
       } finally {
         await local.close();
       }

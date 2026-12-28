@@ -608,6 +608,7 @@
       "clinic_closure": "Jour de fermeture",
       "clinic_season": "Horaires d'une période",
       "waiting_list_entry": "Demande de rendez-vous (liste d'attente)",
+      "reminder_call": "Appel (rappel de rendez-vous)",
       "appointment_type": "Type de rendez-vous"
     },
     "operations": {
@@ -1290,5 +1291,34 @@
       "pink": "Rose",
       "violet": "Violet"
     }
+  },
+  "reminders": {
+    "title": "Rappels",
+    "description": "Patients à appeler avant leur rendez-vous. Rien n'est envoyé : c'est vous qui appelez.",
+    "day": "Rendez-vous du",
+    "back": "Retour aux rappels",
+    "empty": "Aucun rendez-vous à rappeler ce jour-là.",
+    "allConfirmed": "Tous les patients ont confirmé.",
+    "count_one": "{{count}} patient à appeler",
+    "count_many": "{{count}} patients à appeler",
+    "count_other": "{{count}} patients à appeler",
+    "toCall": "À appeler",
+    "confirmed": "Confirmés",
+    "resultOf": "Résultat de l'appel : {{name}}",
+    "confirm": "Le patient vient",
+    "outcomes": {
+      "no_answer": "Pas de réponse",
+      "message_left": "Message laissé"
+    },
+    "recorded": "Appel enregistré.",
+    "guardian": "Responsable :",
+    "noPhone": "Aucun numéro de téléphone enregistré",
+    "last": {
+      "no_answer": "Pas de réponse le {{date}} à {{time}}.",
+      "message_left": "Message laissé le {{date}} à {{time}}."
+    },
+    "calls_one": "{{count}} appel en tout.",
+    "calls_many": "{{count}} appels en tout.",
+    "calls_other": "{{count}} appels en tout."
   }
 }

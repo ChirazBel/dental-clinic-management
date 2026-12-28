@@ -1,6 +1,6 @@
 import { clinicDateKey, formatDateKey, type Language } from '@dcm/i18n';
 import { isDateKey } from '@dcm/shared';
-import { CalendarPlus, ChevronLeft, ChevronRight, Hourglass } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ChevronRight, Hourglass, PhoneCall } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
@@ -32,6 +32,7 @@ import { calendarColumns, MonthGrid, TimeGrid, type Slot } from './Calendar';
 import { timeRange } from './display';
 import type { AppointmentMove } from './drag';
 import { MoveConfirmation } from './MoveConfirmation';
+import { REMINDERS_PATH, RemindersPage } from './RemindersPage';
 import { WaitingEdit, WaitingListPage, WaitingNew } from './WaitingListPage';
 
 interface CalendarState {
@@ -65,6 +66,7 @@ export function AppointmentsPage() {
     practitionerId: null,
     showReleased: false,
   }));
+  const [reminderDay, setReminderDay] = useState<string | null>(null);
   const [choices] = useLoader(fetchChoices);
   const change = useCallback(
     (part: Partial<CalendarState>) => setCalendar((c) => ({ ...c, ...part })),
@@ -91,6 +93,10 @@ export function AppointmentsPage() {
                   back
                 )
               }
+            />
+            <Route
+              path="reminders"
+              element={<RemindersPage date={reminderDay} onDate={setReminderDay} />}
             />
             <Route path="waiting" element={<WaitingListPage canBook={dentists.length > 0} />} />
             <Route
@@ -193,6 +199,12 @@ function Calendar({
           </CardTitle>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link to={REMINDERS_PATH}>
+              <PhoneCall aria-hidden="true" />
+              {t('reminders.title')}
+            </Link>
+          </Button>
           <Button size="sm" variant="outline" asChild>
             <Link to="/appointments/waiting">
               <Hourglass aria-hidden="true" />
@@ -451,9 +463,10 @@ function LoadedAppointment({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { state } = useLocation();
   const leave = () => {
     reload();
-    void navigate(`/appointments/${id}`, { replace: true });
+    void navigate(`/appointments/${id}`, { replace: true, state });
   };
   return (
     <Ready loaded={loaded}>

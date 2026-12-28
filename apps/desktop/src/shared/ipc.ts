@@ -38,6 +38,7 @@ import type {
   PlannedSeasonView,
   SeasonInput,
 } from './opening';
+import type { CallOutcome, ReminderList } from './reminders';
 import type { FreeSlot, WaitingInput, WaitingUpdateInput, WaitingView } from './waiting';
 import type {
   AllergyEndReason,
@@ -728,6 +729,17 @@ export interface DcmBridge {
       input: AppointmentUpdateInput,
       options: BookingOptions,
     ): Promise<IpcResult<AppointmentSaveResult>>;
+  };
+  /** Whom to call about the appointments of a day. */
+  reminders: {
+    /** Null: the next day the clinic works. */
+    list(date: string | null): Promise<IpcResult<ReminderList>>;
+    /** A call that reached nobody, about the appointment as it was in that version. */
+    recordCall(
+      appointmentId: string,
+      version: number,
+      outcome: CallOutcome,
+    ): Promise<IpcResult<null>>;
   };
   patients: {
     search(query: PatientSearchQuery): Promise<IpcResult<PatientSearchResult>>;

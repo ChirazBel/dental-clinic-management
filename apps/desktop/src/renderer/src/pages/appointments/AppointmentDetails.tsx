@@ -1,7 +1,7 @@
 import { clinicDateKey, clinicTimeKey, formatDateKey } from '@dcm/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   CANCEL_REASONS,
   isEditable,
@@ -30,6 +30,7 @@ import {
   timeRange,
   TypeName,
 } from './display';
+import { REMINDERS_PATH, type FromReminders } from './RemindersPage';
 import { WaitingMatches } from './waiting';
 
 export function AppointmentDetails({
@@ -47,6 +48,8 @@ export function AppointmentDetails({
   const { preferences } = usePreferences();
   const toast = useToast();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const fromReminders = (state as FromReminders | null)?.fromReminders === true;
   const now = useNow();
   const [cancelling, setCancelling] = useState(false);
   const [pending, setPending] = useState<{
@@ -133,11 +136,17 @@ export function AppointmentDetails({
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" asChild>
-            <Link to="/appointments">{t('appointments.backToCalendar')}</Link>
+            {fromReminders ? (
+              <Link to={REMINDERS_PATH}>{t('reminders.back')}</Link>
+            ) : (
+              <Link to="/appointments">{t('appointments.backToCalendar')}</Link>
+            )}
           </Button>
           {write && isEditable(a.status) && (
             <Button size="sm" asChild>
-              <Link to={`/appointments/${a.id}/edit`}>{t('appointments.move')}</Link>
+              <Link to={`/appointments/${a.id}/edit`} state={state}>
+                {t('appointments.move')}
+              </Link>
             </Button>
           )}
         </div>

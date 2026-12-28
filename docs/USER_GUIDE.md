@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.12 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.13 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -276,5 +276,14 @@ Pour un patient qui attend un rendez-vous, ou un rendez-vous plus tôt. Bouton *
 - Une fois le rendez-vous enregistré, le patient quitte la liste. Décochez la case si le patient attend encore.
 - Si le patient avait déjà un autre rendez-vous, il est rappelé mais **pas annulé** : annulez-le vous-même si le nouveau le remplace.
 - **Retirer** enlève un patient de la liste sans lui donner de rendez-vous.
+
+### 13.5 Rappels
+Bouton **Rappels** du calendrier : les patients à appeler avant leur rendez-vous. L'application n'envoie rien, ni SMS ni message : c'est vous qui appelez.
+- La liste s'ouvre sur le prochain jour de travail : le samedi, elle montre le lundi si le cabinet est fermé le dimanche. Choisissez un autre jour avec **Rendez-vous du**.
+- Chaque ligne donne l'heure et les numéros de téléphone. Le responsable du patient est en premier : pour un enfant, c'est lui qu'il faut appeler.
+- **Le patient vient** : le rendez-vous passe à « Confirmé ».
+- **Pas de réponse** ou **Message laissé** : l'appel est enregistré avec l'heure, et le patient reste à appeler. Dans un message, ne parlez pas des soins : une autre personne peut l'écouter.
+- Pour déplacer ou annuler, cliquez sur le nom du patient, puis **Retour aux rappels**.
+- Si un rendez-vous est déplacé, le patient est de nouveau à appeler.
 
 Les fauteuils ne sont pas gérés : le cabinet n'en a qu'un, et l'application avertit déjà avant de placer deux rendez-vous du même dentiste en même temps.

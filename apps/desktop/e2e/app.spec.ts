@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0011_seasons');
+  await expect(status).toContainText('0012_reminder_calls');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -438,6 +438,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'patients',
       'preferences',
       'recovery',
+      'reminders',
       'restore',
       'roleOptions',
       'security',
@@ -1505,6 +1506,55 @@ test('offers the time of a cancelled appointment to a patient of the waiting lis
   await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(list).toContainText('الاثنين');
   await window.screenshot({ path: `test-results/waiting-ar-${process.platform}.png` });
+  await app.close();
+});
+
+test('lists whom to call for tomorrow and keeps the calls across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.locator('a[href="#/patients"]').click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByLabel('Téléphone', { exact: true }).fill('98 000 111');
+  await window.getByLabel('Nom du responsable').fill('Parent Exemple');
+  await window.getByLabel('Téléphone du responsable').fill('98 000 333');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await window
+    .getByTestId('patient-file')
+    .getByRole('link', { name: 'Nouveau rendez-vous' })
+    .click();
+  const form = window.getByRole('form', { name: 'Nouveau rendez-vous' });
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(
+    Date.now() + 24 * 60 * 60 * 1000,
+  );
+  await form.getByLabel('Date').fill(tomorrow);
+  await form.getByLabel('Heure').fill('09:00');
+  await form.getByRole('button', { name: 'Enregistrer le rendez-vous' }).click();
+  await window.getByRole('link', { name: 'Rappels' }).click();
+
+  let list = window.getByTestId('reminders');
+  await expect(list.getByLabel('Rendez-vous du')).toHaveValue(tomorrow);
+  const toCall = list.getByRole('region', { name: 'À appeler' });
+  await expect(toCall.getByRole('listitem')).toContainText(/Parent Exemple.*98 000 333/);
+  await toCall.getByRole('button', { name: 'Pas de réponse' }).click();
+  await expect(list.getByTestId('last-call')).toContainText('Pas de réponse le');
+  await window.screenshot({ path: `test-results/reminders-fr-${process.platform}.png` });
+  await app.close();
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.locator('a[href="#/appointments"]').click();
+  await window.getByRole('link', { name: 'Rappels' }).click();
+  list = window.getByTestId('reminders');
+  await expect(list.getByTestId('last-call')).toContainText('Pas de réponse le');
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.screenshot({ path: `test-results/reminders-ar-${process.platform}.png` });
+  await list.getByRole('button', { name: 'المريض قادم' }).click();
+  await expect(list).toContainText('أكد كل المرضى مواعيدهم.');
   await app.close();
 });
 

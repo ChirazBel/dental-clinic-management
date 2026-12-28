@@ -144,6 +144,11 @@ const bridge: DcmBridge = {
     remove: (id, version) => ipcRenderer.invoke(C.waitingRemove, id, version),
     book: (id, input, options) => ipcRenderer.invoke(C.waitingBook, id, input, options),
   },
+  reminders: {
+    list: (date) => ipcRenderer.invoke(C.remindersList, date),
+    recordCall: (id, version, outcome) =>
+      ipcRenderer.invoke(C.remindersRecordCall, id, version, outcome),
+  },
   appointments: {
     list: (query) => ipcRenderer.invoke(C.appointmentsList, query),
     get: (id) => ipcRenderer.invoke(C.appointmentsGet, id),

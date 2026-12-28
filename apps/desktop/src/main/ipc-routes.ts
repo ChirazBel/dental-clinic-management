@@ -48,6 +48,7 @@ import {
   OpeningQuerySchema,
   SeasonInputSchema,
 } from '../shared/opening';
+import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
@@ -146,6 +147,7 @@ import type { WriteContext } from './services/synced-write';
 import { getSecurityStatus, type SecurityProbe } from './services/security-status';
 import { getSystemStatus } from './services/system-status';
 import { getUserPreferences, setUserPreferences } from './services/user-preferences';
+import { listReminders, recordCall } from './services/reminders';
 import {
   addWaiting,
   bookWaiting,
@@ -652,6 +654,21 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'appointment.write' },
       z.tuple([IdInput, AppointmentUpdateSchema, BookingOptionsSchema]),
       (call, id, input, options) => write(call, (w) => bookWaiting(w, id, input, options)),
+    ),
+
+    // --- Reminder list (T3.9) --------------------------------------------------------------------
+    [IPC_CHANNELS.remindersList]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      z.tuple([ReminderDayInput]),
+      (_call, date) => listReminders(db, date, clock()),
+    ),
+    [IPC_CHANNELS.remindersRecordCall]: route(
+      { kind: 'permission', permission: 'appointment.write' },
+      z.tuple([IdInput, VersionInput, CallOutcomeInput]),
+      async (call, id, version, outcome) => {
+        await write(call, (w) => recordCall(w, id, version, outcome));
+        return null;
+      },
     ),
 
     // --- Patient documents (T3.6, clinical roles only) -------------------------------------------

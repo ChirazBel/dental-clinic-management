@@ -14,6 +14,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @dcm/desktop",
+    "demo": "npm run demo -w @dcm/desktop --",
     "dev:server": "npm run dev -w @dcm/sync-server",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",

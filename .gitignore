@@ -11,6 +11,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# The invented clinic of `npm run demo`
+.demo/
+.demo.partial/
 # Local databases and key material must never be committed
 *.db
 *.db-wal

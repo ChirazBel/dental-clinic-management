@@ -39,7 +39,8 @@ export function patientData(input: Record<string, unknown> = {}): PatientData {
   return PatientInputSchema.parse({ lastName: 'Exemple', firstName: 'Test', ...input });
 }
 
-function random(seed: number): () => number {
+/** Deterministic: the same seed gives the same numbers. */
+export function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;

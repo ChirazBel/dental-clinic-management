@@ -70,6 +70,14 @@ npm run dev
 
 The first `npm run dev` downloads Electron (about 100 MB) if it is missing, which can take a few minutes.
 
+To try the application with a clinic already in use:
+
+```bash
+npm run demo
+```
+
+It makes an invented clinic in `.demo/` on first use (60 patients, two months of appointments behind and two weeks ahead, three users) and opens it. The users, their password and the recovery code are printed. `npm run demo -- --new` makes it again around today; changes made in it are lost. Never enter real patients there: the key of that database is not protected.
+
 ```bash
 npm test
 ```

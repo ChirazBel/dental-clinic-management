@@ -17,6 +17,7 @@ Offline-first dental clinic management desktop app for a practice in Tunisia (El
 |---|---|
 | `npm ci` | Install (Node ≥ 22.12, see `.nvmrc`) |
 | `npm run dev` | Desktop app with hot reload |
+| `npm run demo` | Desktop app on an invented clinic in `.demo/` (`-- --new` makes it again around today) |
 | `npm run dev:server` | Sync server (needs `DCM_SYNC_ALLOW_INSECURE_HTTP=1 DCM_SYNC_HOST=127.0.0.1` for local HTTP) |
 | `npm test` | All unit/integration/component tests (Vitest projects) |
 | `npm run test:e2e` | Builds and runs Electron E2E tests (on Linux: `xvfb-run -a npm run test:e2e`) |

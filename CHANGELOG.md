@@ -27,6 +27,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - A warning before booking over another appointment of the same dentist or patient; nothing is saved until it is confirmed.
 - Moving a confirmed appointment sets it back to scheduled: the patient confirmed the earlier time.
 - Dentists and reception book; assistants only read; administrators without a clinic role see nothing.
+- **Visits on the patient file**: appointments to come, history, last visit and missed appointments.
 - Database migration `0006_appointments`.
 
 ### Added — Phase 3: opening hours and closed days

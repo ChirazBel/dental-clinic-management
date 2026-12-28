@@ -87,6 +87,7 @@ import {
   createAppointment,
   getAppointment,
   listAppointments,
+  listPatientVisits,
   listPractitioners,
   setAppointmentStatus,
   updateAppointment,
@@ -589,6 +590,11 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'appointment.read' },
       z.tuple([IdInput]),
       (_call, id) => getAppointment(db, id),
+    ),
+    [IPC_CHANNELS.appointmentsOfPatient]: route(
+      { kind: 'permission', permission: 'appointment.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listPatientVisits(db, patientId, clock()),
     ),
     [IPC_CHANNELS.appointmentsPractitioners]: route(
       { kind: 'permission', permission: 'appointment.read' },

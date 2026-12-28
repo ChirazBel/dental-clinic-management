@@ -96,6 +96,7 @@ const EXPECTED_ACCESS: Record<string, string> = {
   [C.appointmentTypesRemove]: 'admin.settings',
   [C.appointmentsList]: 'appointment.read',
   [C.appointmentsGet]: 'appointment.read',
+  [C.appointmentsOfPatient]: 'appointment.read',
   [C.appointmentsPractitioners]: 'appointment.read',
   [C.appointmentsCreate]: 'appointment.write',
   [C.appointmentsUpdate]: 'appointment.write',

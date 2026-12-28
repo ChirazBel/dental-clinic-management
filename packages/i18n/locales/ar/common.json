@@ -966,6 +966,26 @@
       "anaesthesia_problem": "مشكلة سابقة أثناء التخدير"
     }
   },
+  "visits": {
+    "title": "المواعيد والزيارات",
+    "upcoming": "القادمة",
+    "history": "السجل",
+    "empty": "لا مواعيد لهذا المريض.",
+    "last": "آخر زيارة: {{date}}.",
+    "noneCompleted": "لا توجد زيارة مكتملة.",
+    "missed_zero": "لا مواعيد فائتة.",
+    "missed_one": "موعد فائت واحد.",
+    "missed_two": "موعدان فائتان.",
+    "missed_few": "{{count}} مواعيد فائتة.",
+    "missed_many": "{{count}} موعدًا فائتًا.",
+    "missed_other": "{{count}} موعد فائت.",
+    "showOlder_zero": "لا مواعيد أقدم",
+    "showOlder_one": "عرض موعد أقدم",
+    "showOlder_two": "عرض موعدين أقدم",
+    "showOlder_few": "عرض {{count}} مواعيد أقدم",
+    "showOlder_many": "عرض {{count}} موعدًا أقدم",
+    "showOlder_other": "عرض {{count}} موعد أقدم"
+  },
   "appointments": {
     "new": "موعد جديد",
     "newAt": "موعد جديد، {{day}}، {{time}}",

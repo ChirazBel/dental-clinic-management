@@ -236,6 +236,9 @@ Radiographies, photos et PDF du patient, en bas de son dossier. L'accueil ne les
 - **Corriger** change la catégorie, le titre ou la date. **Retirer** marque un document ajouté par erreur : il reste visible, barré, avec le motif.
 - Les documents font partie des sauvegardes. Si le message « Documents absents ou endommagés sur cet ordinateur » apparaît après une sauvegarde, **gardez les sauvegardes plus anciennes** : elles peuvent contenir ces documents. Prévoyez un disque de sauvegarde assez grand : les sauvegardes automatiques gardent chaque document une seule fois (§8.3), mais chaque sauvegarde manuelle les contient tous.
 
+### 12.7 Rendez-vous et visites
+En bas du dossier : les rendez-vous **à venir**, puis l'**historique**, du plus récent au plus ancien, avec les annulations et les absences. La date de la dernière visite terminée et le nombre de rendez-vous manqués sont indiqués en haut. Cliquez sur une date pour ouvrir le rendez-vous. Un rendez-vous passé encore « Prévu » ou « Confirmé » n'a pas été suivi : ouvrez-le pour indiquer ce qui s'est passé.
+
 ## 13. Rendez-vous
 
 Menu **Rendez-vous** (dentiste et accueil ; consultation seule pour l'assistant(e)). Il faut au moins un compte actif avec le rôle **Dentiste** : un administrateur le crée dans **Administration**.

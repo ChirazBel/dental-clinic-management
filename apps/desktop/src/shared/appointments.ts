@@ -148,6 +148,14 @@ export interface AppointmentView {
   version: number;
 }
 
+/** The appointments of one patient (T3.8). */
+export interface PatientVisits {
+  /** Expected today or later, or in progress: the next one first. */
+  upcoming: AppointmentView[];
+  /** All the others, cancelled and missed ones included: the latest first. */
+  history: AppointmentView[];
+}
+
 export type AppointmentSaveResult =
   | { status: 'saved'; appointment: AppointmentView }
   /**

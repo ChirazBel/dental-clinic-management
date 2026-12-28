@@ -248,7 +248,7 @@ Known limits: as for the register, viewing is not audited (Q-L6). HIV status is 
 | Nothing is deleted; an outdated change is refused; an occupied time is never booked silently | `services/appointments.test.ts` |
 | A slip of the mouse changes nothing: a dragged appointment is saved only after a confirmation that shows both times, through the same checks as the form. It is not offered to assistants or once the patient has arrived | `appointments-ui.test.tsx`; E2E |
 | Appointment types are changed with `admin.settings` only, and their list holds no patient data. An appointment refuses a type that does not exist or was removed; the audit log holds no type name | `ipc-authorization.test.ts`, `services/appointment-types.test.ts` |
-| One call reads at most 42 days | `services/appointments.test.ts` |
+| One call reads at most 42 days of the calendar, or the appointments of one patient (T3.8, same permission as the calendar) | `services/appointments.test.ts`, `ipc-authorization.test.ts` |
 | The audit log holds field names only; notes are encrypted at rest | `services/appointments.test.ts`; E2E scans `clinic.db` and its WAL |
 | A calendar that could not be loaded shows an error, never free time | `appointments-ui.test.tsx` |
 

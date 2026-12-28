@@ -28,6 +28,7 @@ import {
   useMedicalRecord,
 } from './MedicalRecord';
 import { PatientForm } from './PatientForm';
+import { VisitsCard } from './Visits';
 
 /** Patient register: list and search, registration, administrative file, editing. */
 export function PatientsPage() {
@@ -283,7 +284,10 @@ function LoadedPatient({ id, view }: { id: string; view: FileView }) {
   return view === 'edit' ? (
     <EditPatient patient={patient} onLeave={reload} />
   ) : (
-    <PatientDetails patient={patient} />
+    <>
+      <PatientDetails patient={patient} />
+      {can('appointment.read') && <VisitsCard patientId={patient.id} />}
+    </>
   );
 }
 
@@ -322,6 +326,7 @@ function ClinicalPatientFile({
       {view === 'file' && can('clinical.documents.read') && (
         <DocumentsCard patientId={patient.id} />
       )}
+      {view === 'file' && can('appointment.read') && <VisitsCard patientId={patient.id} />}
       {view === 'document' && documentId && (
         <>
           <p className="text-sm">

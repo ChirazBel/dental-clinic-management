@@ -23,6 +23,7 @@ import {
   createAppointment,
   getAppointment,
   listAppointments,
+  listPatientVisits,
   listPractitioners,
   setAppointmentStatus,
   updateAppointment,
@@ -133,6 +134,38 @@ describe('appointments', () => {
     expect(await list(TODAY, TODAY)).toEqual([late.id]);
     expect(await list('2026-12-22', '2026-12-22')).toEqual([early.id]);
     expect(await list(TODAY, '2026-12-22')).toEqual([late.id, early.id]);
+  });
+
+  it('lists the visits of one patient: what is expected first, then the history', async () => {
+    const s = await setup();
+    const visits = async (iso: string, patient = s.patientId) => {
+      const { upcoming, history } = await listPatientVisits(s.db, patient, new Date(iso));
+      return { upcoming: upcoming.map((a) => a.id), history: history.map((a) => a.id) };
+    };
+    const now = `${TODAY}T13:00:00Z`;
+    expect(await visits(now)).toEqual({ upcoming: [], history: [] });
+    // 15 minutes after midnight in Tunis, still the day before in UTC.
+    const night = saved(await s.book({ date: '2026-12-22', time: '00:15' }));
+    const forgotten = saved(await s.book({ time: '10:30' }));
+    const done = saved(await s.book({ time: '11:00' }));
+    const later = saved(await s.book({ date: '2027-02-01' }));
+    const cancelled = saved(await s.book({ date: '2027-01-15' }));
+    await s.status(cancelled, { status: 'cancelled', reason: 'patient' });
+    await s.status(saved(await s.status(done, { status: 'arrived' })), { status: 'completed' });
+    const someoneElse = saved(await s.book({ patientId: s.secondPatient, time: '16:00' }));
+
+    // An hour late is still expected today; a cancelled one is not expected any more.
+    expect(await visits(now)).toEqual({
+      upcoming: [forgotten.id, night.id, later.id],
+      history: [cancelled.id, done.id],
+    });
+    // The day changes at midnight in Tunis. What nobody followed up stays visible, as it was left.
+    expect(await visits(`${TODAY}T23:05:00Z`)).toEqual({
+      upcoming: [night.id, later.id],
+      history: [cancelled.id, done.id, forgotten.id],
+    });
+    expect(await visits(now, s.secondPatient)).toEqual({ upcoming: [someoneElse.id], history: [] });
+    await expect(visits(now, s.dentist)).rejects.toMatchObject({ code: 'patient_not_found' });
   });
 
   it('records one event and one audit entry per write, without any value in the audit', async () => {

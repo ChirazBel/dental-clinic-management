@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { choice, clean, field } from './patients';
 
 /**
- * Conditions asked about, in the order of the questionnaire. Provisional list: the dentist must
- * confirm it (OPEN_QUESTIONS Q-B14). Codes are stored: never rename or reuse one.
+ * Every condition an answer can be stored for, in the order of the questionnaire
+ * (OPEN_QUESTIONS Q-B14). Codes are stored: never rename, reuse or remove one.
  */
 export const MEDICAL_CONDITIONS = [
   'hypertension',
@@ -26,9 +26,22 @@ export const MEDICAL_CONDITIONS = [
   'cancer_treatment',
   'immunosuppression',
   'blood_borne_infection',
+  'hepatitis_or_blood_borne',
+  'hiv',
   'anaesthesia_problem',
 ] as const;
 export type MedicalCondition = (typeof MEDICAL_CONDITIONS)[number];
+
+/**
+ * No longer asked. `blood_borne_infection` covered hepatitis and HIV in one question; an answer to
+ * it does not say which, so it is kept as given and never turned into an answer to the new ones.
+ */
+const RETIRED_CONDITIONS: ReadonlySet<MedicalCondition> = new Set(['blood_borne_infection']);
+
+/** The questions to show for these answers: the current ones, and a retired one if it has an answer. */
+export const conditionsToShow = (answers: ConditionAnswers): MedicalCondition[] =>
+  MEDICAL_CONDITIONS.filter((c) => !RETIRED_CONDITIONS.has(c) || answers[c] !== undefined);
+
 export const PREGNANCY = ['no', 'pregnant', 'possible', 'breastfeeding'] as const;
 export const SMOKING = ['never', 'former', 'current'] as const;
 

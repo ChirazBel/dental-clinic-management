@@ -235,7 +235,7 @@ Known limits: viewing a patient file is not audited (only changes are); whether 
 | The audit log holds field names only: no condition, substance, severity or reason | `services/medical.test.ts` |
 | Clinical text is encrypted at rest | E2E scans `clinic.db` and its WAL |
 
-Known limits: as for the register, viewing is not audited (Q-L6). The allergy banner is an aid: it does not check prescriptions against allergies.
+Known limits: as for the register, viewing is not audited (Q-L6). HIV status is a question of its own since 2026-12-27, at the clinic's request, with the same access as the rest of the questionnaire: whether that is lawful, and whether access must be narrower, is Q-L10 (before real data). The allergy banner is an aid: it does not check prescriptions against allergies.
 
 ## 4i. Controls implemented in Phase 3: appointments (verifiable)
 
@@ -252,7 +252,7 @@ Known limits: as for the register, viewing is not audited (Q-L6). The allergy ba
 | The audit log holds field names only; notes are encrypted at rest | `services/appointments.test.ts`; E2E scans `clinic.db` and its WAL |
 | A calendar that could not be loaded shows an error, never free time | `appointments-ui.test.tsx` |
 
-Known limits: that a person has an appointment with a dentist is itself sensitive (professional secrecy, Q-L6). The name of its type, which the clinic chooses, may reveal a treatment to reception and assistants (Q-B19). Viewing is not audited. Two computers working offline can book the same time; this is flagged only once synchronisation exists (FR-APT-8, T6.4).
+Known limits: that a person has an appointment with a dentist is itself sensitive (professional secrecy, Q-L6). The name of its type, which the clinic chooses, may reveal a treatment to reception and assistants; the clinic accepted this on 2026-12-27 (Q-B19), legal confirmation is Q-L6. Viewing is not audited. Two computers working offline can book the same time; this is flagged only once synchronisation exists (FR-APT-8, T6.4).
 
 ## 4j. Controls implemented in Phase 3: patient documents (verifiable)
 
@@ -350,6 +350,6 @@ Engineering understanding (to be confirmed, not relied upon):
 - Professional secrecy and medical-record rules from the dentists' code of ethics and the penal code also apply.
 - A new data protection law has been drafted to replace Law 2004-63; its status must be checked.
 
-Questions requiring answers (also in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)): Q-L1 (declaration/authorisation), Q-L2 (retention), Q-L3 (remote sync/hosting/transfer), Q-L4 (consent and information notice), Q-L5 (data-subject rights procedures), Q-L6 (staff access vs. medical secrecy), Q-L7 (legal validity of electronic records/signatures), Q-L8 (new law), Q-L9 (breach notification).
+Questions requiring answers (also in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)): Q-L1 (declaration/authorisation), Q-L2 (retention), Q-L3 (remote sync/hosting/transfer), Q-L4 (consent and information notice), Q-L5 (data-subject rights procedures), Q-L6 (staff access vs. medical secrecy), Q-L7 (legal validity of electronic records/signatures), Q-L8 (new law), Q-L9 (breach notification), Q-L10 (HIV status).
 
 **Go-live gate:** real patient data may be entered only after (1) Q-L1, Q-L2, Q-L4, Q-L6 are answered and formalities completed; (2) Phase 2 authentication and backups are complete; (3) the Phase 9 security review is signed off.

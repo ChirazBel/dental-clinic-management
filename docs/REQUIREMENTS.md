@@ -67,7 +67,7 @@ Priority: **M** = must (version 1), **S** = should, **C** = could.
 
 | ID | Requirement | Pri. |
 |---|---|---|
-| FR-APT-1 | Day, week and month calendar per practitioner and per chair | M |
+| FR-APT-1 | Day, week and month calendar per practitioner and per chair (one dentist and one chair, Q-B15: the calendar per practitioner covers both) | M |
 | FR-APT-2 | Create, move (drag and drop), resize, cancel (with reason), mark no-show | M |
 | FR-APT-3 | Statuses: scheduled, confirmed, arrived, in chair, completed, cancelled, no-show | M |
 | FR-APT-4 | Waiting list with preferred times; offer freed slots | M |

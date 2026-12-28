@@ -192,6 +192,43 @@ describe('medical questionnaire', () => {
     );
   });
 
+  const RETIRED = 'Blood-borne infection (hepatitis B or C, HIV)';
+  const HEPATITIS = 'Hepatitis B or C, or another blood-borne infection (other than HIV)';
+
+  it('asks about HIV on its own, and no longer the question that mixed it with hepatitis', async () => {
+    const { bridge, user } = await open(NOTHING, { path: '/medical' });
+    const hiv = await screen.findByRole('group', { name: 'HIV (AIDS)' });
+    expect(within(hiv).getByRole('radio', { name: 'Not asked' })).toBeChecked();
+    expect(screen.getByRole('group', { name: HEPATITIS })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: RETIRED })).not.toBeInTheDocument();
+    await user.click(within(hiv).getByRole('radio', { name: 'No' }));
+    bridge.medical.save = vi.fn(() => ok(RECORD));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(bridge.medical.save).toHaveBeenCalledWith(
+      ID,
+      null,
+      expect.objectContaining({ conditions: { hiv: 'no' } }),
+    );
+  });
+
+  it('still shows an earlier answer to the retired question, which can be corrected', async () => {
+    const { bridge, user } = await open(
+      { ...RECORD, profile: { ...PROFILE, conditions: { blood_borne_infection: 'yes' } } },
+      { path: '/medical' },
+    );
+    const retired = await screen.findByRole('group', { name: RETIRED });
+    expect(within(retired).getByRole('radio', { name: 'Yes' })).toBeChecked();
+    const hiv = screen.getByRole('group', { name: 'HIV (AIDS)' });
+    expect(within(hiv).getByRole('radio', { name: 'Not asked' })).toBeChecked();
+    await user.click(within(retired).getByRole('radio', { name: 'Not asked' }));
+    expect(retired).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    const history = await screen.findByTestId('medical-history');
+    expect(history).toHaveTextContent(RETIRED);
+    expect(history).toHaveTextContent('HIV (AIDS)');
+    expect(bridge.medical.save).not.toHaveBeenCalled();
+  });
+
   it('reloads the record when leaving without saving, e.g. after it changed meanwhile', async () => {
     const { bridge, user } = await open(NOTHING, { path: '/medical' });
     await screen.findByRole('button', { name: 'Save' });

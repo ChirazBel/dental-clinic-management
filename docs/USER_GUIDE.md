@@ -226,7 +226,7 @@ Un bandeau reste affiché en haut du dossier :
 Le bandeau est une aide : l'application ne compare pas les ordonnances aux allergies.
 
 ### 12.5 Antécédents médicaux (dentiste et assistant(e))
-**Remplir le questionnaire** ou **Mettre à jour** ouvre les questions avec les dernières réponses. Laissez « Non demandé » si la question n'a pas été posée. Chaque enregistrement crée une nouvelle version datée, avec le nom de son auteur ; les **Versions précédentes** restent consultables. L'assistant(e) ne peut modifier que si l'administrateur a activé cette option. L'accueil ne voit ni les antécédents ni les allergies.
+**Remplir le questionnaire** ou **Mettre à jour** ouvre les questions avec les dernières réponses. Laissez « Non demandé » si la question n'a pas été posée. Le VIH a sa propre question, séparée des hépatites ; une réponse donnée à l'ancienne question commune reste affichée, et il faut reposer les deux nouvelles. Chaque enregistrement crée une nouvelle version datée, avec le nom de son auteur ; les **Versions précédentes** restent consultables. L'assistant(e) ne peut modifier que si l'administrateur a activé cette option. L'accueil ne voit ni les antécédents ni les allergies.
 
 ### 12.6 Documents (dentiste et assistant(e))
 Radiographies, photos et PDF du patient, en bas de son dossier. L'accueil ne les voit pas.
@@ -274,4 +274,4 @@ Pour un patient qui attend un rendez-vous, ou un rendez-vous plus tôt. Bouton *
 - Si le patient avait déjà un autre rendez-vous, il est rappelé mais **pas annulé** : annulez-le vous-même si le nouveau le remplace.
 - **Retirer** enlève un patient de la liste sans lui donner de rendez-vous.
 
-Les fauteuils ne sont pas encore disponibles.
+Les fauteuils ne sont pas gérés : le cabinet n'en a qu'un, et l'application avertit déjà avant de placer deux rendez-vous du même dentiste en même temps.

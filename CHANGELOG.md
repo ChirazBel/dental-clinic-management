@@ -14,6 +14,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added — Phase 3: medical history and allergies
 - **Medical questionnaire** on the patient file: conditions (yes, no or not asked), details, current medication, pregnancy and smoking. Every save adds a version; earlier versions stay readable.
+- **HIV** has its own question, as the clinic asked. The earlier question that mixed it with hepatitis is no longer asked; answers already given to it stay visible.
 - **Allergies** with severity and reaction. An allergy is withdrawn with a reason, never deleted.
 - **Allergy banner** above the patient file. It distinguishes "no known allergies (patient asked)" from "not recorded".
 - Dentists and assistants only; reception sees none of it. Assistants can edit if the clinic allows it.

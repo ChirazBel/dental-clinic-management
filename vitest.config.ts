@@ -5,6 +5,7 @@ export default defineConfig({
     projects: [
       'packages/*/vitest.config.ts',
       'apps/*/vitest.config.ts',
+      'apps/desktop/vitest.large.config.ts',
       'scripts/vitest.config.mjs',
     ],
   },

@@ -11,7 +11,7 @@ import {
   ALLERGY_END_REASONS,
   ALLERGY_SEVERITIES,
   AllergyInputSchema,
-  MEDICAL_CONDITIONS,
+  conditionsToShow,
   MedicalProfileInputSchema,
   PREGNANCY,
   SMOKING,
@@ -179,7 +179,7 @@ function RecordedBy({
 function ProfileDetails({ profile: p }: { profile: MedicalProfileView }) {
   const { t } = useTranslation();
   const answered = (answer: 'yes' | 'no') =>
-    MEDICAL_CONDITIONS.filter((c) => p.conditions[c] === answer);
+    conditionsToShow(p.conditions).filter((c) => p.conditions[c] === answer);
   const list = (conditions: MedicalCondition[]) =>
     conditions.length > 0 && (
       <ul className="list-disc ps-5">
@@ -198,7 +198,7 @@ function ProfileDetails({ profile: p }: { profile: MedicalProfileView }) {
     ['smoking', p.smoking && t(`medical.smoking.${p.smoking}`)],
     ['otherNotes', text(p.otherNotes)],
     ['no', list(answered('no'))],
-    ['notAsked', list(MEDICAL_CONDITIONS.filter((c) => !p.conditions[c]))],
+    ['notAsked', list(conditionsToShow(p.conditions).filter((c) => !p.conditions[c]))],
   ];
   if (answered('yes').length === 0) rows[0]![1] = null;
   return (
@@ -525,6 +525,8 @@ export function MedicalProfileForm({
   const { t } = useTranslation();
   const p = record.profile;
   const [conditions, setConditions] = useState<Answers>(p?.conditions ?? {});
+  // From the saved answers, not the edited ones: a question must not vanish under the pointer.
+  const questions = conditionsToShow(p?.conditions ?? {});
   const [values, setValues] = useState({
     conditionDetails: p?.conditionDetails ?? '',
     medications: p?.medications ?? '',
@@ -587,7 +589,7 @@ export function MedicalProfileForm({
     >
       <p className="text-sm text-muted-foreground">{t('medical.history.formHint')}</p>
       <div className="divide-y rounded-lg border">
-        {MEDICAL_CONDITIONS.map((c) => (
+        {questions.map((c) => (
           <fieldset key={c} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
             <legend className="float-start min-w-60 flex-1 text-sm">
               {t(`medical.conditions.${c}`)}

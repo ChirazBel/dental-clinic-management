@@ -85,6 +85,9 @@ export const IPC_CHANNELS = {
   waitingRemove: 'waiting:remove',
   waitingBook: 'waiting:book',
 
+  remindersList: 'reminders:list',
+  remindersRecordCall: 'reminders:record-call',
+
   appMode: 'app:mode',
   appRestart: 'app:restart',
 

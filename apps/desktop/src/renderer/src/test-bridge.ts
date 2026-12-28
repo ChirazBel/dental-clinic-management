@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0011_seasons', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0012_reminder_calls', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -155,6 +155,10 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       update: vi.fn(unexpected),
       remove: vi.fn(unexpected),
       book: vi.fn(unexpected),
+    },
+    reminders: {
+      list: vi.fn(() => ok({ date: '2026-12-22', reminders: [] })),
+      recordCall: vi.fn(unexpected),
     },
     appointments: {
       list: vi.fn(() => ok([])),

@@ -50,6 +50,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Database migration `0009_waiting_list`.
 - Fixed: a confirmation at the bottom of the window blocked the button it covered, for as long as the pointer waited there. Clicks now go through it.
 
+### Added — Phase 3: reminder list
+- **Reminders**, opened from the calendar: the patients to call before their appointment, with every phone number and the person responsible for a child first. It opens on the next day the clinic works, so on a Saturday it shows Monday.
+- One click confirms the appointment, or records that nobody answered or that a message was left. A patient whose appointment moves has to be called again.
+- Nothing is sent, and no telephone number leaves the computer.
+- Database migration `0012_reminder_calls`.
+
 ### Added — Phase 3: patient documents
 - **Documents** on the patient file: X-rays, photos and PDFs (JPEG, PNG, WebP, PDF, 25 MB at most), with a category, a title and a date. Each file is encrypted with its own key.
 - **Viewer** for images and PDFs inside the application, with zoom, under the allergy banner. Scripts and links in a PDF are never active.

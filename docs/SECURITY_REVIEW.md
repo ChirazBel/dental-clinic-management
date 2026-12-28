@@ -308,6 +308,16 @@ Known limits: the original file the user picked stays where it was, unencrypted 
 
 Known limits: a damaged document in the folder affects every automatic backup of that folder until the next one repairs it; manual backups, and a second backup folder, are independent of it. If the computer has also lost the document, it stays lost there. The folder shows how many documents there are, their sizes and when they were copied, where a complete backup shows only a total. Removing a document for legal reasons (Q-L2) will also have to cover this folder.
 
+## 4n. Controls implemented in Phase 3: reminder list (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Same rights as the calendar: `appointment.read` to see it, `appointment.write` to record a call or confirm. An administrator without a clinic role sees nothing, an assistant only reads | `ipc-authorization.test.ts` (generated matrix), `reminders-ui.test.tsx` |
+| It adds only what a caller needs: the other phone number, and the name and number of the person responsible. The roles that read it can already read these on the patient file | `shared/reminders.ts`, `permissions.test.ts` |
+| Nothing is sent and no number leaves the computer. SMS waits for a legal answer (Q-B8) | No network code; every E2E launch fails on any network activity |
+| A result is one of two codes, never free text, and the audit log holds field names only | `services/reminders.test.ts` |
+| Calls are append-only, enforced by the database. A call about an appointment that changed meanwhile is refused | `services/reminders.test.ts` |
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

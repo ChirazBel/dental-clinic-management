@@ -107,6 +107,8 @@ const EXPECTED_ACCESS: Record<string, string> = {
   [C.waitingUpdate]: 'appointment.write',
   [C.waitingRemove]: 'appointment.write',
   [C.waitingBook]: 'appointment.write',
+  [C.remindersList]: 'appointment.read',
+  [C.remindersRecordCall]: 'appointment.write',
   [C.appMode]: 'public',
   [C.appRestart]: 'public',
   [C.backupDestinations]: 'admin.backup.run',

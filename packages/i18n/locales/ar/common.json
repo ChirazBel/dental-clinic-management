@@ -608,6 +608,7 @@
       "clinic_closure": "يوم إغلاق",
       "clinic_season": "ساعات العمل لفترة",
       "waiting_list_entry": "طلب موعد (قائمة الانتظار)",
+      "reminder_call": "مكالمة تذكير",
       "appointment_type": "نوع موعد"
     },
     "operations": {
@@ -1317,5 +1318,40 @@
       "pink": "وردي",
       "violet": "بنفسجي"
     }
+  },
+  "reminders": {
+    "title": "التذكير بالمواعيد",
+    "description": "مرضى يجب الاتصال بهم قبل موعدهم. لا يُرسل أي شيء: أنت من يتصل.",
+    "day": "مواعيد يوم",
+    "back": "العودة إلى التذكير",
+    "empty": "لا توجد مواعيد للتذكير بها في هذا اليوم.",
+    "allConfirmed": "أكد كل المرضى مواعيدهم.",
+    "count_zero": "لا أحد للاتصال به",
+    "count_one": "مريض واحد للاتصال به",
+    "count_two": "مريضان للاتصال بهما",
+    "count_few": "{{count}} مرضى للاتصال بهم",
+    "count_many": "{{count}} مريضا للاتصال بهم",
+    "count_other": "{{count}} مريض للاتصال بهم",
+    "toCall": "للاتصال",
+    "confirmed": "تم التأكيد",
+    "resultOf": "نتيجة الاتصال: {{name}}",
+    "confirm": "المريض قادم",
+    "outcomes": {
+      "no_answer": "لا رد",
+      "message_left": "تُركت رسالة"
+    },
+    "recorded": "تم تسجيل الاتصال.",
+    "guardian": "المسؤول عن المريض:",
+    "noPhone": "لا يوجد رقم هاتف مسجل",
+    "last": {
+      "no_answer": "لا رد يوم {{date}} على الساعة {{time}}.",
+      "message_left": "تُركت رسالة يوم {{date}} على الساعة {{time}}."
+    },
+    "calls_zero": "لا اتصالات.",
+    "calls_one": "اتصال واحد في المجموع.",
+    "calls_two": "اتصالان في المجموع.",
+    "calls_few": "{{count}} اتصالات في المجموع.",
+    "calls_many": "{{count}} اتصالا في المجموع.",
+    "calls_other": "{{count}} اتصال في المجموع."
   }
 }

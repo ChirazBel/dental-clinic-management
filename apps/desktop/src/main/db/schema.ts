@@ -17,6 +17,7 @@ import type {
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
 import type { ClosureReason, Weekday } from '../../shared/opening';
+import type { CallOutcome } from '../../shared/reminders';
 import type { WaitingPriority, WaitingStatus } from '../../shared/waiting';
 
 export interface LocalDeviceTable {
@@ -364,6 +365,15 @@ export interface WaitingListEntryTable extends SyncColumns {
   appointment_id: string | null;
 }
 
+/** Append-only (triggers): a call to remind a patient that reached nobody. */
+export interface ReminderCallTable extends SyncColumns {
+  id: string;
+  appointment_id: string;
+  /** The time of the appointment when the call was made. */
+  starts_at: string;
+  outcome: CallOutcome;
+}
+
 /** Append-only (triggers): corrections are `document_amendment` rows (services/documents.ts). */
 export interface DocumentTable extends SyncColumns {
   id: string;
@@ -426,6 +436,7 @@ export interface Database {
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;
   waiting_list_entry: WaitingListEntryTable;
+  reminder_call: ReminderCallTable;
   document: DocumentTable;
   document_amendment: DocumentAmendmentTable;
   document_file: DocumentFileTable;

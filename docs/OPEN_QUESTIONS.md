@@ -41,7 +41,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B5 | Procedure catalogue and fee schedule (honoraires); how fees differ for CNAM-conventioned acts | Dentist |
 | Q-B6 | CNAM workflows to support: bulletins de soins, prior agreement (accord préalable) for prosthetics/orthodontics, tiers payant? Any electronic exchange? | Dentist / CNAM |
 | Q-B7 | Which documents must be bilingual (FR/AR) and their templates (certificates, prescriptions) | Dentist |
-| Q-B8 | Appointment reminders: phone calls only, or SMS via a Tunisian provider (requires legal review, sends phone numbers to a third party) | Dentist + lawyer |
+| Q-B8 | Appointment reminders: phone calls only, or SMS via a Tunisian provider (requires legal review, sends phone numbers to a third party). The reminder list (T3.9) covers phone calls and sends nothing | Dentist + lawyer |
 | Q-B9 | Shared workstation login policy (each user logs in vs. quick user switch with PIN) — **2026-12-21: each user logs in; PIN quick unlock deferred** | Dentist |
 | Q-B10 | Who is allowed to resolve clinical sync conflicts (dentist only?) | Dentist |
 | Q-B11 | Backup media and off-site copy policy (encrypted USB disk rotated weekly?) — **2026-12-21: retention 7 daily / 4 weekly / 12 monthly, manual backups any time; media rotation still to decide** | Dentist |

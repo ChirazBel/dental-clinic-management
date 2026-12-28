@@ -40,6 +40,7 @@ import { authenticate, createUser } from '../src/main/services/accounts';
 import { addAppointmentType, listAppointmentTypes } from '../src/main/services/appointment-types';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
 import { addClosures, addSeason, getOpening } from '../src/main/services/opening';
+import { listReminders, recordCall } from '../src/main/services/reminders';
 import { addWaiting, listWaiting } from '../src/main/services/waiting';
 import { verifyAuditChain } from '../src/main/services/audit';
 import { DeviceContext } from '../src/main/services/device';
@@ -138,7 +139,7 @@ async function create(outDir: string): Promise<void> {
       });
       await addAppointmentType(w, TYPE);
       const [type] = await listAppointmentTypes(trx);
-      await createAppointment(
+      const booked = await createAppointment(
         w,
         {
           patientId: created.patient.id,
@@ -151,6 +152,8 @@ async function create(outDir: string): Promise<void> {
         },
         { confirmed: false },
       );
+      if (booked.status !== 'saved') throw new Error('appointment not saved');
+      await recordCall(w, booked.appointment.id, booked.appointment.version, 'message_left');
       await addClosures(w, [CLOSURE]);
       await addSeason(w, SEASON);
       await addWaiting(w, {
@@ -303,6 +306,9 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         appointment.type.colour !== TYPE.colour
       )
         fail(`${label}: the appointments differ`);
+      const { reminders } = await listReminders(local.db, APPOINTMENT_DAY, new Date());
+      if (reminders.length !== 1 || reminders[0]!.calls[0]?.outcome !== 'message_left')
+        fail(`${label}: the calls differ`);
       const { closures, seasons } = await getOpening(local.db, day);
       if (closures.length !== 1 || closures[0]!.label !== CLOSURE.label)
         fail(`${label}: the closed days differ`);

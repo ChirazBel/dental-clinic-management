@@ -608,6 +608,7 @@
       "clinic_closure": "Closed day",
       "clinic_season": "Hours for a period",
       "waiting_list_entry": "Waiting list request",
+      "reminder_call": "Reminder call",
       "appointment_type": "Appointment type"
     },
     "operations": {
@@ -1281,5 +1282,32 @@
       "pink": "Pink",
       "violet": "Violet"
     }
+  },
+  "reminders": {
+    "title": "Reminders",
+    "description": "Patients to call before their appointment. Nothing is sent: you make the calls.",
+    "day": "Appointments on",
+    "back": "Back to reminders",
+    "empty": "No appointment to remind that day.",
+    "allConfirmed": "Every patient has confirmed.",
+    "count_one": "{{count}} patient to call",
+    "count_other": "{{count}} patients to call",
+    "toCall": "To call",
+    "confirmed": "Confirmed",
+    "resultOf": "Result of the call: {{name}}",
+    "confirm": "Patient is coming",
+    "outcomes": {
+      "no_answer": "No answer",
+      "message_left": "Message left"
+    },
+    "recorded": "Call recorded.",
+    "guardian": "Person responsible:",
+    "noPhone": "No phone number recorded",
+    "last": {
+      "no_answer": "No answer on {{date}} at {{time}}.",
+      "message_left": "Message left on {{date}} at {{time}}."
+    },
+    "calls_one": "{{count}} call in all.",
+    "calls_other": "{{count}} calls in all."
   }
 }

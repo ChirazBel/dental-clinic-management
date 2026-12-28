@@ -135,6 +135,14 @@ export interface ClinicClosureTable extends SyncColumns {
   label: string | null;
 }
 
+/** Hours that replace those of the week on these days, first and last day included. */
+export interface ClinicSeasonTable extends SyncColumns, Record<Weekday, string> {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+}
+
 export type UserStatus = 'active' | 'disabled';
 
 export interface UserAccountTable extends SyncColumns {
@@ -399,6 +407,7 @@ export interface Database {
   clinic_profile: ClinicProfileTable;
   clinic_hours: ClinicHoursTable;
   clinic_closure: ClinicClosureTable;
+  clinic_season: ClinicSeasonTable;
   user_account: UserAccountTable;
   user_credential: UserCredentialTable;
   user_role: UserRoleTable;

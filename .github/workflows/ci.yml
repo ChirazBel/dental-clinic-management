@@ -55,6 +55,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The database tests wait for the disk at every commit. TEMP is on the slow system disk of
+      # the Windows runners (actions/runner-images#8755), where 2 s tests stalled past 30 s;
+      # RUNNER_TEMP is on the work disk.
+      - name: Put temporary files on the work disk (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tests"
+          echo "TEMP=$RUNNER_TEMP\\tests" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP\\tests" >> "$GITHUB_ENV"
+          echo "System temp: $TEMP; tests use: $RUNNER_TEMP\\tests"
       - run: npm test
 
   e2e:

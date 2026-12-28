@@ -278,7 +278,8 @@ Known limits: the original file the user picked stays where it was, unencrypted 
 | An administrator without a clinic role learns only how many appointments are booked on a closed day: no patient, dentist or time | `PlannedClosureView`, `services/opening.test.ts` |
 | Closing a day never moves or cancels an appointment, and an appointment while the clinic is closed is never saved silently | `services/opening.test.ts` |
 | An outdated change is refused; a removed closure stays in the database, marked as deleted | `services/opening.test.ts` |
-| The audit log holds field names only, not the name given to a closure | `services/opening.test.ts` |
+| The audit log holds field names only, not the name given to a closure or a period | `services/opening.test.ts` |
+| The hours of a period (T3.18) follow the same rules: changed with `admin.settings`, no appointment moved, and the administrator learns only how many fall outside | `ipc-authorization.test.ts`, `services/opening.test.ts` |
 | Public holidays are computed on the computer: no network request | `packages/shared/src/calendar/holidays.ts` |
 
 ## 4l. Controls implemented in Phase 3: waiting list (verifiable)

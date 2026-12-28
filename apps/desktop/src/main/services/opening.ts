@@ -1,13 +1,18 @@
 /**
- * Opening hours and closed days (T3.7): the only writer of `clinic_hours` and `clinic_closure`.
- * Every write goes through recordChange() in the same transaction. Closing a day changes no
- * appointment: the administrator is told how many are booked, and the calendar shows them.
+ * Opening hours and closed days (T3.7), hours of a period (T3.18): the only writer of
+ * `clinic_hours`, `clinic_season` and `clinic_closure`.
+ * Every write goes through recordChange() in the same transaction. Closing a day or changing the
+ * hours changes no appointment: the administrator is told how many are concerned, and the calendar
+ * shows them.
  */
-import { clinicDateKey } from '@dcm/i18n';
+import { clinicDateKey, clinicTimeKey } from '@dcm/i18n';
 import { uuidv7 } from '@dcm/shared';
 import type { Kysely, Transaction } from 'kysely';
+import { minutesOfDay } from '../../shared/appointments';
 import {
+  closedNotice,
   OpeningHoursSchema,
+  weekdayOf,
   WEEKDAYS,
   type ClosureData,
   type ClosureView,
@@ -15,6 +20,10 @@ import {
   type OpeningQuery,
   type OpeningView,
   type PlannedClosureView,
+  type PlannedSeasonView,
+  type SeasonData,
+  type SeasonView,
+  type Weekday,
 } from '../../shared/opening';
 import type { Database } from '../db/schema';
 import { dayRangeUtc } from './audit-review';
@@ -24,11 +33,24 @@ import { syncedCreate, syncedDelete, syncedUpdate, type WriteContext } from './s
 type Db = Kysely<Database> | Transaction<Database>;
 
 export class OpeningError extends Error {
-  constructor(readonly code: 'stale_version' | 'closure_not_found') {
+  constructor(
+    readonly code: 'stale_version' | 'closure_not_found' | 'season_not_found' | 'season_overlap',
+  ) {
     super(code);
     this.name = 'OpeningError';
   }
 }
+
+/** The columns of a week, one per day. */
+const toColumns = (hours: OpeningHours) =>
+  Object.fromEntries(WEEKDAYS.map((day) => [day, JSON.stringify(hours[day])])) as Record<
+    Weekday,
+    string
+  >;
+const fromColumns = (row: Record<Weekday, string>): OpeningHours =>
+  OpeningHoursSchema.parse(
+    Object.fromEntries(WEEKDAYS.map((day) => [day, JSON.parse(row[day]) as unknown])),
+  );
 
 async function readHours(db: Db): Promise<{ hours: OpeningHours; version: number } | null> {
   const row = await db
@@ -38,8 +60,7 @@ async function readHours(db: Db): Promise<{ hours: OpeningHours; version: number
     .where('clinic_hours.deleted_at', 'is', null)
     .executeTakeFirst();
   if (!row) return null;
-  const days = Object.fromEntries(WEEKDAYS.map((day) => [day, JSON.parse(row[day]) as unknown]));
-  return { hours: OpeningHoursSchema.parse(days), version: row.version };
+  return { hours: fromColumns(row), version: row.version };
 }
 
 function closures(db: Db) {
@@ -51,12 +72,33 @@ function closures(db: Db) {
     .orderBy('id');
 }
 
-/** The hours of the week, and the closures that touch the given days (inclusive). */
+/** The periods with their own hours that touch the given days (inclusive), in order. */
+async function readSeasons(db: Db, from: string, to?: string): Promise<SeasonView[]> {
+  let query = db
+    .selectFrom('clinic_season')
+    .selectAll()
+    .where('deleted_at', 'is', null)
+    .where('ends_on', '>=', from)
+    .orderBy('starts_on')
+    .orderBy('id');
+  if (to) query = query.where('starts_on', '<=', to);
+  return (await query.execute()).map((row) => ({
+    id: row.id,
+    name: row.name,
+    from: row.starts_on,
+    to: row.ends_on,
+    hours: fromColumns(row),
+    version: row.version,
+  }));
+}
+
+/** The hours of the week, those of a period, and the closures that touch the given days (inclusive). */
 export async function getOpening(db: Db, { from, to }: OpeningQuery): Promise<OpeningView> {
   const hours = await readHours(db);
   return {
     hours: hours?.hours ?? null,
     hoursVersion: hours?.version ?? null,
+    seasons: await readSeasons(db, from, to),
     closures: await closures(db)
       .where('starts_on', '<=', to)
       .where('ends_on', '>=', from)
@@ -73,9 +115,7 @@ export async function saveOpeningHours(
   const current = await readHours(ctx.trx);
   if ((current?.version ?? null) !== baseVersion) throw new OpeningError('stale_version');
   const id = await ensureClinic(ctx.trx, ctx.now);
-  const values = Object.fromEntries(
-    WEEKDAYS.map((day) => [day, JSON.stringify(hours[day])]),
-  ) as Record<(typeof WEEKDAYS)[number], string>;
+  const values = toColumns(hours);
   if (!current) {
     const meta = await syncedCreate(ctx, 'clinic_hours', id, values);
     await ctx.trx
@@ -106,16 +146,20 @@ export async function listPlannedClosures(db: Db, now: Date): Promise<PlannedClo
 }
 
 /** Appointments of those days still to come. */
-async function countBooked(db: Db, { from, to }: ClosureView, now: Date): Promise<number> {
+function upcoming(db: Db, from: string, to: string, now: Date) {
   const { start, end } = dayRangeUtc(from, to);
   const soonest = now.toISOString();
-  const row = await db
+  return db
     .selectFrom('appointment')
-    .select((eb) => eb.fn.countAll<number>().as('n'))
     .where('deleted_at', 'is', null)
     .where('status', 'in', ['scheduled', 'confirmed'])
     .where('starts_at', '>=', start && start > soonest ? start : soonest)
-    .where('starts_at', '<', end)
+    .where('starts_at', '<', end);
+}
+
+async function countBooked(db: Db, { from, to }: ClosureView, now: Date): Promise<number> {
+  const row = await upcoming(db, from, to, now)
+    .select((eb) => eb.fn.countAll<number>().as('n'))
     .executeTakeFirstOrThrow();
   return Number(row.n);
 }
@@ -150,4 +194,89 @@ export async function removeClosure(
   if (current.version !== baseVersion) throw new OpeningError('stale_version');
   const meta = await syncedDelete(ctx, 'clinic_closure', id, baseVersion);
   await ctx.trx.updateTable('clinic_closure').set(meta).where('id', '=', id).execute();
+}
+
+/** Periods not over yet, with the number of appointments their hours leave outside. */
+export async function listPlannedSeasons(db: Db, now: Date): Promise<PlannedSeasonView[]> {
+  const planned = await readSeasons(db, clinicDateKey(now));
+  return Promise.all(planned.map(async (s) => ({ ...s, outside: await countOutside(db, s, now) })));
+}
+
+async function countOutside(db: Db, { from, to, hours }: SeasonView, now: Date): Promise<number> {
+  const booked = await upcoming(db, from, to, now).select(['starts_at', 'ends_at']).execute();
+  return booked.filter((a) => {
+    const start = Date.parse(a.starts_at);
+    const minutes = minutesOfDay(clinicTimeKey(start));
+    const periods = hours[weekdayOf(clinicDateKey(start))];
+    const length = (Date.parse(a.ends_at) - start) / 60_000;
+    return closedNotice({ periods, closure: null }, minutes, minutes + length) !== null;
+  }).length;
+}
+
+/** Two periods on the same day would leave its hours in doubt. */
+async function refuseOverlap(ctx: WriteContext, { from, to }: SeasonData, id: string | null) {
+  if ((await readSeasons(ctx.trx, from, to)).some((s) => s.id !== id)) {
+    throw new OpeningError('season_overlap');
+  }
+}
+
+const seasonColumns = ({ name, from, to, hours }: SeasonData) => ({
+  name,
+  starts_on: from,
+  ends_on: to,
+  ...toColumns(hours),
+});
+
+export async function addSeason(ctx: WriteContext, input: SeasonData): Promise<void> {
+  await refuseOverlap(ctx, input, null);
+  const values = seasonColumns(input);
+  const id = uuidv7(ctx.now.getTime());
+  const meta = await syncedCreate(ctx, 'clinic_season', id, values);
+  await ctx.trx
+    .insertInto('clinic_season')
+    .values({ id, ...values, ...meta })
+    .execute();
+}
+
+async function currentSeason(ctx: WriteContext, id: string, baseVersion: number) {
+  const current = await ctx.trx
+    .selectFrom('clinic_season')
+    .selectAll()
+    .where('id', '=', id)
+    .where('deleted_at', 'is', null)
+    .executeTakeFirst();
+  if (!current) throw new OpeningError('season_not_found');
+  if (current.version !== baseVersion) throw new OpeningError('stale_version');
+  return current;
+}
+
+export async function updateSeason(
+  ctx: WriteContext,
+  id: string,
+  baseVersion: number,
+  input: SeasonData,
+): Promise<void> {
+  const current = await currentSeason(ctx, id, baseVersion);
+  await refuseOverlap(ctx, input, id);
+  const values = seasonColumns(input);
+  const changes = Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => current[key as keyof typeof values] !== value),
+  ) as Partial<typeof values>;
+  if (Object.keys(changes).length === 0) return;
+  const meta = await syncedUpdate(ctx, 'clinic_season', id, baseVersion, changes);
+  await ctx.trx
+    .updateTable('clinic_season')
+    .set({ ...changes, ...meta })
+    .where('id', '=', id)
+    .execute();
+}
+
+export async function removeSeason(
+  ctx: WriteContext,
+  id: string,
+  baseVersion: number,
+): Promise<void> {
+  await currentSeason(ctx, id, baseVersion);
+  const meta = await syncedDelete(ctx, 'clinic_season', id, baseVersion);
+  await ctx.trx.updateTable('clinic_season').set(meta).where('id', '=', id).execute();
 }

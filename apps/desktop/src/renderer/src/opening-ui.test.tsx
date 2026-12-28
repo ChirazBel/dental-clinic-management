@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppointmentView } from '../../shared/appointments';
 import type { DcmBridge } from '../../shared/ipc';
-import type { OpeningHours, PlannedClosureView } from '../../shared/opening';
+import type { OpeningHours, PlannedClosureView, PlannedSeasonView } from '../../shared/opening';
 import { App } from './App';
 import { PreferencesProvider } from './lib/preferences';
 import { SessionProvider } from './lib/session';
@@ -35,6 +35,16 @@ const CLOSURE: PlannedClosureView = {
   label: 'Congé inventé',
   version: 1,
   booked: 2,
+};
+
+const SEASON: PlannedSeasonView = {
+  id: '01900000-0000-7000-8000-0000000000d1',
+  name: 'Ramadan inventé',
+  from: TODAY,
+  to: addDays(TODAY, 29),
+  hours: { ...HOURS, mon: [{ from: '09:00', to: '14:00' }] },
+  version: 2,
+  outside: 3,
 };
 
 beforeEach(() => {
@@ -82,7 +92,7 @@ describe('opening hours form', () => {
 
   it('points at the day whose times are missing or impossible, and sends nothing', async () => {
     const { bridge, user } = await open('/administration', (b) => {
-      b.opening.get = vi.fn(() => ok({ hours: HOURS, hoursVersion: 3, closures: [] }));
+      b.opening.get = vi.fn(() => ok({ hours: HOURS, hoursVersion: 3, seasons: [], closures: [] }));
       b.opening.saveHours = vi.fn(() => fail('stale_version'));
     });
     const monday = await day('Monday');
@@ -101,7 +111,7 @@ describe('opening hours form', () => {
 
     // Cancelling, as the message asks, shows the hours saved meanwhile and allows a new change.
     bridge.opening.get = vi.fn(() =>
-      ok({ hours: { ...HOURS, sat: [] }, hoursVersion: 4, closures: [] }),
+      ok({ hours: { ...HOURS, sat: [] }, hoursVersion: 4, seasons: [], closures: [] }),
     );
     bridge.opening.saveHours = vi.fn(() => ok(null));
     await user.click(within(await form()).getByRole('button', { name: 'Cancel' }));
@@ -111,6 +121,79 @@ describe('opening hours form', () => {
     );
     await user.click(within(await form()).getByRole('button', { name: 'Save opening hours' }));
     expect(bridge.opening.saveHours).toHaveBeenCalledWith(4, { ...HOURS, sat: [] });
+  });
+});
+
+describe('hours of a period', () => {
+  const card = () => screen.findByTestId('seasons');
+
+  it('adds one starting from the usual hours', async () => {
+    const { bridge, user } = await open('/administration', (b) => {
+      b.opening.get = vi.fn(() => ok({ hours: HOURS, hoursVersion: 1, seasons: [], closures: [] }));
+      b.opening.addSeason = vi.fn(() => fail('season_overlap'));
+    });
+    await user.click(await within(await card()).findByRole('button', { name: 'Add a period' }));
+    const form = await screen.findByRole('form', { name: 'Add a period' });
+    const monday = within(within(form).getByRole('group', { name: 'Monday' }));
+    expect(monday.getByLabelText('Opens')).toHaveValue('08:30');
+    await user.clear(monday.getByLabelText('Break from'));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    // Everything that is missing is pointed out at once, and nothing is sent.
+    expect(within(form).getByLabelText('Name')).toBeInvalid();
+    expect(within(form).getByLabelText('First day')).toBeInvalid();
+    expect(monday.getByLabelText('Opens')).toBeInvalid();
+    expect(bridge.opening.addSeason).not.toHaveBeenCalled();
+
+    await user.type(within(form).getByLabelText('Name'), ' Ramadan ');
+    await user.type(within(form).getByLabelText('First day'), '2027-02-08');
+    await user.type(within(form).getByLabelText('Last day'), '2027-03-09');
+    await user.clear(monday.getByLabelText('to'));
+    await user.clear(monday.getByLabelText('Closes'));
+    await user.type(monday.getByLabelText('Closes'), '14h');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    const mon = [{ from: '08:30', to: '14:00' }];
+    const expected = {
+      name: 'Ramadan',
+      from: '2027-02-08',
+      to: '2027-03-09',
+      hours: { ...HOURS, mon },
+    };
+    expect(bridge.opening.addSeason).toHaveBeenCalledWith(expected);
+    // Refused: the form stays, with what was typed.
+    expect(await within(form).findByText(/already covers some of these days/)).toBeVisible();
+    bridge.opening.addSeason = vi.fn(() => ok(null));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Hours of the period saved.')).toBeInTheDocument();
+    expect(form).not.toBeInTheDocument();
+    // The usual hours, on the same page, are not touched.
+    expect(bridge.opening.saveHours).not.toHaveBeenCalled();
+  });
+
+  it('lists them with the appointments left outside, corrects the dates and removes one', async () => {
+    const { bridge, user } = await open('/administration', (b) => {
+      b.opening.seasons = vi.fn(() => ok([SEASON]));
+      b.opening.updateSeason = vi.fn(() => ok(null));
+      b.opening.removeSeason = vi.fn(() => ok(null));
+    });
+    const item = await within(await card()).findByRole('listitem');
+    expect(item).toHaveTextContent('Ramadan inventé');
+    expect(item).toHaveTextContent('3 upcoming appointments are outside these hours');
+    await user.click(within(item).getByRole('button', { name: /Edit the period/ }));
+    const form = screen.getByRole('form', { name: 'Edit the period: Ramadan inventé' });
+    const last = within(form).getByLabelText('Last day');
+    await user.clear(last);
+    await user.type(last, addDays(SEASON.to, 1));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    const { name, from, hours } = SEASON;
+    expect(bridge.opening.updateSeason).toHaveBeenCalledWith(SEASON.id, 2, {
+      name,
+      from,
+      to: addDays(SEASON.to, 1),
+      hours,
+    });
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /Remove the period: Ramadan/ }));
+    expect(bridge.opening.removeSeason).toHaveBeenCalledWith(SEASON.id, 2);
   });
 });
 
@@ -186,7 +269,9 @@ describe('calendar', () => {
     b.appointments.practitioners = vi.fn(() =>
       ok([{ id: '01900000-0000-7000-8000-0000000000a1', displayName: 'Dr Alpha' }]),
     );
-    b.opening.get = vi.fn(() => ok({ hours: HOURS, hoursVersion: 1, closures: [CLOSURE] }));
+    b.opening.get = vi.fn(() =>
+      ok({ hours: HOURS, hoursVersion: 1, seasons: [], closures: [CLOSURE] }),
+    );
   };
 
   it('names the closed days and greys out what is closed', async () => {
@@ -204,6 +289,31 @@ describe('calendar', () => {
     expect(other.querySelectorAll('[data-closed]')).toHaveLength(2);
     await user.click(screen.getByRole('radio', { name: 'Month' }));
     expect(await screen.findByTestId('month-grid')).toHaveTextContent('Congé inventé');
+  });
+
+  it('shows the hours of the period on its days', async () => {
+    const week = weekOf(TODAY);
+    await open(
+      '/appointments',
+      (b) => {
+        calendar(b);
+        const evening = [{ from: '20:30', to: '23:00' }];
+        const season = {
+          ...SEASON,
+          from: week[1]!,
+          to: week[1]!,
+          hours: { ...HOURS, tue: evening },
+        };
+        b.opening.get = vi.fn(() =>
+          ok({ hours: HOURS, hoursVersion: 1, seasons: [season], closures: [] }),
+        );
+      },
+      { role: 'receptionist' },
+    );
+    const grid = await screen.findByTestId('time-grid');
+    const [monday, tuesday] = within(grid).getAllByRole('region');
+    expect(monday).toHaveTextContent('Open 08:30–13:00 · 15:00–18:00');
+    expect(tuesday).toHaveTextContent('Open 20:30–23:00');
   });
 
   it.each([

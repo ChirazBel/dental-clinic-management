@@ -42,7 +42,12 @@ import {
   DocumentWithdrawReason,
   type ChosenDocument,
 } from '../shared/documents';
-import { ClosureListSchema, OpeningHoursSchema, OpeningQuerySchema } from '../shared/opening';
+import {
+  ClosureListSchema,
+  OpeningHoursSchema,
+  OpeningQuerySchema,
+  SeasonInputSchema,
+} from '../shared/opening';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
@@ -110,10 +115,14 @@ import {
 } from './services/documents';
 import {
   addClosures,
+  addSeason,
   getOpening,
   listPlannedClosures,
+  listPlannedSeasons,
   removeClosure,
+  removeSeason,
   saveOpeningHours,
+  updateSeason,
 } from './services/opening';
 import {
   addAllergy,
@@ -420,6 +429,35 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([VersionInput.nullable(), OpeningHoursSchema]),
       async (call, version, hours) => {
         await write(call, (w) => saveOpeningHours(w, version, hours));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.seasonsList]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      none,
+      () => listPlannedSeasons(db, clock()),
+    ),
+    [IPC_CHANNELS.seasonsAdd]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([SeasonInputSchema]),
+      async (call, input) => {
+        await write(call, (w) => addSeason(w, input));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.seasonsUpdate]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput, SeasonInputSchema]),
+      async (call, id, version, input) => {
+        await write(call, (w) => updateSeason(w, id, version, input));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.seasonsRemove]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput]),
+      async (call, id, version) => {
+        await write(call, (w) => removeSeason(w, id, version));
         return null;
       },
     ),

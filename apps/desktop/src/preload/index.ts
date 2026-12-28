@@ -128,6 +128,10 @@ const bridge: DcmBridge = {
   opening: {
     get: (query) => ipcRenderer.invoke(C.openingGet, query),
     saveHours: (version, hours) => ipcRenderer.invoke(C.openingSaveHours, version, hours),
+    seasons: () => ipcRenderer.invoke(C.seasonsList),
+    addSeason: (input) => ipcRenderer.invoke(C.seasonsAdd, input),
+    updateSeason: (id, version, input) => ipcRenderer.invoke(C.seasonsUpdate, id, version, input),
+    removeSeason: (id, version) => ipcRenderer.invoke(C.seasonsRemove, id, version),
     closures: () => ipcRenderer.invoke(C.closuresList),
     addClosures: (closures) => ipcRenderer.invoke(C.closuresAdd, closures),
     removeClosure: (id, version) => ipcRenderer.invoke(C.closuresRemove, id, version),

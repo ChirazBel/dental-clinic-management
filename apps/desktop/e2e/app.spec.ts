@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0010_appointment_types');
+  await expect(status).toContainText('0011_seasons');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -1372,6 +1372,35 @@ test('sets opening hours and closed days, and asks before booking outside them',
   await expect(grid.getByRole('heading', { name: /Fête du Travail/ })).toBeVisible();
   await window.screenshot({ path: `test-results/calendar-closed-fr-${process.platform}.png` });
 
+  // Shorter hours for a period: the calendar follows them, on those days only.
+  await window.locator('a[href="#/administration"]').first().click();
+  const seasons = window.getByTestId('seasons');
+  await seasons.getByRole('button', { name: 'Ajouter une période' }).click();
+  const period = seasons.getByRole('form', { name: 'Ajouter une période' });
+  await period.getByLabel('Nom').fill('Ramadan inventé');
+  await period.getByLabel('Premier jour').fill(`${year}-05-03`);
+  await period.getByLabel('Dernier jour').fill(`${year}-05-30`);
+  const first = period.getByRole('group', { name: 'lundi' });
+  await expect(first.getByLabel('Ouverture')).toHaveValue('08:30');
+  await first.getByLabel('Ouverture').fill('9h');
+  await first.getByLabel('Pause de').fill('');
+  await first.getByLabel('à', { exact: true }).fill('');
+  await first.getByLabel('Fermeture').fill('14h');
+  await period.getByRole('button', { name: /^Copier le premier jour/ }).click();
+  await seasons.screenshot({ path: `test-results/season-fr-${process.platform}.png` });
+  await period.getByRole('button', { name: 'Enregistrer' }).click();
+  // By its text: the days of the form are list items too, until it closes.
+  await expect(seasons.getByRole('listitem').filter({ hasText: 'Ramadan inventé' })).toBeVisible();
+  await expect(period).toHaveCount(0);
+  await window.locator('a[href="#/appointments"]').click();
+  await window.locator('input[type="date"]').fill(`${year}-05-12`);
+  await expect(grid.getByRole('region').filter({ hasText: '09:00–14:00' })).not.toHaveCount(0);
+  await expect(grid).not.toContainText('15:00–18:00');
+  await window.screenshot({ path: `test-results/calendar-season-fr-${process.platform}.png` });
+  await window.locator('input[type="date"]').fill(`${year}-06-09`);
+  await expect(grid).toContainText('15:00–18:00');
+  await expect(grid).not.toContainText('09:00–14:00');
+
   // The administrator is told that someone is booked that day.
   await window.locator('a[href="#/administration"]').first().click();
   await expect(closures.getByRole('listitem').filter({ hasText: 'Fête du Travail' })).toContainText(
@@ -1382,6 +1411,9 @@ test('sets opening hours and closed days, and asks before booking outside them',
   await window
     .getByTestId('opening-hours')
     .screenshot({ path: `test-results/opening-ar-${process.platform}.png` });
+  await window
+    .getByTestId('seasons')
+    .screenshot({ path: `test-results/season-ar-${process.platform}.png` });
   await window.locator('a[href="#/appointments"]').click();
   await window.locator('input[type="date"]').fill(`${year}-05-01`);
   await expect(grid.getByRole('heading', { name: /عيد الشغل/ })).toBeVisible();

@@ -1320,6 +1320,18 @@ test('books, moves, follows and cancels appointments, across a restart', async (
   await window.getByTestId('month-grid').getByRole('link').click();
   await expect(window.getByTestId('appointment')).toContainText('Remarque inventée');
   await window.screenshot({ path: `test-results/appointment-ar-${process.platform}.png` });
+
+  // On the patient file: the one expected today, and the cancelled one in the history (T3.8).
+  await window.locator('a[href="#/patients"]').click();
+  await window.getByRole('link', { name: 'بن مثال زوي' }).click();
+  const visits = window.getByTestId('visits');
+  await expect(visits.getByRole('region', { name: 'القادمة' })).toContainText('16:30–17:00');
+  await expect(visits.getByRole('region', { name: 'السجل' })).toContainText('15:15–16:15');
+  await visits.screenshot({ path: `test-results/visits-ar-${process.platform}.png` });
+  await window.getByRole('radio', { name: 'FR' }).click();
+  await visits.screenshot({ path: `test-results/visits-fr-${process.platform}.png` });
+  await visits.getByRole('region', { name: 'À venir' }).getByRole('link').click();
+  await expect(window.getByTestId('appointment')).toContainText('16:30–17:00');
   await app.close();
 });
 

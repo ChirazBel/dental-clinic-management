@@ -962,6 +962,18 @@
       "anaesthesia_problem": "Problem during an anaesthetic"
     }
   },
+  "visits": {
+    "title": "Appointments and visits",
+    "upcoming": "Upcoming",
+    "history": "History",
+    "empty": "No appointment for this patient.",
+    "last": "Last visit: {{date}}.",
+    "noneCompleted": "No completed visit.",
+    "missed_one": "{{count}} missed appointment.",
+    "missed_other": "{{count}} missed appointments.",
+    "showOlder_one": "Show {{count}} older appointment",
+    "showOlder_other": "Show {{count}} older appointments"
+  },
   "appointments": {
     "new": "New appointment",
     "newAt": "New appointment, {{day}}, {{time}}",

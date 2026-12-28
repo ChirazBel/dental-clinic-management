@@ -147,6 +147,7 @@ const bridge: DcmBridge = {
   appointments: {
     list: (query) => ipcRenderer.invoke(C.appointmentsList, query),
     get: (id) => ipcRenderer.invoke(C.appointmentsGet, id),
+    ofPatient: (patientId) => ipcRenderer.invoke(C.appointmentsOfPatient, patientId),
     practitioners: () => ipcRenderer.invoke(C.appointmentsPractitioners),
     create: (input, options) => ipcRenderer.invoke(C.appointmentsCreate, input, options),
     update: (id, version, input, options) =>

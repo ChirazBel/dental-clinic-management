@@ -24,6 +24,7 @@ import type {
   AppointmentStatusChange,
   AppointmentUpdateInput,
   AppointmentView,
+  PatientVisits,
   BookingOptions,
   PractitionerView,
 } from './appointments';
@@ -690,6 +691,8 @@ export interface DcmBridge {
   appointments: {
     list(query: AppointmentListQuery): Promise<IpcResult<AppointmentView[]>>;
     get(id: string): Promise<IpcResult<AppointmentView>>;
+    /** Every appointment of a patient, past and to come. */
+    ofPatient(patientId: string): Promise<IpcResult<PatientVisits>>;
     /** Dentists who can be given appointments. */
     practitioners(): Promise<IpcResult<PractitionerView[]>>;
     create(

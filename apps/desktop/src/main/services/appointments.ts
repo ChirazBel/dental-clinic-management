@@ -20,6 +20,7 @@ import {
   type AppointmentUpdateData,
   type AppointmentView,
   type BookingOptions,
+  type PatientVisits,
   type PractitionerView,
 } from '../../shared/appointments';
 import { closedNotice, dayOpening, type ClosedNotice } from '../../shared/opening';
@@ -131,6 +132,32 @@ export async function listAppointments(
     .orderBy('a.id')
     .execute();
   return rows.map(toView);
+}
+
+/**
+ * Every appointment of a patient. One of an earlier day is in the history whatever its status: if
+ * nobody recorded what became of it, that shows.
+ */
+export async function listPatientVisits(
+  db: Db,
+  patientId: string,
+  now: Date,
+): Promise<PatientVisits> {
+  await getPatient(db, patientId);
+  const rows = await appointments(db)
+    .where('a.patient_id', '=', patientId)
+    .orderBy('a.starts_at')
+    .orderBy('a.id')
+    .execute();
+  const today = clinicDateKey(now);
+  const visits: PatientVisits = { upcoming: [], history: [] };
+  for (const visit of rows.map(toView)) {
+    const over = isReleased(visit.status) || visit.status === 'completed';
+    const expected = !over && clinicDateKey(Date.parse(visit.startsAt)) >= today;
+    visits[expected ? 'upcoming' : 'history'].push(visit);
+  }
+  visits.history.reverse();
+  return visits;
 }
 
 /** Active accounts with the dentist role: only a name and an id leave the accounts tables. */

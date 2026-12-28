@@ -159,6 +159,7 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
     appointments: {
       list: vi.fn(() => ok([])),
       get: vi.fn(unexpected),
+      ofPatient: vi.fn(() => ok({ upcoming: [], history: [] })),
       practitioners: vi.fn(() => ok([])),
       create: vi.fn(unexpected),
       update: vi.fn(unexpected),

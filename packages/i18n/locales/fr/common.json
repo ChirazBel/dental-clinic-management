@@ -963,6 +963,20 @@
       "anaesthesia_problem": "Incident lors d'une anesthésie"
     }
   },
+  "visits": {
+    "title": "Rendez-vous et visites",
+    "upcoming": "À venir",
+    "history": "Historique",
+    "empty": "Aucun rendez-vous pour ce patient.",
+    "last": "Dernière visite : {{date}}.",
+    "noneCompleted": "Aucune visite terminée.",
+    "missed_one": "{{count}} rendez-vous manqué.",
+    "missed_many": "{{count}} rendez-vous manqués.",
+    "missed_other": "{{count}} rendez-vous manqués.",
+    "showOlder_one": "Afficher {{count}} rendez-vous plus ancien",
+    "showOlder_many": "Afficher {{count}} rendez-vous plus anciens",
+    "showOlder_other": "Afficher {{count}} rendez-vous plus anciens"
+  },
   "appointments": {
     "new": "Nouveau rendez-vous",
     "newAt": "Nouveau rendez-vous, {{day}}, {{time}}",

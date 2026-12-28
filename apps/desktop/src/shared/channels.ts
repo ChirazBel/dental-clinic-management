@@ -72,6 +72,7 @@ export const IPC_CHANNELS = {
 
   appointmentsList: 'appointments:list',
   appointmentsGet: 'appointments:get',
+  appointmentsOfPatient: 'appointments:of-patient',
   appointmentsPractitioners: 'appointments:practitioners',
   appointmentsCreate: 'appointments:create',
   appointmentsUpdate: 'appointments:update',

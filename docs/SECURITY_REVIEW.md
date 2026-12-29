@@ -331,6 +331,18 @@ A wrong merge shows one person the allergies and treatments of another, so it mu
 | Both files are checked against the versions the user compared; a merged file refuses every read and write of its own | `patient-merge.test.ts` |
 | Audited as changes of the patient, with the user and the field name, no value | `patient-merge.test.ts` |
 
+## 4p. Controls implemented in Phase 4: dental chart (verifiable)
+
+| Control | Evidence |
+|---|---|
+| `clinical.chart.read` to see it, `clinical.chart.write` to record or close, as in the approved matrix. Reception and administrators get nothing, an assistant writes only if the clinic allows it | `ipc-authorization.test.ts` (generated matrix), `chart-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Nothing is overwritten: the database refuses to change what was found, to delete it, or to reopen it | `services/chart.test.ts` |
+| A finding that contradicts a current one is refused unless that one is closed with it, in one transaction. The form names what will be closed before saving | `shared/chart.test.ts`, `services/chart.test.ts`, `chart-ui.test.tsx`, E2E |
+| A finding can only be replaced by one of the same tooth and patient, in the version the user saw | `services/chart.test.ts` |
+| Findings on teeth that are not displayed are announced, and a failure to load is never shown as an empty chart | `chart-ui.test.tsx` |
+| The allergy banner stays above the chart (FR-PAT-4) | `chart-ui.test.tsx`, E2E |
+| The audit log holds field names only | `services/chart.test.ts` |
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

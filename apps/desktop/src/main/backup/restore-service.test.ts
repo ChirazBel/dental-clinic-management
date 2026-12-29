@@ -19,8 +19,10 @@ import {
   type ClinicFixture,
 } from '../test-fixtures/clinic-fixture';
 import { patientData } from '../test-fixtures/synthetic-patients';
+import { FindingInputSchema } from '../../shared/chart';
 import { MedicalProfileInputSchema } from '../../shared/medical';
 import { createAppointment, listAppointments } from '../services/appointments';
+import { getChart, recordFinding } from '../services/chart';
 import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
@@ -247,6 +249,19 @@ describe('restore', () => {
       });
       if (booked.status !== 'saved') throw new Error('appointment not saved');
 
+      const chart = await a.local.db.transaction().execute((trx) =>
+        recordFinding(
+          { trx, device: a.device, userId: null, now: T0 },
+          id,
+          FindingInputSchema.parse({
+            tooth: 16,
+            condition: 'caries',
+            surfaces: ['M', 'O'],
+            replaces: [],
+          }),
+        ),
+      );
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -266,6 +281,7 @@ describe('restore', () => {
       expect(await find('ghar')).toEqual(['Gharbi']);
       expect(await find('jaz')).toEqual(['Jaziri']);
       expect(await getMedicalRecord(local.db, id)).toEqual(medical);
+      expect(await getChart(local.db, id)).toEqual(chart);
       const day = clinicDateKey(T0);
       expect(await listAppointments(local.db, { from: day, to: day })).toEqual([
         booked.appointment,

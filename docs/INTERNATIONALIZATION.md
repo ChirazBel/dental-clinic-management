@@ -58,5 +58,8 @@
 | caries | Carie | تسوس | Caries |
 | crown | Couronne | تاج | Crown |
 | root_canal | Traitement canalaire | علاج العصب | Root canal treatment |
+| finding | Constat | ملاحظة | Finding |
+| filling | Obturation | حشوة | Filling |
+| surface | Face | سطح | Surface |
 | extraction | Extraction | قلع | Extraction |
 | scaling | Détartrage | إزالة الجير | Scaling |

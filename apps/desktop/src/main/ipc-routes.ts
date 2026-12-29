@@ -50,6 +50,7 @@ import {
 } from '../shared/opening';
 import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
+import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   MergeInputSchema,
@@ -108,6 +109,7 @@ import {
   markSetupComplete,
   saveClinicProfile,
 } from './services/clinic';
+import { endFinding, getChart, recordFinding } from './services/chart';
 import type { DeviceContext } from './services/device';
 import {
   addDocument,
@@ -773,6 +775,23 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'clinical.history.write' },
       z.tuple([IdInput, VersionInput, AllergyEndReason]),
       (call, id, version, reason) => write(call, (w) => endAllergy(w, id, version, reason)),
+    ),
+
+    // --- Dental chart (clinical roles only) ------------------------------------------------------
+    [IPC_CHANNELS.chartGet]: route(
+      { kind: 'permission', permission: 'clinical.chart.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => getChart(db, patientId),
+    ),
+    [IPC_CHANNELS.chartRecord]: route(
+      { kind: 'permission', permission: 'clinical.chart.write' },
+      z.tuple([IdInput, FindingInputSchema]),
+      (call, patientId, input) => write(call, (w) => recordFinding(w, patientId, input)),
+    ),
+    [IPC_CHANNELS.chartEnd]: route(
+      { kind: 'permission', permission: 'clinical.chart.write' },
+      z.tuple([IdInput, VersionInput, FindingEndReason]),
+      (call, id, version, reason) => write(call, (w) => endFinding(w, id, version, reason)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

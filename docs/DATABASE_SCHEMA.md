@@ -219,6 +219,17 @@ Two computers working offline may add the same patient twice, or book the same r
 - A merged file is not in `patient_search_index`; the names and numbers of the kept file's row include those of its merged files. It is refused by every read and write of its own, and its file number stays taken.
 - A merged file cannot be edited, so its `last_hlc` is the moment of the merge. Its medical answers, and those of the kept file, need a review as long as the kept file has no version later than that.
 
+## 2m. Implemented tables (migration `0014_tooth_condition`, Phase 4)
+
+### `tooth_condition` ⇄ (manual-review)
+
+`id, patient_id, tooth_fdi, surfaces, condition_code, ended_at, end_reason, replaced_by_id` and the sync columns (§1).
+
+- `tooth_fdi`: 11 to 48 or 51 to 85, checked by the database. `surfaces`: letters of the faces in the order `MOIDBL`, null for the whole tooth. `condition_code`: stable codes of `apps/desktop/src/shared/chart.ts`.
+- What was found never changes and no row is deleted (triggers). A finding is ended once: `entered_in_error`, `resolved`, or `replaced` with the finding that took its place in `replaced_by_id`.
+- The chart of a past day is the findings recorded by the end of that day in Tunis and not ended by then. Mistakes withdrawn later are part of it: it shows what the clinic knew.
+- Findings that exclude each other (a crown on a missing tooth) are refused by the service on one computer, not by the database: two computers working offline may record both, and both must be kept for review (Phase 6).
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -231,7 +242,7 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 - There is no `chair` table: the clinic has one chair (Q-B15). There is no `practitioner` table: dentists are accounts with the dentist role.
 
 ### Phase 4 — dental records
-- `tooth_condition` ⇄ (manual-review): `id, patient_id, tooth_fdi (INTEGER CHECK valid FDI), surfaces (subset of M,O,D,B,L/P,I), condition_code, recorded_at, recorded_by, superseded_by NULL`. The odontogram at time *t* = conditions recorded ≤ t not superseded by t.
+- `tooth_condition`: implemented, see §2m.
 - `condition_catalogue`, `procedure_catalogue` ⇄: `code, category, default_fee_millimes, cnam_code NULL, name keys (fr/ar/en), active`.
 - `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
 - `clinical_note` ⇄ (append-only): `id, patient_id, appointment_id, body, author_id, signed_at, amends_note_id NULL`. Amendments are new notes referencing the original.

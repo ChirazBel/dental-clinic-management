@@ -4,6 +4,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: dental chart
+- **Dental chart** on the patient file: permanent, primary or mixed dentition, with the mouse or the keyboard. Findings are told apart by shape as well as colour, and each tooth is described in words.
+- **Findings** on a tooth or its faces: caries, filling, crown, root canal treatment, missing tooth, implant and others (provisional list, Q-B21). A finding is replaced or closed with a reason, never changed or deleted.
+- **Chart of a past day**, read only, and the complete history with who recorded what.
+- Dentists and assistants only; reception sees none of it. Assistants can record if the clinic allows it.
+- Database migration `0014_tooth_condition`. Older backups are migrated when restored.
+
 ### Added — Phase 3: patient register
 - **Patients page** (dentist and reception; read-only for the assistant): registration and editing of the administrative file, with names in French and/or Arabic, contact details, identity document, CNAM and mutual insurance, and the person responsible for a minor.
 - **Search** by name in either script (accents, tashkeel, alef forms, the article and "Ben Salah / Bensalah" do not matter), phone in any format, file number, CIN or passport.

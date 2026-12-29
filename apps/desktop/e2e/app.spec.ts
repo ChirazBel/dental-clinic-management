@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0013_patient_merge');
+  await expect(status).toContainText('0014_tooth_condition');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -430,6 +430,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'appointments',
       'audit',
       'backup',
+      'chart',
       'clinic',
       'dataProtection',
       'documents',
@@ -790,6 +791,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             'get' | 'versions' | 'save' | 'addAllergy',
             (...a: unknown[]) => Promise<unknown>
           >;
+          chart: Record<'get' | 'record' | 'end', (...a: unknown[]) => Promise<unknown>>;
         };
       }
     ).dcm;
@@ -805,9 +807,13 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.medical.versions('01900000-0000-7000-8000-000000000001'),
       await dcm.medical.save('01900000-0000-7000-8000-000000000001', null, {}),
       await dcm.medical.addAllergy('01900000-0000-7000-8000-000000000001', {}),
+      // Dental chart: clinical roles only (T4.1).
+      await dcm.chart.get('01900000-0000-7000-8000-000000000001'),
+      await dcm.chart.record('01900000-0000-7000-8000-000000000001', {}),
+      await dcm.chart.end('01900000-0000-7000-8000-000000000001', 1, 'resolved'),
     ];
   });
-  expect(refused).toEqual(Array(10).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(13).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1628,6 +1634,82 @@ test('merges two files of a patient, and separates them after a restart', async 
   await expect(window.getByTestId('allergy-banner')).toHaveAttribute('data-status', 'not_recorded');
   await window.locator('a[href="#/patients"]').first().click();
   await expect(window.getByTestId('patient-list').getByRole('row')).toHaveCount(3);
+  await app.close();
+});
+
+test('charts the teeth of a patient, and keeps the history across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await window.getByRole('link', { name: 'Ouvrir le schéma' }).click();
+  await expect(window.getByTestId('allergy-banner')).toBeVisible();
+
+  // With the keyboard only: from the first tooth (18) to 16.
+  const chart = window.getByTestId('odontogram');
+  const tooth = (code: number) => chart.locator(`[data-tooth="${code}"]`);
+  await tooth(18).focus();
+  await window.keyboard.press('ArrowRight');
+  await window.keyboard.press('ArrowRight');
+  await expect(tooth(16)).toBeFocused();
+  await window.keyboard.press('Enter');
+  const form = window.getByRole('form', { name: 'Enregistrer un constat' });
+  await form.getByLabel('Constat', { exact: true }).selectOption('caries');
+  await form.getByLabel('mésiale').check();
+  await form.getByLabel('occlusale').check();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(tooth(16)).toHaveAccessibleName(
+    'Dent 16, première molaire supérieure droite : Carie (mésiale, occlusale)',
+  );
+
+  // The filling takes the place of the caries.
+  await form.getByLabel('Constat', { exact: true }).selectOption('restoration');
+  await form.getByLabel('mésiale', { exact: true }).check();
+  await form.getByLabel('occlusale', { exact: true }).check();
+  await form.getByLabel('Carie (mésiale, occlusale)').check();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(tooth(16)).toHaveAccessibleName(/Obturation \(mésiale, occlusale\)$/);
+
+  // A finding that contradicts another one closes it, and says so before saving.
+  await tooth(36).click();
+  await form.getByLabel('Constat', { exact: true }).selectOption('crown');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(tooth(36)).toHaveAccessibleName(/Couronne$/);
+  await form.getByLabel('Constat', { exact: true }).selectOption('missing');
+  await expect(form.getByLabel(/Couronne \(sera clos/)).toBeChecked();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(tooth(36)).toHaveAccessibleName(/Dent absente$/);
+  await window.getByText('Légende').click();
+  await window.screenshot({
+    path: `test-results/chart-fr-${process.platform}.png`,
+    fullPage: true,
+  });
+  await app.close();
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Ben Exemple Zoé' }).click();
+  await window.getByRole('link', { name: 'فتح المخطط' }).click();
+  const arabic = window.getByTestId('odontogram');
+  await expect(arabic.locator('[data-tooth="16"]')).toHaveAccessibleName(/حشوة/);
+  // The patient's right stays on the left of the screen.
+  const right = await arabic.locator('[data-tooth="16"]').boundingBox();
+  const left = await arabic.locator('[data-tooth="26"]').boundingBox();
+  expect(right!.x).toBeLessThan(left!.x);
+  await expect(window.getByTestId('chart-history').getByRole('row')).toHaveCount(5);
+  await arabic.locator('[data-tooth="16"]').click();
+  await window.screenshot({
+    path: `test-results/chart-ar-${process.platform}.png`,
+    fullPage: true,
+  });
   await app.close();
 });
 

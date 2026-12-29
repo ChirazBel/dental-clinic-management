@@ -7,7 +7,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
 | 2 | Authentication, RBAC, per-user preferences, backups, settings | ✅ merged (PRs #2 to #5); T2.31 (Intel macOS package) still blocks any release |
 | 3 | Patients, documents, appointments | 🟡 patient register, medical history and allergies, appointments and calendar, documents (T3.1 to T3.6) |
-| 4 | Dental records and odontogram | ⬜ |
+| 4 | Dental records and odontogram | 🟡 dental chart with findings and history (T4.1, T4.3) |
 | 5 | Invoices, payments, finance | ⬜ |
 | 6 | Synchronisation and conflict management | ⬜ |
 | 7 | Inventory, administration, retention | ⬜ |
@@ -56,6 +56,10 @@ Patient registration/edit with validation, Arabic/Latin names, file numbers (Q-B
 Exit: clinic validation of reception workflow; search < 200 ms at 50 000 synthetic patients.
 
 ## Phase 4 — Dental records
+Delivered:
+- **Dental chart** (T4.1, T4.3): permanent, primary and mixed dentition, findings on teeth and faces, append-only history and the chart of any past day.
+
+Full scope:
 Odontogram (permanent/primary/mixed, surfaces), notation preference, condition and procedure catalogues, examinations, append-only clinical notes with amendments, treatment plans with phases/alternatives/estimates, procedure records, historical odontogram view.
 Exit: dentist validation of charting workflow.
 

@@ -118,6 +118,11 @@ const bridge: DcmBridge = {
     addAllergy: (patientId, input) => ipcRenderer.invoke(C.allergyAdd, patientId, input),
     endAllergy: (id, version, reason) => ipcRenderer.invoke(C.allergyEnd, id, version, reason),
   },
+  chart: {
+    get: (patientId) => ipcRenderer.invoke(C.chartGet, patientId),
+    record: (patientId, input) => ipcRenderer.invoke(C.chartRecord, patientId, input),
+    end: (id, version, reason) => ipcRenderer.invoke(C.chartEnd, id, version, reason),
+  },
   appointmentTypes: {
     list: () => ipcRenderer.invoke(C.appointmentTypesList),
     add: (input) => ipcRenderer.invoke(C.appointmentTypesAdd, input),

@@ -74,6 +74,8 @@ const KNOWN = new Set([
   'allergies_recorded',
   'allergy_exists',
   'allergy_not_found',
+  'finding_not_found',
+  'finding_contradicts',
   'appointment_not_found',
   'appointment_changed',
   'appointment_in_past',

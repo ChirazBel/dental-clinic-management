@@ -16,6 +16,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
+import type { ToothCondition } from '../../shared/chart';
 import type { ClosureReason, Weekday } from '../../shared/opening';
 import type { CallOutcome } from '../../shared/reminders';
 import type { WaitingPriority, WaitingStatus } from '../../shared/waiting';
@@ -323,6 +324,19 @@ export interface AllergyTable extends SyncColumns {
   end_reason: 'entered_in_error' | 'ruled_out' | null;
 }
 
+/** Findings on the teeth. Only the end columns ever change (triggers of migration 0014). */
+export interface ToothConditionTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  tooth_fdi: number;
+  /** Letters of the faces; null for the whole tooth. */
+  surfaces: string | null;
+  condition_code: ToothCondition;
+  ended_at: string | null;
+  end_reason: 'entered_in_error' | 'resolved' | 'replaced' | null;
+  replaced_by_id: string | null;
+}
+
 /** Kinds of appointments of the clinic. A removed one stays, marked as deleted. */
 export interface AppointmentTypeTable extends SyncColumns {
   id: string;
@@ -435,6 +449,7 @@ export interface Database {
   patient_search_index: PatientSearchIndexTable;
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
+  tooth_condition: ToothConditionTable;
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;
   waiting_list_entry: WaitingListEntryTable;

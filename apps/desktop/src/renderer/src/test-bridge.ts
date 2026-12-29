@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0013_patient_merge', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0014_tooth_condition', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -141,6 +141,7 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       withdraw: vi.fn(unexpected),
       content: vi.fn(unexpected),
     },
+    chart: { get: vi.fn(() => ok([])), record: vi.fn(unexpected), end: vi.fn(unexpected) },
     medical: {
       get: vi.fn(() => ok({ allergyStatus: 'not_recorded', allergies: [], profile: null })),
       versions: vi.fn(() => ok([])),

@@ -171,7 +171,9 @@
       "appointment_type_exists": "Another appointment type already has this name.",
       "patient_merged": "This file was merged into another one. Search for the patient in the list.",
       "patient_not_merged": "This file is no longer merged.",
-      "patient_has_merged_files": "This file already contains a merged duplicate. Keep it and merge the other one, or separate its duplicates first."
+      "patient_has_merged_files": "This file already contains a merged duplicate. Keep it and merge the other one, or separate its duplicates first.",
+      "finding_not_found": "Finding not found.",
+      "finding_contradicts": "This finding contradicts a current finding of this tooth. Check the tooth and try again."
     }
   },
   "admin": {
@@ -999,6 +1001,119 @@
       "hiv": "HIV (AIDS)",
       "anaesthesia_problem": "Problem during an anaesthetic"
     }
+  },
+  "chart": {
+    "title": "Dental chart",
+    "open": "Open the chart",
+    "backToFile": "Back to the file",
+    "description": "As the dentist sees it, FDI numbering. Choose a tooth to see or record its findings.",
+    "empty": "No finding recorded.",
+    "keys": "Keyboard: arrows move between teeth, Enter chooses one.",
+    "patientRight": "Patient's right",
+    "patientLeft": "Patient's left",
+    "dentition": "Teeth shown",
+    "dentitions": {
+      "permanent": "Permanent",
+      "mixed": "Mixed dentition",
+      "primary": "Primary"
+    },
+    "day": "Show the chart on",
+    "dayHint": "Empty: today",
+    "dayInvalid": "Choose a date in the past.",
+    "past": "The chart as it was on {{date}}. Read only.",
+    "backToToday": "Back to today",
+    "legend": "Legend",
+    "choose": "Choose a tooth on the chart.",
+    "tooth": "Tooth {{tooth}}",
+    "toothState": "Tooth {{tooth}}, {{name}}: {{state}}",
+    "nothingRecorded": "no finding recorded",
+    "separator": ", ",
+    "toothName": {
+      "permanent": "{{place}} {{kind}}",
+      "primary": "{{place}} primary {{kind}}"
+    },
+    "places": {
+      "upper_right": "upper right",
+      "upper_left": "upper left",
+      "lower_right": "lower right",
+      "lower_left": "lower left"
+    },
+    "kinds": {
+      "permanent": {
+        "1": "central incisor",
+        "2": "lateral incisor",
+        "3": "canine",
+        "4": "first premolar",
+        "5": "second premolar",
+        "6": "first molar",
+        "7": "second molar",
+        "8": "third molar"
+      },
+      "primary": {
+        "1": "central incisor",
+        "2": "lateral incisor",
+        "3": "canine",
+        "4": "first molar",
+        "5": "second molar"
+      }
+    },
+    "surfaces": {
+      "M": "mesial",
+      "O": "occlusal",
+      "I": "incisal",
+      "D": "distal",
+      "B": "buccal",
+      "L": "lingual",
+      "P": "palatal"
+    },
+    "conditions": {
+      "caries": "Caries",
+      "restoration": "Filling",
+      "sealant": "Fissure sealant",
+      "fracture": "Fracture",
+      "crown": "Crown",
+      "root_canal": "Root canal treatment",
+      "periapical_lesion": "Periapical lesion",
+      "mobility_1": "Mobility grade 1",
+      "mobility_2": "Mobility grade 2",
+      "mobility_3": "Mobility grade 3",
+      "impacted": "Impacted tooth",
+      "root_remnant": "Retained root",
+      "missing": "Missing tooth",
+      "implant": "Implant",
+      "bridge_pontic": "Bridge pontic"
+    },
+    "record": "Record a finding",
+    "condition": "Finding",
+    "chooseCondition": "Choose…",
+    "surfacesRequired": "Surfaces",
+    "surfacesOptional": "Surfaces (optional)",
+    "replaces": "Findings replaced by this one",
+    "replacesHint": "For example, tick the caries that has just been treated. A replaced finding stays in the history.",
+    "mustClose": "(will be closed: it contradicts the new finding)",
+    "conditionRequired": "Choose a finding.",
+    "surfaceRequired": "Choose at least one surface.",
+    "recorded": "Finding recorded.",
+    "close": "Close",
+    "closeNamed": "Close finding: {{finding}}",
+    "closeQuestion": "Why close this finding? It stays in the history.",
+    "closed": "Finding closed.",
+    "endReasons": {
+      "entered_in_error": "Recorded by mistake",
+      "resolved": "No longer present",
+      "replaced": "Replaced by another finding"
+    },
+    "history": "History of findings",
+    "toothColumn": "Tooth",
+    "recordedColumn": "Recorded",
+    "closedColumn": "Closed",
+    "current": "Current",
+    "summary_one": "{{count}} tooth with a current finding.",
+    "summary_other": "{{count}} teeth with current findings.",
+    "hidden_one": "{{count}} finding is on a tooth that is not shown.",
+    "hidden_other": "{{count}} findings are on teeth that are not shown.",
+    "showOlder_one": "Show {{count}} older finding",
+    "showOlder_other": "Show {{count}} older findings"
   },
   "visits": {
     "title": "Appointments and visits",

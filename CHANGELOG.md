@@ -65,6 +65,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The menu entry kept for generated documents is now called "Prescriptions" (phase 8).
 - Database migration `0007_documents`. New dependency: PDF.js (ADR-22).
 
+### Added — Phase 3: demonstration clinic
+- `npm run demo` opens a development build on an invented clinic: 60 patients, two months of past appointments, two weeks ahead, reminders, waiting list, medical files and documents. Its phone numbers cannot be dialled. Nothing of it is in the packaged application.
+
 ### Changed — Phase 3: backups with many documents
 - **Automatic backups store each patient document once**, encrypted, in the folder `dcm-documents` next to them, instead of a complete copy in every backup. **Keep that folder with the backups.** Every automatic backup reads all documents back and repairs those missing or damaged there.
 - **A manual backup is still one complete file**, which can be taken elsewhere on its own.

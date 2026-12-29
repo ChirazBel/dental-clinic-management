@@ -10,6 +10,7 @@
   "scripts": {
     "predev": "install-electron",
     "dev": "electron-vite dev",
+    "demo": "tsx scripts/demo-clinic.ts",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",

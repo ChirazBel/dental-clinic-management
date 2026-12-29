@@ -210,6 +210,15 @@ Two computers working offline may add the same patient twice, or book the same r
 |---|---|---|---|
 | `reminder_call` | ⇄ append-only | `id`, `appointment_id` → `appointment`, `starts_at` (the time of the appointment when the call was made), `outcome` (no_answer, message_left) | A call that reached nobody. The answer of the patient is the status of the appointment. Calls about an earlier time of the appointment are kept but no longer shown. Triggers refuse updates and deletes. Index on `appointment_id` |
 
+## 2l. Implemented columns (migration `0013_patient_merge`, Phase 3)
+
+`patient` gains `merged_into_id` → `patient` (null: a file in use; CHECK: never itself; partial index). A file with a value is a duplicate of that one.
+
+- No record moves: `patient_id` in every other table stays the file the record was made in. Reads go through `services/patient-files.ts`, which gives the files of a patient, or the file to show for a record. **A new table with a `patient_id` must be read the same way.**
+- One level only: a file that has merged files cannot be merged into another.
+- A merged file is not in `patient_search_index`; the names and numbers of the kept file's row include those of its merged files. It is refused by every read and write of its own, and its file number stays taken.
+- A merged file cannot be edited, so its `last_hlc` is the moment of the merge. Its medical answers, and those of the kept file, need a review as long as the kept file has no version later than that.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -218,7 +227,7 @@ Columns listed are the essential ones; the sync columns of §1 are implied for s
 Implemented in migrations `0002_security` (§2a) and `0003_backup` (§2b).
 
 ### Phase 3 — patients and appointments
-Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h). Appointment types: migration `0010_appointment_types` (§2i). Hours of a period: migration `0011_seasons` (§2j). Reminder calls: migration `0012_reminder_calls` (§2k).
+Patient register: implemented in migration `0004_patients` (§2c). Medical history and allergies: migration `0005_medical_history` (§2d). Appointments: migration `0006_appointments` (§2e). Documents: migration `0007_documents` (§2f). Opening hours and closed days: migration `0008_opening` (§2g). Waiting list: migration `0009_waiting_list` (§2h). Appointment types: migration `0010_appointment_types` (§2i). Hours of a period: migration `0011_seasons` (§2j). Merged files: migration `0013_patient_merge` (§2l). Reminder calls: migration `0012_reminder_calls` (§2k).
 - There is no `chair` table: the clinic has one chair (Q-B15). There is no `practitioner` table: dentists are accounts with the dentist role.
 
 ### Phase 4 — dental records

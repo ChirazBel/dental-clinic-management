@@ -11,6 +11,7 @@ import { migration0009WaitingList } from './0009_waiting_list';
 import { migration0010AppointmentTypes } from './0010_appointment_types';
 import { migration0011Seasons } from './0011_seasons';
 import { migration0012ReminderCalls } from './0012_reminder_calls';
+import { migration0013PatientMerge } from './0013_patient_merge';
 
 /**
  * Ordered list of migrations. Names sort lexicographically in application order.
@@ -30,6 +31,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '0010_appointment_types': migration0010AppointmentTypes,
   '0011_seasons': migration0011Seasons,
   '0012_reminder_calls': migration0012ReminderCalls,
+  '0013_patient_merge': migration0013PatientMerge,
 };
 
 export const LATEST_SCHEMA_VERSION = Object.keys(MIGRATIONS).sort().at(-1)!;

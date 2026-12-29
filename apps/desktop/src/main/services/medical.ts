@@ -16,19 +16,20 @@ import {
   type MedicalRecordView,
 } from '../../shared/medical';
 import type { Database } from '../db/schema';
+import { patientFileIds, patientFiles } from './patient-files';
 import { getPatient, PatientError } from './patients';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
 
 type Db = Kysely<Database> | Transaction<Database>;
 
-/** Every version of the medical history, the latest first. */
-async function profileVersions(db: Db, patientId: string, limit?: number) {
+/** Every version of the medical history in these files, the latest first. */
+async function profileVersions(db: Db, fileIds: string[], limit?: number) {
   let query = db
     .selectFrom('patient_medical_profile as p')
     .leftJoin('user_account as u', 'u.id', 'p.created_by')
     .selectAll('p')
     .select('u.display_name as author')
-    .where('p.patient_id', '=', patientId)
+    .where('p.patient_id', 'in', fileIds)
     .where('p.deleted_at', 'is', null)
     .orderBy('p.last_hlc', 'desc');
   if (limit) query = query.limit(limit);
@@ -50,16 +51,36 @@ async function profileVersions(db: Db, patientId: string, limit?: number) {
   }));
 }
 
+/**
+ * The answers that count, the latest first. There is one, unless files were merged and nobody has
+ * gone through the questionnaire with the patient since: then each file still has its own answers,
+ * and none of them may hide the others.
+ */
+async function currentProfiles(db: Db, patientId: string) {
+  const files = await patientFiles(db, patientId);
+  const latest = await Promise.all(
+    files.map(async (file) => ({
+      mergedHlc: file.mergedHlc,
+      profile: (await profileVersions(db, [file.id], 1))[0],
+    })),
+  );
+  const kept = latest[0]?.profile;
+  return latest
+    .filter(({ mergedHlc }) => !mergedHlc || !kept || kept.hlc < mergedHlc)
+    .flatMap(({ profile }) => profile ?? [])
+    .sort((a, b) => (a.hlc < b.hlc ? 1 : -1));
+}
+
 export async function getMedicalRecord(db: Db, patientId: string): Promise<MedicalRecordView> {
   await getPatient(db, patientId);
-  const [latest] = await profileVersions(db, patientId, 1);
+  const [latest, ...toReview] = await currentProfiles(db, patientId);
   const rows = await db
     .selectFrom('allergy as a')
     .leftJoin('user_account as c', 'c.id', 'a.created_by')
     .leftJoin('user_account as e', 'e.id', 'a.updated_by')
     .selectAll('a')
     .select(['c.display_name as author', 'e.display_name as editor'])
-    .where('a.patient_id', '=', patientId)
+    .where('a.patient_id', 'in', await patientFileIds(db, patientId))
     .where('a.deleted_at', 'is', null)
     .orderBy('a.last_hlc')
     .execute();
@@ -93,6 +114,7 @@ export async function getMedicalRecord(db: Db, patientId: string): Promise<Medic
         version: row.version,
       })),
     profile: latest?.view ?? null,
+    toReview: toReview.map((version) => version.view),
   };
 }
 
@@ -101,7 +123,9 @@ export async function medicalHistoryVersions(
   patientId: string,
 ): Promise<MedicalProfileView[]> {
   await getPatient(db, patientId);
-  return (await profileVersions(db, patientId)).map((version) => version.view);
+  return (await profileVersions(db, await patientFileIds(db, patientId))).map(
+    (version) => version.view,
+  );
 }
 
 /**
@@ -187,5 +211,10 @@ export async function endAllergy(
     .set({ ...changes, ...meta })
     .where('id', '=', id)
     .execute();
-  return getMedicalRecord(ctx.trx, row.patient_id);
+  const { merged_into_id } = await ctx.trx
+    .selectFrom('patient')
+    .select('merged_into_id')
+    .where('id', '=', row.patient_id)
+    .executeTakeFirstOrThrow();
+  return getMedicalRecord(ctx.trx, merged_into_id ?? row.patient_id);
 }

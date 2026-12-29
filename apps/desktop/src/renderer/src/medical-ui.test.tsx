@@ -21,6 +21,7 @@ const PATIENT: PatientView = {
   version: 1,
   createdAt: AT,
   updatedAt: AT,
+  mergedFiles: [],
 };
 const ALLERGY: AllergyView = {
   id: '01900000-0000-7000-8000-0000000000c1',
@@ -48,11 +49,13 @@ const NOTHING: MedicalRecordView = {
   allergyStatus: 'not_recorded',
   allergies: [],
   profile: null,
+  toReview: [],
 };
 const RECORD: MedicalRecordView = {
   allergyStatus: 'recorded',
   allergies: [ALLERGY],
   profile: PROFILE,
+  toReview: [],
 };
 
 beforeEach(() => {

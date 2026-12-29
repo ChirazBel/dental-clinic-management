@@ -28,20 +28,24 @@ import {
   writePartialDocument,
 } from '../documents/store';
 import type { DeviceContext } from './device';
+import { keptFileId, patientFileIds } from './patient-files';
 import { getPatient } from './patients';
 import { syncedCreate, type WriteContext } from './synced-write';
 
 type Db = Kysely<Database> | Transaction<Database>;
 
 async function views(db: Db, by: { patientId: string } | { id: string }): Promise<DocumentView[]> {
-  const [column, value] =
-    'id' in by ? (['d.id', by.id] as const) : (['d.patient_id', by.patientId] as const);
+  const [column, values] =
+    'id' in by
+      ? (['d.id', [by.id]] as const)
+      : (['d.patient_id', await patientFileIds(db, by.patientId)] as const);
   const documents = await db
     .selectFrom('document as d')
+    .innerJoin('patient as own', 'own.id', 'd.patient_id')
     .leftJoin('user_account as u', 'u.id', 'd.created_by')
     .selectAll('d')
-    .select('u.display_name as author')
-    .where(column, '=', value)
+    .select(['u.display_name as author', keptFileId.as('kept_file_id')])
+    .where(column, 'in', values)
     .orderBy('d.last_hlc', 'desc')
     .execute();
   const amendments = await db
@@ -50,7 +54,7 @@ async function views(db: Db, by: { patientId: string } | { id: string }): Promis
     .leftJoin('user_account as u', 'u.id', 'a.created_by')
     .selectAll('a')
     .select('u.display_name as author')
-    .where(column, '=', value)
+    .where(column, 'in', values)
     .orderBy('a.last_hlc')
     .execute();
   return documents.map((d) => {
@@ -63,7 +67,7 @@ async function views(db: Db, by: { patientId: string } | { id: string }): Promis
     const corrected = own.findLast((a) => !a.withdrawn_reason);
     return {
       id: d.id,
-      patientId: d.patient_id,
+      patientId: d.kept_file_id,
       category,
       title,
       capturedOn: captured_on,
@@ -159,7 +163,7 @@ export async function addDocument(
       const same = await trx
         .selectFrom('document as d')
         .select('d.id')
-        .where('d.patient_id', '=', patientId)
+        .where('d.patient_id', 'in', await patientFileIds(trx, patientId))
         .where('d.sha256', '=', values.sha256)
         .where(({ not, exists, selectFrom }) =>
           not(

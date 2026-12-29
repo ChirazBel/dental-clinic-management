@@ -128,4 +128,9 @@ export interface MedicalRecordView {
   allergies: AllergyView[];
   /** Latest version of the medical history; null when none was recorded. */
   profile: MedicalProfileView | null;
+  /**
+   * Answers from merged files that nobody has gone through with the patient since the merge (T3.10).
+   * Saving the questionnaire again clears them.
+   */
+  toReview: MedicalProfileView[];
 }

@@ -65,6 +65,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The menu entry kept for generated documents is now called "Prescriptions" (phase 8).
 - Database migration `0007_documents`. New dependency: PDF.js (ADR-22).
 
+### Added — Phase 3: merging duplicate files
+- **Merge a duplicate**, from the patient file (dentists only): the two files are compared side by side, with a warning when the sex, date of birth or identity document differs, and the file to keep is chosen.
+- Appointments, waiting list, allergies, medical history and documents of both files are shown together. The kept file is also found by the names and numbers of the duplicate.
+- When both files have medical answers, those of the other file stay in view until the questionnaire has been reviewed and saved.
+- Nothing is copied, moved or deleted: the files can be **separated** again.
+- Database migration `0013_patient_merge`; new permission `patient.merge`.
+
 ### Added — Phase 3: demonstration clinic
 - `npm run demo` opens a development build on an invented clinic: 60 patients, two months of past appointments, two weeks ahead, reminders, waiting list, medical files and documents. Its phone numbers cannot be dialled. Nothing of it is in the packaged application.
 

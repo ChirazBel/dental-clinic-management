@@ -272,6 +272,8 @@ export interface PatientTable extends SyncColumns {
   guardian_phone: string | null;
   /** Administrative notes only; clinical information belongs to the medical record. */
   notes_admin: string | null;
+  /** This file is a duplicate of that one, which is kept (T3.10). */
+  merged_into_id: Generated<string | null>;
 }
 
 export interface NumberSeriesTable {

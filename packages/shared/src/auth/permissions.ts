@@ -13,6 +13,7 @@ import { z } from 'zod';
 export const PERMISSIONS = [
   'patient.admin.read',
   'patient.admin.write',
+  'patient.merge',
   'clinical.history.read',
   'clinical.history.write',
   'clinical.chart.read',
@@ -52,6 +53,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   dentist: [
     'patient.admin.read',
     'patient.admin.write',
+    'patient.merge',
     'clinical.history.read',
     'clinical.history.write',
     'clinical.chart.read',

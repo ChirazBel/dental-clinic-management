@@ -29,6 +29,7 @@ import type { Database } from '../db/schema';
 import { listAppointmentTypes } from './appointment-types';
 import { dayRangeUtc } from './audit-review';
 import { getOpening } from './opening';
+import { keptFileId, patientFileIds } from './patient-files';
 import { getPatient } from './patients';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
 
@@ -57,7 +58,8 @@ function appointments(db: Db) {
   return (
     db
       .selectFrom('appointment as a')
-      .innerJoin('patient as p', 'p.id', 'a.patient_id')
+      .innerJoin('patient as own', 'own.id', 'a.patient_id')
+      .innerJoin('patient as p', (join) => join.on('p.id', '=', keptFileId))
       .leftJoin('user_account as u', 'u.id', 'a.practitioner_id')
       // Removed types too: the appointment keeps its type.
       .leftJoin('appointment_type as ty', 'ty.id', 'a.type_id')
@@ -145,7 +147,7 @@ export async function listPatientVisits(
 ): Promise<PatientVisits> {
   await getPatient(db, patientId);
   const rows = await appointments(db)
-    .where('a.patient_id', '=', patientId)
+    .where('a.patient_id', 'in', await patientFileIds(db, patientId))
     .orderBy('a.starts_at')
     .orderBy('a.id')
     .execute();
@@ -203,16 +205,14 @@ async function findOverlaps(db: Db, slot: Slot): Promise<AppointmentView[]> {
   const earliest = new Date(
     Date.parse(slot.startsAt) - MAX_DURATION_MINUTES * MINUTE_MS,
   ).toISOString();
+  const files = await patientFileIds(db, slot.patientId);
   let query = appointments(db)
     .where('a.starts_at', '>=', earliest)
     .where('a.starts_at', '<', slot.endsAt)
     .where('a.ends_at', '>', slot.startsAt)
     .where('a.status', 'not in', ['cancelled', 'no_show'])
     .where((eb) =>
-      eb.or([
-        eb('a.practitioner_id', '=', slot.practitionerId),
-        eb('a.patient_id', '=', slot.patientId),
-      ]),
+      eb.or([eb('a.practitioner_id', '=', slot.practitionerId), eb('a.patient_id', 'in', files)]),
     )
     .orderBy('a.starts_at')
     .orderBy('a.id');

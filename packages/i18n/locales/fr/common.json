@@ -168,7 +168,10 @@
       "documents_missing": "Des documents de cette sauvegarde sont introuvables ou endommagés dans le dossier « dcm-documents », rangé à côté du fichier.",
       "appointment_type_unavailable": "Ce type de rendez-vous a été retiré. Choisissez-en un autre.",
       "appointment_type_not_found": "Ce type de rendez-vous a déjà été retiré.",
-      "appointment_type_exists": "Un type de rendez-vous porte déjà ce nom."
+      "appointment_type_exists": "Un type de rendez-vous porte déjà ce nom.",
+      "patient_merged": "Ce dossier a été fusionné avec un autre. Cherchez le patient dans la liste.",
+      "patient_not_merged": "Ce dossier n'est plus fusionné.",
+      "patient_has_merged_files": "Ce dossier contient déjà un doublon fusionné. Gardez-le et fusionnez l'autre, ou séparez d'abord ses doublons."
     }
   },
   "admin": {
@@ -871,6 +874,38 @@
         "name": "même nom, date de naissance à vérifier",
         "phone": "même téléphone"
       }
+    },
+    "merge": {
+      "open": "Fusionner un doublon",
+      "title": "Fusionner deux dossiers du même patient",
+      "chooseHint": "Choisissez l'autre dossier de ce patient. Rien n'est modifié avant votre confirmation.",
+      "compareHint": "Vérifiez qu'il s'agit bien de la même personne, puis choisissez le dossier à garder.",
+      "suggestions": "Dossiers ressemblants",
+      "noSuggestion": "Aucun dossier ne ressemble à celui-ci. Vous pouvez en chercher un autre.",
+      "compare": "Comparer",
+      "compareNamed": "Comparer avec le dossier {{number}}",
+      "sameFile": "C'est le même dossier. Choisissez-en un autre.",
+      "maybeDifferent": "Le sexe, la date de naissance ou la pièce d'identité diffère : ce sont peut-être deux personnes différentes.",
+      "different": "Différent",
+      "keep": "Dossier à garder",
+      "keepNumber": "Garder {{number}}",
+      "chooseOther": "Choisir un autre dossier",
+      "confirm": "Fusionner {{duplicate}} dans {{kept}}",
+      "effects": {
+        "together": "Rendez-vous, allergies, antécédents et documents des deux dossiers seront affichés ensemble dans {{kept}}.",
+        "details": "Les coordonnées de {{kept}} ne changent pas ; celles de {{duplicate}} restent visibles en dessous.",
+        "medical": "Si les deux dossiers ont un questionnaire médical, vous devrez le revoir avec le patient.",
+        "undo": "Rien n'est supprimé : les deux dossiers peuvent être séparés à nouveau."
+      },
+      "done": "Dossiers fusionnés dans {{number}}.",
+      "files": "Dossiers fusionnés",
+      "filesHint": "Doublons de ce patient, avec leurs informations différentes de celles du dossier.",
+      "mergedOn": "Fusionné le {{date}}",
+      "separate": "Séparer",
+      "separateNamed": "Séparer le dossier {{number}}",
+      "separateQuestion": "Le dossier {{file}} retrouvera tout ce qui y avait été enregistré. Ce qui a été ajouté depuis la fusion restera dans {{kept}}.",
+      "separateConfirm": "Séparer les dossiers",
+      "separated": "Le dossier {{number}} est de nouveau séparé."
     }
   },
   "medical": {
@@ -911,7 +946,9 @@
       "earlier": "Versions précédentes",
       "noEarlier": "Aucune version précédente.",
       "saved": "Antécédents médicaux enregistrés.",
-      "formHint": "Chaque enregistrement crée une nouvelle version ; les précédentes sont conservées. Laissez « Non demandé » si la question n'a pas été posée."
+      "formHint": "Chaque enregistrement crée une nouvelle version ; les précédentes sont conservées. Laissez « Non demandé » si la question n'a pas été posée.",
+      "toReview": "Réponses à revoir avec le patient",
+      "toReviewHint": "Ce patient avait deux dossiers, avec des réponses différentes ou plus anciennes ci-dessous. Vérifiez-les avec le patient, puis mettez à jour le questionnaire."
     },
     "answers": {
       "yes": "Oui",

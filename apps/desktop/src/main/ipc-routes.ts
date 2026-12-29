@@ -52,6 +52,7 @@ import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
+  MergeInputSchema,
   PatientCreateOptionsSchema,
   PatientInputSchema,
   PatientSearchQuerySchema,
@@ -134,7 +135,14 @@ import {
   saveMedicalProfile,
 } from './services/medical';
 import { searchPatients } from './services/patient-search';
-import { createPatient, getPatient, updatePatient } from './services/patients';
+import {
+  createPatient,
+  duplicatesOf,
+  getPatient,
+  mergePatients,
+  separateFile,
+  updatePatient,
+} from './services/patients';
 import { getPreferences, updatePreferences } from './services/preferences';
 import {
   acknowledgeRecoveryCode,
@@ -580,6 +588,21 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'patient.admin.write' },
       z.tuple([IdInput, VersionInput, PatientInputSchema]),
       (call, id, version, input) => write(call, (w) => updatePatient(w, id, version, input)),
+    ),
+    [IPC_CHANNELS.patientsDuplicates]: route(
+      { kind: 'permission', permission: 'patient.merge' },
+      z.tuple([IdInput]),
+      (_call, id) => duplicatesOf(db, id),
+    ),
+    [IPC_CHANNELS.patientsMerge]: route(
+      { kind: 'permission', permission: 'patient.merge' },
+      z.tuple([MergeInputSchema]),
+      (call, { kept, duplicate }) => write(call, (w) => mergePatients(w, kept, duplicate)),
+    ),
+    [IPC_CHANNELS.patientsSeparate]: route(
+      { kind: 'permission', permission: 'patient.merge' },
+      z.tuple([IdInput, VersionInput]),
+      (call, id, version) => write(call, (w) => separateFile(w, id, version)),
     ),
 
     // --- Appointments (T3.5) ---------------------------------------------------------------------

@@ -146,6 +146,7 @@ export function MedicalRecord({
         </CardHeader>
         {profile && (
           <CardContent className="flex flex-col gap-4">
+            <ToReview record={record} />
             <ProfileDetails profile={profile} />
             <EarlierVersions key={profile.id} patientId={patient.id} />
           </CardContent>
@@ -218,6 +219,38 @@ function ProfileDetails({ profile: p }: { profile: MedicalProfileView }) {
           ),
       )}
     </dl>
+  );
+}
+
+/**
+ * After a merge, the answers of the other file: they are not the ones shown as current, and must
+ * not be missed until the questionnaire has been gone through again.
+ */
+function ToReview({ record: { toReview } }: { record: MedicalRecordView }) {
+  const { t } = useTranslation();
+  if (toReview.length === 0) return null;
+  return (
+    <section
+      aria-label={t('medical.history.toReview')}
+      data-testid="answers-to-review"
+      className="flex flex-col gap-3 rounded-lg border border-warning bg-warning/10 p-4 text-sm"
+    >
+      <p role="alert" className="flex items-start gap-3">
+        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          <span className="block font-semibold">{t('medical.history.toReview')}</span>
+          {t('medical.history.toReviewHint')}
+        </span>
+      </p>
+      {toReview.map((profile) => (
+        <div key={profile.id} className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+          <p className="text-xs text-muted-foreground">
+            <RecordedBy profile={profile} />
+          </p>
+          <ProfileDetails profile={profile} />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -588,6 +621,7 @@ export function MedicalProfileForm({
       onSubmit={(e) => void submit(e)}
     >
       <p className="text-sm text-muted-foreground">{t('medical.history.formHint')}</p>
+      <ToReview record={record} />
       <div className="divide-y rounded-lg border">
         {questions.map((c) => (
           <fieldset key={c} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">

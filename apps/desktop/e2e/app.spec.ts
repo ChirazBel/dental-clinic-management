@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0012_reminder_calls');
+  await expect(status).toContainText('0013_patient_merge');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -1555,6 +1555,79 @@ test('lists whom to call for tomorrow and keeps the calls across a restart', asy
   await window.screenshot({ path: `test-results/reminders-ar-${process.platform}.png` });
   await list.getByRole('button', { name: 'المريض قادم' }).click();
   await expect(list).toContainText('أكد كل المرضى مواعيدهم.');
+  await app.close();
+});
+
+test('merges two files of a patient, and separates them after a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  const register = async (firstName: string, phone: string) => {
+    await window.locator('a[href="#/patients"]').first().click();
+    await window.getByRole('link', { name: 'Nouveau patient' }).click();
+    await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+    await window.getByLabel('Prénom', { exact: true }).fill(firstName);
+    await window.getByLabel('Téléphone', { exact: true }).fill(phone);
+    await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  };
+  const answer = async (medication: string) => {
+    await window.getByRole('link', { name: 'Remplir le questionnaire' }).click();
+    await window.getByLabel('Médicaments en cours').fill(medication);
+    await window.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(window.getByTestId('medical-history')).toContainText(medication);
+  };
+  const file = window.getByTestId('patient-file');
+  await register('Zoé', '00 000 111');
+  await expect(file).toContainText('A-00001');
+  await answer('Traitement A');
+  await window.getByRole('button', { name: 'Ajouter une allergie' }).click();
+  const allergy = window.getByRole('form', { name: 'Ajouter une allergie' });
+  await allergy.getByLabel('Substance').fill('Substance inventée');
+  await allergy.getByLabel('Gravité').selectOption('severe');
+  await allergy.getByRole('button', { name: 'Enregistrer' }).click();
+  await register('Zoe', '00 000 222');
+  await window.getByRole('button', { name: "C'est une autre personne : enregistrer" }).click();
+  await expect(file).toContainText('A-00002');
+  await answer('Traitement B');
+
+  await window.getByRole('link', { name: 'Fusionner un doublon' }).click();
+  await window.getByRole('button', { name: 'Comparer avec le dossier A-00001' }).click();
+  await expect(window.getByTestId('comparison')).toContainText('00 000 111');
+  await window.screenshot({
+    path: `test-results/merge-fr-${process.platform}.png`,
+    fullPage: true,
+  });
+  await window.getByRole('button', { name: 'Fusionner A-00001 dans A-00002' }).click();
+
+  // The allergy of the other file is above the file at once, and its answers are to be reviewed.
+  await expect(window.getByTestId('allergy-banner')).toContainText('Substance inventée');
+  await expect(window.getByTestId('answers-to-review')).toContainText('Traitement A');
+  await expect(window.getByTestId('merged-files')).toContainText('00 000 111');
+  await window.getByRole('link', { name: 'Retour à la liste' }).click();
+  await window.getByRole('searchbox').fill('A-00001');
+  await expect(window.getByTestId('patient-list').getByRole('row')).toHaveCount(2);
+  await expect(window.getByTestId('patient-list')).toContainText('A-00002');
+  await app.close();
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Ben Exemple Zoe' }).click();
+  const merged = window.getByTestId('merged-files');
+  await expect(merged).toContainText('A-00001');
+  await window.screenshot({
+    path: `test-results/merged-ar-${process.platform}.png`,
+    fullPage: true,
+  });
+  await merged.getByRole('button', { name: 'فصل الملف A-00001' }).click();
+  await merged.getByRole('button', { name: 'فصل الملفين' }).click();
+  await expect(merged).toHaveCount(0);
+  await expect(window.getByTestId('allergy-banner')).toHaveAttribute('data-status', 'not_recorded');
+  await window.locator('a[href="#/patients"]').first().click();
+  await expect(window.getByTestId('patient-list').getByRole('row')).toHaveCount(3);
   await app.close();
 });
 

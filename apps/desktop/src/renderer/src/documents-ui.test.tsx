@@ -21,6 +21,7 @@ const PATIENT: PatientView = {
   version: 1,
   createdAt: AT,
   updatedAt: AT,
+  mergedFiles: [],
 };
 const XRAY: DocumentView = {
   id: '01900000-0000-7000-8000-0000000000e1',

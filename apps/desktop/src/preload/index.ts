@@ -165,6 +165,9 @@ const bridge: DcmBridge = {
     get: (id) => ipcRenderer.invoke(C.patientsGet, id),
     create: (input, options) => ipcRenderer.invoke(C.patientsCreate, input, options),
     update: (id, version, input) => ipcRenderer.invoke(C.patientsUpdate, id, version, input),
+    duplicates: (id) => ipcRenderer.invoke(C.patientsDuplicates, id),
+    merge: (input) => ipcRenderer.invoke(C.patientsMerge, input),
+    separate: (id, version) => ipcRenderer.invoke(C.patientsSeparate, id, version),
   },
 };
 

@@ -18,6 +18,7 @@ import {
 const APPROVED: Record<Permission, Record<Role, 'Y' | 'O' | '-'>> = {
   'patient.admin.read': { dentist: 'Y', assistant: 'Y', receptionist: 'Y', administrator: '-' },
   'patient.admin.write': { dentist: 'Y', assistant: '-', receptionist: 'Y', administrator: '-' },
+  'patient.merge': { dentist: 'Y', assistant: '-', receptionist: '-', administrator: '-' },
   'clinical.history.read': { dentist: 'Y', assistant: 'Y', receptionist: '-', administrator: '-' },
   'clinical.history.write': { dentist: 'Y', assistant: 'O', receptionist: '-', administrator: '-' },
   'clinical.chart.read': { dentist: 'Y', assistant: 'Y', receptionist: '-', administrator: '-' },

@@ -1,4 +1,4 @@
-import { CalendarPlus, Hourglass, UserPlus } from 'lucide-react';
+import { CalendarPlus, Hourglass, Merge, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
@@ -16,17 +16,19 @@ import { Field, FormAlert, Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
 import { errorMessage } from '../../lib/errors';
-import { currentAge, formatCalendarDate, patientNames } from '../../lib/patient-display';
+import { patientNames } from '../../lib/patient-display';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { DocumentsCard, DocumentViewer } from './Documents';
+import { BirthDate, DETAILS, useDetail } from './fields';
 import {
   AllergyBanner,
   MedicalProfileForm,
   MedicalRecord,
   useMedicalRecord,
 } from './MedicalRecord';
+import { MergedFilesCard, MergePage } from './MergeFiles';
 import { PatientForm } from './PatientForm';
 import { VisitsCard } from './Visits';
 
@@ -47,6 +49,16 @@ export function PatientsPage() {
         <Route
           path=":id/edit"
           element={write ? <PatientFile view="edit" /> : <Navigate to="/patients" replace />}
+        />
+        <Route
+          path=":id/merge"
+          element={
+            can('patient.merge') ? (
+              <PatientFile view="merge" />
+            ) : (
+              <Navigate to="/patients" replace />
+            )
+          }
         />
         <Route
           path=":id/medical"
@@ -209,20 +221,6 @@ function PatientTable({ patients }: { patients: PatientSummary[] }) {
   );
 }
 
-function BirthDate({ date }: { date: string }) {
-  const { t } = useTranslation();
-  const { preferences } = usePreferences();
-  const age = currentAge(date);
-  return (
-    <>
-      {formatCalendarDate(date, preferences.language)}
-      {age !== null && (
-        <span className="text-muted-foreground"> {t('patients.age', { count: age })}</span>
-      )}
-    </>
-  );
-}
-
 function NewPatient() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -246,7 +244,7 @@ function NewPatient() {
   );
 }
 
-type FileView = 'file' | 'edit' | 'medical' | 'document';
+type FileView = 'file' | 'edit' | 'merge' | 'medical' | 'document';
 
 function PatientFile({ view = 'file' }: { view?: FileView }) {
   const { id } = useParams();
@@ -257,6 +255,7 @@ function PatientFile({ view = 'file' }: { view?: FileView }) {
 function LoadedPatient({ id, view }: { id: string; view: FileView }) {
   const { t } = useTranslation();
   const { can } = useSession();
+  const navigate = useNavigate();
   const fetchPatient = useCallback(() => call(window.dcm.patients.get(id)), [id]);
   const [loaded, reload] = useLoader(fetchPatient);
 
@@ -278,6 +277,17 @@ function LoadedPatient({ id, view }: { id: string; view: FileView }) {
     );
   }
   const patient = loaded.data;
+  if (view === 'merge') {
+    return (
+      <MergePage
+        patient={patient}
+        onMerged={(kept) => {
+          reload();
+          void navigate(`/patients/${kept.id}`, { replace: true });
+        }}
+      />
+    );
+  }
   if (can('clinical.history.read')) {
     return <ClinicalPatientFile patient={patient} view={view} onChanged={reload} />;
   }
@@ -286,6 +296,7 @@ function LoadedPatient({ id, view }: { id: string; view: FileView }) {
   ) : (
     <>
       <PatientDetails patient={patient} />
+      <MergedFilesCard patient={patient} onSeparated={reload} />
       {can('appointment.read') && <VisitsCard patientId={patient.id} />}
     </>
   );
@@ -318,7 +329,18 @@ function ClinicalPatientFile({
     <>
       <AllergyBanner record={record} />
       {view === 'edit' && <EditPatient patient={patient} onLeave={onChanged} />}
-      {view === 'file' && <PatientDetails patient={patient} />}
+      {view === 'file' && (
+        <>
+          <PatientDetails patient={patient} />
+          <MergedFilesCard
+            patient={patient}
+            onSeparated={() => {
+              onChanged();
+              reloadRecord();
+            }}
+          />
+        </>
+      )}
       {record.kind === 'error' && <FormAlert>{errorMessage(t, record.error)}</FormAlert>}
       {view === 'file' && record.kind === 'ready' && (
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
@@ -394,33 +416,7 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
   const { can } = useSession();
   const { preferences } = usePreferences();
   const names = patientNames(p, preferences.language);
-  const ltr = (value: string | null) => value && <span className="ltr-isolate">{value}</span>;
-  const text = (value: string | null) =>
-    value && <bdi className="whitespace-pre-wrap">{value}</bdi>;
-  const rows: [string, React.ReactNode][] = [
-    ['fileNumber', ltr(p.fileNumber)],
-    ['sex', p.sex && t(`patients.sex.${p.sex}`)],
-    ['birthDate', p.birthDate && <BirthDate date={p.birthDate} />],
-    ['phonePrimary', ltr(p.phonePrimary)],
-    ['phoneSecondary', ltr(p.phoneSecondary)],
-    ['email', ltr(p.email)],
-    ['address', text(p.address)],
-    ['city', text(p.city)],
-    [
-      'nationalId',
-      p.nationalIdType && (
-        <>
-          {t(`patients.idTypes.${p.nationalIdType}`)} {ltr(p.nationalId)}
-        </>
-      ),
-    ],
-    ['cnamRegime', p.cnamRegime && t(`patients.cnam.${p.cnamRegime}`)],
-    ['cnamNumber', ltr(p.cnamNumber)],
-    ['mutualName', text(p.mutualName)],
-    ['guardianName', text(p.guardianName)],
-    ['guardianPhone', ltr(p.guardianPhone)],
-    ['notesAdmin', text(p.notesAdmin)],
-  ];
+  const detail = useDetail();
   return (
     <Card data-testid="patient-file">
       <CardHeader className="flex-row items-start justify-between gap-4">
@@ -457,6 +453,14 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
               </Link>
             </Button>
           )}
+          {can('patient.merge') && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to={`/patients/${p.id}/merge`}>
+                <Merge aria-hidden="true" />
+                {t('patients.merge.open')}
+              </Link>
+            </Button>
+          )}
           {can('patient.admin.write') && (
             <Button size="sm" asChild>
               <Link to={`/patients/${p.id}/edit`}>{t('actions.edit')}</Link>
@@ -466,11 +470,11 @@ function PatientDetails({ patient: p }: { patient: PatientView }) {
       </CardHeader>
       <CardContent>
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {rows.map(([field, value]) => (
+          {DETAILS.map((field) => (
             <div key={field} className="min-w-0">
               <dt className="text-xs text-muted-foreground">{t(`patients.fields.${field}`)}</dt>
               <dd className="text-sm break-words">
-                {value || (
+                {detail(p, field) ?? (
                   <span className="text-muted-foreground">{t('patients.notRecorded')}</span>
                 )}
               </dd>

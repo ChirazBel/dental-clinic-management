@@ -1,8 +1,8 @@
 /**
  * The local patient search index (T3.3): derived from the patient row, normalised so that either
  * script, accents, spacing and phone formats do not matter. Written in the same transaction as
- * the row; the FTS5 table follows by trigger. Deleted patients must be removed from the index
- * (none can be deleted yet): the search relies on it.
+ * the row; the FTS5 table follows by trigger. The search relies on the index holding only the files
+ * to show: a file merged into another is not in it (T3.10), and neither would a deleted one be.
  */
 import {
   identifierKey,
@@ -37,20 +37,31 @@ export type IndexedPatient = Pick<
   | 'national_id'
 >;
 
+const nameTerms = (p: IndexedPatient) =>
+  nameSearchTerms(p.last_name, p.first_name, p.last_name_ar, p.first_name_ar);
+
+function numberTerms(p: IndexedPatient): (string | null)[] {
+  return [
+    identifierKey(p.file_number),
+    // A-00012 is also found by typing 12.
+    /0*(\d+)$/.exec(p.file_number)?.[1] ?? null,
+    phoneKey(p.phone_primary),
+    phoneKey(p.phone_secondary),
+    identifierKey(p.national_id),
+  ];
+}
+
+/** `merged`: files merged into this one, which is then also found by their names and numbers. */
 export function searchIndexRow(
   patientId: string,
   p: IndexedPatient,
+  merged: IndexedPatient[] = [],
 ): Insertable<PatientSearchIndexTable> {
-  const file = identifierKey(p.file_number);
-  const phone = phoneKey(p.phone_primary);
-  const phone2 = phoneKey(p.phone_secondary);
-  const nationalId = identifierKey(p.national_id);
-  // A-00012 is also found by typing 12.
-  const shortNumber = /0*(\d+)$/.exec(p.file_number)?.[1] ?? null;
-  const numbers = new Set([file, shortNumber, phone, phone2, nationalId]);
+  const files = [p, ...merged];
+  const numbers = new Set(files.flatMap(numberTerms));
   return {
     patient_id: patientId,
-    names: nameSearchTerms(p.last_name, p.first_name, p.last_name_ar, p.first_name_ar),
+    names: files.map(nameTerms).join(' '),
     numbers: [...numbers].filter(Boolean).join(' '),
     sort_key: normalizeSearchText(
       p.last_name && p.first_name
@@ -60,19 +71,31 @@ export function searchIndexRow(
     name_key: p.last_name && p.first_name ? nameKey(p.last_name, p.first_name) : null,
     name_key_ar:
       p.last_name_ar && p.first_name_ar ? nameKey(p.last_name_ar, p.first_name_ar) : null,
-    phone_key: phone,
-    phone_key_2: phone2,
-    national_id_key: nationalId,
+    phone_key: phoneKey(p.phone_primary),
+    phone_key_2: phoneKey(p.phone_secondary),
+    national_id_key: identifierKey(p.national_id),
   };
 }
 
 export async function indexPatient(trx: Db, patientId: string, p: IndexedPatient): Promise<void> {
-  const row = searchIndexRow(patientId, p);
+  const merged = await trx
+    .selectFrom('patient')
+    .selectAll()
+    .where('merged_into_id', '=', patientId)
+    .where('deleted_at', 'is', null)
+    .orderBy('id')
+    .execute();
+  const row = searchIndexRow(patientId, p, merged);
   await trx
     .insertInto('patient_search_index')
     .values(row)
     .onConflict((oc) => oc.column('patient_id').doUpdateSet(row))
     .execute();
+}
+
+/** The search no longer proposes a file that has been merged into another. */
+export async function unindexPatient(trx: Db, patientId: string): Promise<void> {
+  await trx.deleteFrom('patient_search_index').where('patient_id', '=', patientId).execute();
 }
 
 const SUMMARY_COLUMNS = [
@@ -128,6 +151,7 @@ export async function searchPatients(
         .selectFrom('patient')
         .select(SUMMARY_COLUMNS)
         .where('deleted_at', 'is', null)
+        .where('merged_into_id', 'is', null)
         .orderBy('updated_at', 'desc')
         .orderBy('id', 'desc')
         .limit(PATIENT_PAGE_SIZE + 1)

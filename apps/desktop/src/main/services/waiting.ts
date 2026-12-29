@@ -26,6 +26,7 @@ import {
   requirePractitioner,
   slotTimes,
 } from './appointments';
+import { keptFileId, patientFileIds } from './patient-files';
 import { getPatient } from './patients';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
 
@@ -44,7 +45,8 @@ export class WaitingError extends Error {
 function entries(db: Db) {
   return db
     .selectFrom('waiting_list_entry as w')
-    .innerJoin('patient as p', 'p.id', 'w.patient_id')
+    .innerJoin('patient as own', 'own.id', 'w.patient_id')
+    .innerJoin('patient as p', (join) => join.on('p.id', '=', keptFileId))
     .leftJoin('user_account as u', 'u.id', 'w.practitioner_id')
     .select([
       'w.id',
@@ -78,13 +80,14 @@ async function nextAppointments(db: Db, patientIds: string[], now: Date) {
   const next = new Map<string, NonNullable<WaitingView['nextAppointment']>>();
   if (patientIds.length === 0) return next;
   const rows = await db
-    .selectFrom('appointment')
-    .select(['id', 'patient_id', 'starts_at'])
-    .where('patient_id', 'in', patientIds)
-    .where('starts_at', '>=', now.toISOString())
-    .where('status', 'in', ['scheduled', 'confirmed'])
-    .where('deleted_at', 'is', null)
-    .orderBy('starts_at', 'desc')
+    .selectFrom('appointment as a')
+    .innerJoin('patient as own', 'own.id', 'a.patient_id')
+    .select(['a.id', 'a.starts_at', keptFileId.as('patient_id')])
+    .where(keptFileId, 'in', patientIds)
+    .where('a.starts_at', '>=', now.toISOString())
+    .where('a.status', 'in', ['scheduled', 'confirmed'])
+    .where('a.deleted_at', 'is', null)
+    .orderBy('a.starts_at', 'desc')
     .execute();
   // Latest first: the soonest is written last.
   for (const row of rows) next.set(row.patient_id, { id: row.id, startsAt: row.starts_at });
@@ -182,7 +185,7 @@ export async function addWaiting(ctx: WriteContext, input: WaitingData): Promise
   await getPatient(ctx.trx, input.patientId);
   if (input.practitionerId) await requirePractitioner(ctx.trx, input.practitionerId);
   const already = await entries(ctx.trx)
-    .where('w.patient_id', '=', input.patientId)
+    .where('w.patient_id', 'in', await patientFileIds(ctx.trx, input.patientId))
     .where('w.status', '=', 'waiting')
     .executeTakeFirst();
   if (already) throw new WaitingError('already_waiting');

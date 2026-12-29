@@ -48,11 +48,13 @@ import type {
   MedicalRecordView,
 } from './medical';
 import type {
+  MergeInput,
   PatientCreateResult,
   PatientInput,
   PatientSearchQuery,
   PatientSearchResult,
   PatientView,
+  PossibleDuplicate,
 } from './patients';
 
 export { IPC_CHANNELS, RECOVERY_MODE_CHANNELS, SESSION_CHANGED_EVENT } from './channels';
@@ -750,5 +752,11 @@ export interface DcmBridge {
     ): Promise<IpcResult<PatientCreateResult>>;
     /** Refused with `stale_version` if the patient changed since `version` was read. */
     update(id: string, version: number, input: PatientInput): Promise<IpcResult<PatientView>>;
+    /** Files that may be the same person as this one. */
+    duplicates(id: string): Promise<IpcResult<PossibleDuplicate[]>>;
+    /** Merges a duplicate into the file that is kept, and returns the latter. */
+    merge(input: MergeInput): Promise<IpcResult<PatientView>>;
+    /** Undoes a merge; `id` is the merged file. Returns the file it was merged into. */
+    separate(id: string, version: number): Promise<IpcResult<PatientView>>;
   };
 }

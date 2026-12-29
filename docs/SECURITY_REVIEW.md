@@ -318,6 +318,19 @@ Known limits: a damaged document in the folder affects every automatic backup of
 | A result is one of two codes, never free text, and the audit log holds field names only | `services/reminders.test.ts` |
 | Calls are append-only, enforced by the database. A call about an appointment that changed meanwhile is refused | `services/reminders.test.ts` |
 
+## 4o. Controls implemented in Phase 3: merging files (verifiable)
+
+A wrong merge shows one person the allergies and treatments of another, so it must be deliberate, visible and reversible.
+
+| Control | Evidence |
+|---|---|
+| Permission `patient.merge`, dentists only: it joins two clinical records, which reception cannot read. It is not in the matrix the clinic approved on 2026-12-21, so the narrowest choice was taken until the clinic answers (Q-B20) | `permissions.test.ts`, `ipc-authorization.test.ts` (generated matrix) |
+| Append-only data stays untouched: one column of the duplicate changes, and clearing it gives both files back | `patient-merge.test.ts` (rows compared before and after; separation) |
+| Every allergy of both files is in the banner at once. "None known" cannot be saved while the other file has one | `patient-merge.test.ts`, E2E |
+| The latest medical answers never hide those of the other file: both stay in view until the questionnaire is saved again | `patient-merge.test.ts`, `merge-ui.test.tsx`, E2E |
+| Both files are checked against the versions the user compared; a merged file refuses every read and write of its own | `patient-merge.test.ts` |
+| Audited as changes of the patient, with the user and the field name, no value | `patient-merge.test.ts` |
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

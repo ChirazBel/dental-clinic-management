@@ -83,6 +83,7 @@ later phases must use these codes. Clinical access is split so that each exclusi
 | Code | Covers |
 |---|---|
 | `patient.admin.read` / `.write` | Identity, contact details, insurance, file number (registration) |
+| `patient.merge` | Merging two files of one patient, and separating them (added in Phase 3, T3.10) |
 | `clinical.history.read` / `.write` | Medical history questionnaire **and allergies** |
 | `clinical.chart.read` / `.write` | Odontogram, tooth conditions, procedures performed |
 | `clinical.notes.read` / `.write` | Clinical examinations and notes (append-only) |
@@ -112,6 +113,7 @@ assistant role (`admin.settings`) · — = never granted to this role.
 |---|:-:|:-:|:-:|:-:|
 | patient.admin.read | ✓ | ✓ | ✓ | — |
 | patient.admin.write | ✓ | — | ✓ | — |
+| patient.merge (Phase 3, Q-B20) | ✓ | — | — | — |
 | clinical.history.read (incl. allergies) | ✓ | ✓ | — | — |
 | clinical.history.write | ✓ | ○ | — | — |
 | clinical.chart.read | ✓ | ✓ | — | — |

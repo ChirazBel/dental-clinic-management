@@ -128,7 +128,8 @@ export interface PatientSummary extends PatientNames {
   phonePrimary: string | null;
 }
 
-export interface PatientView extends Omit<PatientData, 'fileNumber'> {
+/** The administrative content of one file. */
+export interface PatientFields extends Omit<PatientData, 'fileNumber'> {
   id: string;
   fileNumber: string;
   /** Version the next edit is based on. */
@@ -136,6 +137,24 @@ export interface PatientView extends Omit<PatientData, 'fileNumber'> {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A duplicate merged into another file (T3.10): its details are kept as they were. */
+export interface MergedFile extends PatientFields {
+  mergedAt: string;
+  mergedBy: string | null;
+}
+
+export interface PatientView extends PatientFields {
+  mergedFiles: MergedFile[];
+}
+
+/** A file and the version of it that the user was shown. */
+const FileVersionInput = z.object({ id: z.uuid(), version: VersionInput }).strict();
+export const MergeInputSchema = z
+  .object({ kept: FileVersionInput, duplicate: FileVersionInput })
+  .strict()
+  .refine((m) => m.kept.id !== m.duplicate.id);
+export type MergeInput = z.infer<typeof MergeInputSchema>;
 
 export interface PatientSearchResult {
   patients: PatientSummary[];

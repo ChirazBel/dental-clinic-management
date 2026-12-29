@@ -46,6 +46,7 @@ Delivered so far:
 - **Waiting list** (T3.17): patients who wait for an appointment or an earlier one, with the days and times that suit them. A freed time is proposed to those it suits, urgent first; booking takes them off the list.
 - **Visits** (T3.8): the patient file lists the appointments to come and the history, with the last visit and missed appointments.
 - **Reminder list** (T3.9): whom to call before the appointments of the next working day, with their numbers, and who did not answer. Calls are made by a person; nothing is sent.
+- **Merging duplicate files** (T3.10): two files of one patient are read as one, with a review of the medical answers when both have some. Nothing is moved, so they can be separated again.
 - **Demonstration clinic** (T3.11): `npm run demo` opens a development build on an invented clinic in use, to show and try the application without real data.
 - **Documents** (T3.6): X-rays, photos and PDFs attached to the patient file, encrypted one by one, viewed inside the application, and included in backups and restores.
 - **Smaller backups** (T3.15): automatic backups store each document once per backup folder, check all of them every time and repair damaged ones. A manual backup stays one complete file.

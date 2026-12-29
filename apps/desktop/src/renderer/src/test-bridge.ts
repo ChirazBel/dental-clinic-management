@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0012_reminder_calls', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0013_patient_merge', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -174,6 +174,9 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       get: vi.fn(unexpected),
       create: vi.fn(unexpected),
       update: vi.fn(unexpected),
+      duplicates: vi.fn(() => ok([])),
+      merge: vi.fn(unexpected),
+      separate: vi.fn(unexpected),
     },
     app: {
       mode: vi.fn(() => ok({ mode: 'normal', restore: null })),

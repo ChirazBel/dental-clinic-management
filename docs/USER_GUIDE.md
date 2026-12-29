@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.13 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.14 — phase 3 en cours : dossiers des patients avec antécédents médicaux, allergies et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -238,6 +238,14 @@ Radiographies, photos et PDF du patient, en bas de son dossier. L'accueil ne les
 
 ### 12.7 Rendez-vous et visites
 En bas du dossier : les rendez-vous **à venir**, puis l'**historique**, du plus récent au plus ancien, avec les annulations et les absences. La date de la dernière visite terminée et le nombre de rendez-vous manqués sont indiqués en haut. Cliquez sur une date pour ouvrir le rendez-vous. Un rendez-vous passé encore « Prévu » ou « Confirmé » n'a pas été suivi : ouvrez-le pour indiquer ce qui s'est passé.
+
+### 12.8 Fusionner deux dossiers du même patient (dentiste)
+Si un patient a été enregistré deux fois, ouvrez l'un de ses dossiers, puis **Fusionner un doublon**.
+- Choisissez l'autre dossier parmi les **dossiers ressemblants**, ou cherchez-le. Les deux dossiers s'affichent côte à côte, avec leurs différences. Si le sexe, la date de naissance ou la pièce d'identité diffère, vérifiez bien qu'il s'agit de la même personne.
+- Choisissez le **dossier à garder**, puis confirmez. Les rendez-vous, la liste d'attente, les allergies, les antécédents et les documents des deux dossiers s'affichent ensemble. L'ancien numéro permet toujours de retrouver le patient.
+- Les coordonnées du dossier gardé ne changent pas. Celles du doublon qui sont différentes s'affichent sous **Dossiers fusionnés** : recopiez-les si nécessaire avec **Modifier**.
+- **« Réponses à revoir avec le patient »** : les deux dossiers avaient un questionnaire médical. Vérifiez les réponses avec le patient, puis **Mettre à jour** ; l'avertissement disparaît une fois le questionnaire enregistré.
+- **Séparer** annule une fusion faite par erreur : chaque dossier retrouve ce qui y avait été enregistré. Ce qui a été ajouté depuis la fusion reste dans le dossier gardé ; vérifiez-le, surtout les allergies et les antécédents.
 
 ## 13. Rendez-vous
 

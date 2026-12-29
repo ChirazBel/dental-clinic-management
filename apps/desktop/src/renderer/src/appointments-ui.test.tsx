@@ -278,6 +278,7 @@ describe('booking', () => {
       version: 1,
       createdAt: '2026-12-21T09:00:00.000Z',
       updatedAt: '2026-12-21T09:00:00.000Z',
+      mergedFiles: [],
     };
     const { user } = await open({ prepare: (b) => (b.patients.get = vi.fn(() => ok(file))) });
     await screen.findByTestId('time-grid');

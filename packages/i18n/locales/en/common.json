@@ -168,7 +168,10 @@
       "documents_missing": "Documents of this backup are missing or damaged in the “dcm-documents” folder, which is kept next to the file.",
       "appointment_type_unavailable": "This appointment type has been removed. Choose another one.",
       "appointment_type_not_found": "This appointment type has already been removed.",
-      "appointment_type_exists": "Another appointment type already has this name."
+      "appointment_type_exists": "Another appointment type already has this name.",
+      "patient_merged": "This file was merged into another one. Search for the patient in the list.",
+      "patient_not_merged": "This file is no longer merged.",
+      "patient_has_merged_files": "This file already contains a merged duplicate. Keep it and merge the other one, or separate its duplicates first."
     }
   },
   "admin": {
@@ -870,6 +873,38 @@
         "name": "same name, date of birth to be checked",
         "phone": "same phone"
       }
+    },
+    "merge": {
+      "open": "Merge a duplicate",
+      "title": "Merge two files of the same patient",
+      "chooseHint": "Choose the other file of this patient. Nothing changes until you confirm.",
+      "compareHint": "Check that this is the same person, then choose the file to keep.",
+      "suggestions": "Similar files",
+      "noSuggestion": "No file looks like this one. You can search for another.",
+      "compare": "Compare",
+      "compareNamed": "Compare with file {{number}}",
+      "sameFile": "This is the same file. Choose another one.",
+      "maybeDifferent": "The sex, date of birth or identity document differs: these may be two different people.",
+      "different": "Different",
+      "keep": "File to keep",
+      "keepNumber": "Keep {{number}}",
+      "chooseOther": "Choose another file",
+      "confirm": "Merge {{duplicate}} into {{kept}}",
+      "effects": {
+        "together": "Appointments, allergies, medical history and documents of both files will be shown together in {{kept}}.",
+        "details": "The contact details of {{kept}} do not change; those of {{duplicate}} stay visible below them.",
+        "medical": "If both files have a medical questionnaire, you will have to review it with the patient.",
+        "undo": "Nothing is deleted: the two files can be separated again."
+      },
+      "done": "Files merged into {{number}}.",
+      "files": "Merged files",
+      "filesHint": "Duplicates of this patient, with their details that differ from this file.",
+      "mergedOn": "Merged on {{date}}",
+      "separate": "Separate",
+      "separateNamed": "Separate file {{number}}",
+      "separateQuestion": "File {{file}} will get back everything that was recorded in it. What was added since the merge will stay in {{kept}}.",
+      "separateConfirm": "Separate the files",
+      "separated": "File {{number}} is separate again."
     }
   },
   "medical": {
@@ -910,7 +945,9 @@
       "earlier": "Earlier versions",
       "noEarlier": "No earlier version.",
       "saved": "Medical history saved.",
-      "formHint": "Each save adds a new version; earlier ones are kept. Leave \"Not asked\" if the question was not asked."
+      "formHint": "Each save adds a new version; earlier ones are kept. Leave \"Not asked\" if the question was not asked.",
+      "toReview": "Answers to review with the patient",
+      "toReviewHint": "This patient had two files, with the different or older answers below. Check them with the patient, then update the questionnaire."
     },
     "answers": {
       "yes": "Yes",

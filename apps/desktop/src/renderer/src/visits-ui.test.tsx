@@ -20,6 +20,7 @@ const PATIENT: PatientView = {
   version: 1,
   createdAt: '2026-12-21T09:00:00.000Z',
   updatedAt: '2026-12-21T09:00:00.000Z',
+  mergedFiles: [],
 };
 
 const visit = (day: string, over: Partial<AppointmentView> = {}): AppointmentView => ({

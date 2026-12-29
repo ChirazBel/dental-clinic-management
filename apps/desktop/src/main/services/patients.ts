@@ -4,9 +4,16 @@
  */
 import { uuidv7 } from '@dcm/shared';
 import type { Kysely, Selectable, Transaction } from 'kysely';
-import type { PatientCreateResult, PatientData, PatientView } from '../../shared/patients';
+import type {
+  MergedFile,
+  PatientCreateResult,
+  PatientData,
+  PatientFields,
+  PatientView,
+  PossibleDuplicate,
+} from '../../shared/patients';
 import type { Database, PatientTable } from '../db/schema';
-import { findPossibleDuplicates, indexPatient } from './patient-search';
+import { findPossibleDuplicates, indexPatient, unindexPatient } from './patient-search';
 import { syncedCreate, syncedUpdate, type WriteContext } from './synced-write';
 
 type Db = Kysely<Database> | Transaction<Database>;
@@ -15,6 +22,9 @@ export class PatientError extends Error {
   constructor(
     readonly code:
       | 'patient_not_found'
+      | 'patient_merged'
+      | 'patient_not_merged'
+      | 'patient_has_merged_files'
       | 'stale_version'
       | 'file_number_taken'
       | 'file_number_required'
@@ -50,7 +60,7 @@ const toColumns = (p: PatientData) => ({
   notes_admin: p.notesAdmin,
 });
 
-function toView(row: Selectable<PatientTable>): PatientView {
+function toFields(row: Selectable<PatientTable>): PatientFields {
   return {
     id: row.id,
     fileNumber: row.file_number,
@@ -90,8 +100,34 @@ async function patientRow(db: Db, id: string): Promise<Selectable<PatientTable>>
   return row;
 }
 
+/** The row of a file in use. One merged into another is not read or written on its own. */
+async function openRow(db: Db, id: string): Promise<Selectable<PatientTable>> {
+  const row = await patientRow(db, id);
+  if (row.merged_into_id) throw new PatientError('patient_merged');
+  return row;
+}
+
+async function mergedFiles(db: Db, id: string): Promise<MergedFile[]> {
+  const rows = await db
+    .selectFrom('patient as p')
+    .leftJoin('user_account as u', 'u.id', 'p.updated_by')
+    .selectAll('p')
+    .select('u.display_name as merged_by')
+    .where('p.merged_into_id', '=', id)
+    .where('p.deleted_at', 'is', null)
+    .orderBy('p.last_hlc')
+    .execute();
+  // A merged file cannot be edited, so its last change is the merge.
+  return rows.map((row) => ({
+    ...toFields(row),
+    mergedAt: row.updated_at,
+    mergedBy: row.merged_by,
+  }));
+}
+
 export async function getPatient(db: Db, id: string): Promise<PatientView> {
-  return toView(await patientRow(db, id));
+  const row = await openRow(db, id);
+  return { ...toFields(row), mergedFiles: await mergedFiles(db, id) };
 }
 
 /** Tombstoned rows count: their number stays taken. */
@@ -191,14 +227,14 @@ export async function updatePatient(
   baseVersion: number,
   input: PatientData,
 ): Promise<PatientView> {
-  const current = await patientRow(ctx.trx, id);
+  const current = await openRow(ctx.trx, id);
   if (current.version !== baseVersion) throw new PatientError('stale_version');
   if (!input.fileNumber) throw new PatientError('file_number_required');
   const next = { file_number: input.fileNumber, ...toColumns(input) };
   const changes = Object.fromEntries(
     Object.entries(next).filter(([name, value]) => current[name as keyof typeof next] !== value),
   ) as Partial<typeof next>;
-  if (Object.keys(changes).length === 0) return toView(current);
+  if (Object.keys(changes).length === 0) return getPatient(ctx.trx, id);
   if (changes.file_number && (await fileNumberTaken(ctx.trx, changes.file_number))) {
     throw new PatientError('file_number_taken');
   }
@@ -210,4 +246,68 @@ export async function updatePatient(
     .execute();
   await indexPatient(ctx.trx, id, next);
   return getPatient(ctx.trx, id);
+}
+
+/** Files that may be the same person as this one, for a merge. */
+export async function duplicatesOf(db: Db, id: string): Promise<PossibleDuplicate[]> {
+  return (await findPossibleDuplicates(db, await openRow(db, id))).filter((d) => d.id !== id);
+}
+
+async function setMergedInto(
+  ctx: WriteContext,
+  file: Selectable<PatientTable>,
+  mergedIntoId: string | null,
+): Promise<void> {
+  const changes = { merged_into_id: mergedIntoId };
+  const meta = await syncedUpdate(ctx, 'patient', file.id, file.version, changes);
+  await ctx.trx
+    .updateTable('patient')
+    .set({ ...changes, ...meta })
+    .where('id', '=', file.id)
+    .execute();
+}
+
+/**
+ * Merges a duplicate into the file that is kept (T3.10). Nothing is copied, moved or deleted: the
+ * records of both files are read together, and separateFile() undoes it. `versions` are those the
+ * user compared.
+ */
+export async function mergePatients(
+  ctx: WriteContext,
+  kept: { id: string; version: number },
+  duplicate: { id: string; version: number },
+): Promise<PatientView> {
+  if (kept.id === duplicate.id) throw new Error('a file cannot be merged into itself');
+  const target = await openRow(ctx.trx, kept.id);
+  const source = await openRow(ctx.trx, duplicate.id);
+  if (target.version !== kept.version || source.version !== duplicate.version) {
+    throw new PatientError('stale_version');
+  }
+  // One level only, so that separating a file always gives back exactly what was merged.
+  if ((await mergedFiles(ctx.trx, source.id)).length > 0) {
+    throw new PatientError('patient_has_merged_files');
+  }
+  await setMergedInto(ctx, source, target.id);
+  await unindexPatient(ctx.trx, source.id);
+  await indexPatient(ctx.trx, target.id, target);
+  return getPatient(ctx.trx, target.id);
+}
+
+/**
+ * Makes a merged file a file of its own again, with everything that was recorded in it. What was
+ * recorded since the merge stays with the file that was kept. Returns the kept file.
+ */
+export async function separateFile(
+  ctx: WriteContext,
+  id: string,
+  version: number,
+): Promise<PatientView> {
+  const file = await patientRow(ctx.trx, id);
+  if (!file.merged_into_id) throw new PatientError('patient_not_merged');
+  if (file.version !== version) throw new PatientError('stale_version');
+  const kept = await patientRow(ctx.trx, file.merged_into_id);
+  await setMergedInto(ctx, file, null);
+  await indexPatient(ctx.trx, file.id, file);
+  await indexPatient(ctx.trx, kept.id, kept);
+  return getPatient(ctx.trx, kept.id);
 }

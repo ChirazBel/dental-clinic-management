@@ -31,7 +31,9 @@ export class PatientError extends Error {
       | 'series_exhausted'
       | 'allergies_recorded'
       | 'allergy_exists'
-      | 'allergy_not_found',
+      | 'allergy_not_found'
+      | 'finding_not_found'
+      | 'finding_contradicts',
   ) {
     super(code);
     this.name = 'PatientError';

@@ -20,6 +20,7 @@ import { patientNames } from '../../lib/patient-display';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
+import { ChartCard, ChartPage } from './Chart';
 import { DocumentsCard, DocumentViewer } from './Documents';
 import { BirthDate, DETAILS, useDetail } from './fields';
 import {
@@ -63,6 +64,16 @@ export function PatientsPage() {
         <Route
           path=":id/medical"
           element={clinical ? <PatientFile view="medical" /> : <Navigate to="/patients" replace />}
+        />
+        <Route
+          path=":id/chart"
+          element={
+            can('clinical.chart.read') ? (
+              <PatientFile view="chart" />
+            ) : (
+              <Navigate to="/patients" replace />
+            )
+          }
         />
         <Route
           path=":id/documents/:documentId"
@@ -244,7 +255,7 @@ function NewPatient() {
   );
 }
 
-type FileView = 'file' | 'edit' | 'merge' | 'medical' | 'document';
+type FileView = 'file' | 'edit' | 'merge' | 'medical' | 'chart' | 'document';
 
 function PatientFile({ view = 'file' }: { view?: FileView }) {
   const { id } = useParams();
@@ -345,6 +356,8 @@ function ClinicalPatientFile({
       {view === 'file' && record.kind === 'ready' && (
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
       )}
+      {view === 'file' && can('clinical.chart.read') && <ChartCard patientId={patient.id} />}
+      {view === 'chart' && <ChartPage patient={patient} />}
       {view === 'file' && can('clinical.documents.read') && (
         <DocumentsCard patientId={patient.id} />
       )}

@@ -67,6 +67,9 @@ export const IPC_CHANNELS = {
   medicalSave: 'medical:save',
   allergyAdd: 'medical:allergy-add',
   allergyEnd: 'medical:allergy-end',
+  chartGet: 'chart:get',
+  chartRecord: 'chart:record',
+  chartEnd: 'chart:end',
 
   appointmentTypesList: 'appointment-types:list',
   appointmentTypesAdd: 'appointment-types:add',

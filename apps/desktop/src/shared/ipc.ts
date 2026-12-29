@@ -38,6 +38,7 @@ import type {
   PlannedSeasonView,
   SeasonInput,
 } from './opening';
+import type { FindingEndReason, FindingInput, FindingView } from './chart';
 import type { CallOutcome, ReminderList } from './reminders';
 import type { FreeSlot, WaitingInput, WaitingUpdateInput, WaitingView } from './waiting';
 import type {
@@ -680,6 +681,12 @@ export interface DcmBridge {
       version: number,
       reason: AllergyEndReason,
     ): Promise<IpcResult<MedicalRecordView>>;
+  };
+  /** Dental chart: clinical roles only. Each call returns every finding, ended ones included. */
+  chart: {
+    get(patientId: string): Promise<IpcResult<FindingView[]>>;
+    record(patientId: string, input: FindingInput): Promise<IpcResult<FindingView[]>>;
+    end(id: string, version: number, reason: FindingEndReason): Promise<IpcResult<FindingView[]>>;
   };
   /** Types of appointments: read by every user, changed by administrators. */
   appointmentTypes: {

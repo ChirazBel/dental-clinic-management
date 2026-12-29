@@ -71,6 +71,9 @@ describe('demonstration clinic', () => {
       expect(reminders.length).toBeGreaterThan(2);
       expect(reminders.some((r) => r.calls.length > 0)).toBe(true);
       expect(await listWaiting(db, now)).toHaveLength(3);
+      const findings = await db.selectFrom('tooth_condition').select('end_reason').execute();
+      expect(findings.length).toBeGreaterThan(20);
+      expect(findings.some((f) => f.end_reason === 'replaced')).toBe(true);
       const { id } = await db.selectFrom('document').select('id').executeTakeFirstOrThrow();
       expect((await readDocument(db, join(dir, DOCUMENTS_DIR), id)).bytes.length).toBeGreaterThan(
         0,

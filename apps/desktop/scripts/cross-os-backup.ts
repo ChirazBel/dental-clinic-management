@@ -29,6 +29,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fdi } from '@dcm/shared';
 import { BackupService } from '../src/main/backup/backup-service';
 import { verifyInstallation } from '../src/main/backup/installation';
 import { SEPARATE_DOCUMENTS_DIR } from '../src/main/backup/separate-documents';
@@ -43,6 +44,7 @@ import { addClosures, addSeason, getOpening } from '../src/main/services/opening
 import { listReminders, recordCall } from '../src/main/services/reminders';
 import { addWaiting, listWaiting } from '../src/main/services/waiting';
 import { verifyAuditChain } from '../src/main/services/audit';
+import { getChart, recordFinding } from '../src/main/services/chart';
 import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
@@ -129,6 +131,12 @@ async function create(outDir: string): Promise<void> {
         substance: 'Pénicilline',
         reaction: null,
         severity: 'severe',
+      });
+      await recordFinding(w, created.patient.id, {
+        tooth: fdi(16),
+        condition: 'caries',
+        surfaces: ['M', 'O'],
+        replaces: [],
       });
       const practitionerId = await createUser(w, {
         username: 'dentiste.test',
@@ -294,6 +302,9 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         const { allergyStatus, allergies } = await getMedicalRecord(local.db, found[0]!.id);
         if (allergyStatus !== 'recorded' || allergies[0]?.substance !== 'Pénicilline')
           fail(`${label}: the medical record differs`);
+        const [finding, ...more] = await getChart(local.db, found[0]!.id);
+        if (more.length > 0 || finding?.tooth !== 16 || finding.surfaces.join('') !== 'MO')
+          fail(`${label}: the dental chart differs`);
       }
       const day = { from: APPOINTMENT_DAY, to: APPOINTMENT_DAY };
       const [appointment, ...others] = await listAppointments(local.db, day);

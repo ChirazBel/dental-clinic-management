@@ -171,7 +171,9 @@
       "appointment_type_exists": "Un type de rendez-vous porte déjà ce nom.",
       "patient_merged": "Ce dossier a été fusionné avec un autre. Cherchez le patient dans la liste.",
       "patient_not_merged": "Ce dossier n'est plus fusionné.",
-      "patient_has_merged_files": "Ce dossier contient déjà un doublon fusionné. Gardez-le et fusionnez l'autre, ou séparez d'abord ses doublons."
+      "patient_has_merged_files": "Ce dossier contient déjà un doublon fusionné. Gardez-le et fusionnez l'autre, ou séparez d'abord ses doublons.",
+      "finding_not_found": "Constat introuvable.",
+      "finding_contradicts": "Ce constat contredit un constat en cours de cette dent. Vérifiez la dent et recommencez."
     }
   },
   "admin": {
@@ -1000,6 +1002,122 @@
       "hiv": "VIH (sida)",
       "anaesthesia_problem": "Incident lors d'une anesthésie"
     }
+  },
+  "chart": {
+    "title": "Schéma dentaire",
+    "open": "Ouvrir le schéma",
+    "backToFile": "Retour au dossier",
+    "description": "Vue du praticien, numérotation FDI. Choisissez une dent pour voir ou enregistrer ses constats.",
+    "empty": "Aucun constat enregistré.",
+    "keys": "Au clavier : flèches pour changer de dent, Entrée pour la choisir.",
+    "patientRight": "Droite du patient",
+    "patientLeft": "Gauche du patient",
+    "dentition": "Dents affichées",
+    "dentitions": {
+      "permanent": "Permanentes",
+      "mixed": "Denture mixte",
+      "primary": "Temporaires"
+    },
+    "day": "Voir le schéma au",
+    "dayHint": "Vide : aujourd'hui",
+    "dayInvalid": "Choisissez une date passée.",
+    "past": "Schéma tel qu'il était le {{date}}. Lecture seule.",
+    "backToToday": "Revenir à aujourd'hui",
+    "legend": "Légende",
+    "choose": "Choisissez une dent sur le schéma.",
+    "tooth": "Dent {{tooth}}",
+    "toothState": "Dent {{tooth}}, {{name}} : {{state}}",
+    "nothingRecorded": "aucun constat enregistré",
+    "separator": ", ",
+    "toothName": {
+      "permanent": "{{kind}} {{place}}",
+      "primary": "{{kind}} temporaire {{place}}"
+    },
+    "places": {
+      "upper_right": "supérieure droite",
+      "upper_left": "supérieure gauche",
+      "lower_right": "inférieure droite",
+      "lower_left": "inférieure gauche"
+    },
+    "kinds": {
+      "permanent": {
+        "1": "incisive centrale",
+        "2": "incisive latérale",
+        "3": "canine",
+        "4": "première prémolaire",
+        "5": "deuxième prémolaire",
+        "6": "première molaire",
+        "7": "deuxième molaire",
+        "8": "troisième molaire"
+      },
+      "primary": {
+        "1": "incisive centrale",
+        "2": "incisive latérale",
+        "3": "canine",
+        "4": "première molaire",
+        "5": "deuxième molaire"
+      }
+    },
+    "surfaces": {
+      "M": "mésiale",
+      "O": "occlusale",
+      "I": "incisive",
+      "D": "distale",
+      "B": "vestibulaire",
+      "L": "linguale",
+      "P": "palatine"
+    },
+    "conditions": {
+      "caries": "Carie",
+      "restoration": "Obturation",
+      "sealant": "Scellement de sillons",
+      "fracture": "Fracture",
+      "crown": "Couronne",
+      "root_canal": "Traitement canalaire",
+      "periapical_lesion": "Lésion périapicale",
+      "mobility_1": "Mobilité degré 1",
+      "mobility_2": "Mobilité degré 2",
+      "mobility_3": "Mobilité degré 3",
+      "impacted": "Dent incluse",
+      "root_remnant": "Racine résiduelle",
+      "missing": "Dent absente",
+      "implant": "Implant",
+      "bridge_pontic": "Élément intermédiaire de bridge"
+    },
+    "record": "Enregistrer un constat",
+    "condition": "Constat",
+    "chooseCondition": "Choisir…",
+    "surfacesRequired": "Faces concernées",
+    "surfacesOptional": "Faces concernées (facultatif)",
+    "replaces": "Constats remplacés par celui-ci",
+    "replacesHint": "Cochez par exemple la carie qui vient d'être soignée. Un constat remplacé reste dans l'historique.",
+    "mustClose": "(sera clos : incompatible avec le nouveau constat)",
+    "conditionRequired": "Choisissez un constat.",
+    "surfaceRequired": "Indiquez au moins une face.",
+    "recorded": "Constat enregistré.",
+    "close": "Clore",
+    "closeNamed": "Clore le constat : {{finding}}",
+    "closeQuestion": "Pourquoi clore ce constat ? Il restera dans l'historique.",
+    "closed": "Constat clos.",
+    "endReasons": {
+      "entered_in_error": "Enregistré par erreur",
+      "resolved": "N'est plus présent",
+      "replaced": "Remplacé par un autre constat"
+    },
+    "history": "Historique des constats",
+    "toothColumn": "Dent",
+    "recordedColumn": "Enregistré",
+    "closedColumn": "Clos",
+    "current": "En cours",
+    "summary_one": "{{count}} dent avec au moins un constat en cours.",
+    "summary_many": "{{count}} dents avec au moins un constat en cours.",
+    "summary_other": "{{count}} dents avec au moins un constat en cours.",
+    "hidden_one": "{{count}} constat concerne une dent qui n'est pas affichée.",
+    "hidden_many": "{{count}} constats concernent des dents qui ne sont pas affichées.",
+    "hidden_other": "{{count}} constats concernent des dents qui ne sont pas affichées.",
+    "showOlder_one": "Afficher {{count}} constat plus ancien",
+    "showOlder_many": "Afficher {{count}} constats plus anciens",
+    "showOlder_other": "Afficher {{count}} constats plus anciens"
   },
   "visits": {
     "title": "Rendez-vous et visites",

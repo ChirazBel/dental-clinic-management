@@ -17,6 +17,7 @@ import {
   type AppointmentStatusChange,
   type AppointmentView,
 } from '../../shared/appointments';
+import { FindingInputSchema } from '../../shared/chart';
 import { DocumentInputSchema } from '../../shared/documents';
 import { AllergyInputSchema, MedicalProfileInputSchema } from '../../shared/medical';
 import { ClosureInputSchema, OpeningHoursSchema, weekdayOf } from '../../shared/opening';
@@ -31,6 +32,7 @@ import {
   listAppointments,
   setAppointmentStatus,
 } from '../services/appointments';
+import { recordFinding } from '../services/chart';
 import { ensureClinic, markSetupComplete, saveClinicProfile } from '../services/clinic';
 import type { DeviceContext } from '../services/device';
 import { addDocument } from '../services/documents';
@@ -175,6 +177,16 @@ export async function fillDemoClinic(
     return ids;
   });
   await write(opened, dentist, (w) => fillMedicalRecords(w, patients));
+  const adults = await db
+    .selectFrom('patient')
+    .select('id')
+    .where('birth_date', '<', addDays(today, -20 * 365))
+    .orderBy('file_number')
+    .execute();
+  await fillCharts(
+    (day, fn) => write(instant(addDays(start, day), '12:00'), dentist, fn),
+    adults.map((p) => p.id),
+  );
 
   /** Books part of a day, one appointment after the other. */
   const book = async (w: WriteContext, date: string, share: number) => {
@@ -286,6 +298,39 @@ async function fillMedicalRecords(w: WriteContext, patients: string[]): Promise<
     });
     await saveMedicalProfile(w, id, null, answers);
   }
+}
+
+/** What a first examination finds in every other adult, and a treatment a few weeks later. */
+async function fillCharts(
+  on: <T>(day: number, fn: (w: WriteContext) => Promise<T>) => Promise<T>,
+  adults: string[],
+): Promise<void> {
+  const examined = adults.filter((_, i) => i % 2 === 0);
+  const finding = (tooth: number, condition: string, surfaces = '') =>
+    FindingInputSchema.parse({ tooth, condition, surfaces: [...surfaces], replaces: [] });
+  const caries = await on(0, async (w) => {
+    const found = [];
+    for (const [i, id] of examined.entries()) {
+      const teeth = [
+        finding(36, 'caries', 'MO'),
+        finding(14, 'restoration', 'OD'),
+        ...(i % 2 === 0 ? [finding(26, 'crown'), finding(26, 'root_canal')] : []),
+        ...(i % 3 === 0 ? [finding(46, 'missing'), finding(11, 'fracture', 'I')] : []),
+        ...(i % 4 === 0 ? [finding(48, 'impacted'), finding(31, 'mobility_1')] : []),
+      ];
+      const [first] = await recordFinding(w, id, teeth[0]!);
+      for (const next of teeth.slice(1)) await recordFinding(w, id, next);
+      found.push({ id, caries: first! });
+    }
+    return found;
+  });
+  await on(30, async (w) => {
+    for (const { id, caries: treated } of caries.filter((_, i) => i % 2 === 0)) {
+      const { version } = treated;
+      const filling = finding(36, 'restoration', 'MO');
+      await recordFinding(w, id, { ...filling, replaces: [{ id: treated.id, version }] });
+    }
+  });
 }
 
 async function addDemoDocuments(

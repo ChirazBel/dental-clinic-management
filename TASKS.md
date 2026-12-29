@@ -106,13 +106,14 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [ ] T3.14 P2 Restore: the re-keying, migration and last integrity check of the restored copy still run on the main thread (the check of the backup file itself no longer does). The window freezes for those seconds, while the user waits for the restore anyway
 
 ## Phase 4 — Dental records
-- [ ] T4.1 P0 Odontogram component (SVG, accessible, keyboard navigable; permanent/primary/mixed; surfaces)
-- [ ] T4.2 P0 Condition/procedure catalogues (fr/ar/en labels, CNAM mapping placeholder Q-B6)
-- [ ] T4.3 P0 Tooth condition history (supersession model) and historical view
+- [x] T4.1 P0 Dental chart (SVG, one button per tooth described in words, arrow keys; permanent, primary and mixed; faces). The teeth shown follow the age, and findings on other teeth are never left out unsaid. FDI numbers only for now (T4.8). Evidence: `lib/chart.test.ts`, `chart-ui.test.tsx`, E2E "charts the teeth of a patient, and keeps the history across a restart"
+- [ ] T4.2 P0 Condition/procedure catalogues (fr/ar/en labels, CNAM mapping placeholder Q-B6). The findings of the chart are a fixed list with labels in three languages (T4.1, Q-B21); what remains is the clinic's own findings (FR-DEN-3) and the procedures
+- [x] T4.3 P0 Findings on the teeth and their history (migration `0014_tooth_condition`): append-only, replaced or closed with a reason, chart of any past day. Findings that exclude each other cannot both be current. Evidence: `shared/chart.test.ts`, `services/chart.test.ts` (with the migration of an existing database), `backup/restore-service.test.ts`, `scripts/cross-os-backup.ts`, the same E2E test
 - [ ] T4.4 P0 Append-only clinical notes with amendments
 - [ ] T4.5 P0 Treatment plans (phases, alternatives, estimates, acceptance)
 - [ ] T4.6 P1 Clinical examination form
 - [ ] T4.7 P1 Procedure records linked to appointments and plan items
+- [ ] T4.8 P1 Tooth notation preference (FR-DEN-2): FDI, Universal or Palmer on the chart. The conversions exist in `@dcm/shared`; a column of `user_preference` and the setting are missing
 
 ## Phase 5 — Finance
 - [ ] T5.1 P0 Decide invoice numbering with accountant (Q-T3) and tax settings (Q-T1, Q-T2)

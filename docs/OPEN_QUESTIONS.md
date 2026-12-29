@@ -54,6 +54,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-B18 | Waiting list: are two priorities (normal, urgent) enough? When the clinic itself cancels an appointment, should the patient go back on the list automatically? **Provisional in the software since 2026-12-26 (T3.17): two priorities, and reception adds the patient again.** | Dentist |
 | Q-B19 | Which appointment types does the clinic use, with which usual durations and colours? A type is seen by reception and assistants next to the patient's name: may it name a treatment ("extraction"), or only general kinds ("care", "check-up")? See also Q-L6. **Answered 2026-12-27: types are entered by hand, so none is supplied; an administrator enters them (T3.13). Reception may see a type that names a treatment.** The legal side stays in Q-L6. | Dentist |
 | Q-B20 | Who may merge two files of the same patient: dentists only, or reception too? Merging joins the medical records, which reception does not see. **Provisional in the software since 2026-12-29 (T3.10): dentists only.** | Dentist |
+| Q-B21 | Dental chart: is the list of findings right and complete (caries, filling, fissure sealant, fracture, crown, root canal treatment, periapical lesion, mobility of three grades, impacted, retained root, missing, implant, bridge pontic)? Are the drawings those the dentist is used to? Should the material of a filling or crown be recorded? **Provisional in the software since 2026-12-29 (T4.1, T4.3).** | Dentist |
 
 ## Technical risks
 

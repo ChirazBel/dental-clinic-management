@@ -39,7 +39,9 @@ const VISITS = 10;
 export function NotesCard({ patientId }: { patientId: string }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const [loaded, reload] = useLoader(
+  // A write returns the new list. Were it reloaded instead, the previous note would stay on top
+  // for a moment after a save, and a correction could reach the wrong note.
+  const [loaded, , show] = useLoader(
     useCallback(() => call(window.dcm.notes.list(patientId)), [patientId]),
   );
   const [adding, setAdding] = useState(false);
@@ -72,16 +74,16 @@ export function NotesCard({ patientId }: { patientId: string }) {
             <NewNote
               patientId={patientId}
               onClose={() => setAdding(false)}
-              onSaved={() => {
+              onSaved={(saved) => {
                 setAdding(false);
-                reload();
+                show(saved);
               }}
             />
           )}
           {shown && shown.length > 0 && (
             <ul className="flex flex-col gap-3">
               {shown.map((note) => (
-                <NoteItem key={note.id} note={note} write={write} onChanged={reload} />
+                <NoteItem key={note.id} note={note} write={write} onChanged={show} />
               ))}
             </ul>
           )}
@@ -127,7 +129,7 @@ function NoteItem({
 }: {
   note: NoteView;
   write: boolean;
-  onChanged(): void;
+  onChanged(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
@@ -187,9 +189,9 @@ function NoteItem({
           noteId={note.id}
           label={t('notes.amendNamed', { date })}
           onClose={() => setAmending(false)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setAmending(false);
-            onChanged();
+            onChanged(saved);
           }}
         />
       )}
@@ -212,9 +214,9 @@ function TextForm({
   saved: string;
   children: ReactNode;
   /** Returns the message to show at the text, or sends it. */
-  save(body: string): string | null | Promise<unknown>;
+  save(body: string): string | Promise<NoteView[]>;
   onClose(): void;
-  onSaved(): void;
+  onSaved(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -232,9 +234,9 @@ function TextForm({
     if (typeof result === 'string') return setInvalid(result);
     setBusy(true);
     try {
-      await result;
+      const notes = await result;
       toast.success(saved);
-      onSaved();
+      onSaved(notes);
     } catch (e) {
       setError(errorMessage(t, e));
       setBusy(false);
@@ -281,7 +283,7 @@ function NewNote({
 }: {
   patientId: string;
   onClose(): void;
-  onSaved(): void;
+  onSaved(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const { can } = useSession();
@@ -358,7 +360,7 @@ function Amendment({
   noteId: string;
   label: string;
   onClose(): void;
-  onSaved(): void;
+  onSaved(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<AmendmentKind>('addition');

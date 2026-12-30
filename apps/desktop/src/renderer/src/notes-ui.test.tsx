@@ -107,8 +107,31 @@ describe('clinical notes', () => {
     await user.selectOptions(select, '');
     await user.click(form.getByRole('button', { name: 'Save' }));
     expect(bridge.notes.add).toHaveBeenCalledWith(ID, { body: 'Bilan', appointmentId: null });
-    await waitFor(() => expect(bridge.notes.list).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('form', { name: 'New note' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('form', { name: 'New note' })).not.toBeInTheDocument(),
+    );
+  });
+
+  // On a slower computer, a withdrawal sent just after a new note reached the note before it.
+  it('are up to date as soon as the form closes', async () => {
+    const { bridge, user } = await open([NOTE]);
+    const added = { ...NOTE, id: '01900000-0000-7000-8000-0000000000c3', body: 'Bilan' };
+    bridge.notes.add = vi.fn(() => ok([added, NOTE]));
+    bridge.notes.amend = vi.fn(() => ok([{ ...added, withdrawn: true }, NOTE]));
+    await user.click(await (await card()).findByRole('button', { name: 'New note' }));
+    // Any reload would be late.
+    bridge.notes.list = vi.fn(() => new Promise<never>(() => undefined));
+    await user.type(await screen.findByLabelText('Text'), 'Bilan');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument());
+    expect(screen.getAllByTestId('note')[0]).toHaveTextContent('Bilan');
+
+    await user.click(screen.getAllByRole('button', { name: /^Add to or correct/ })[0]!);
+    await user.type(screen.getByLabelText('Text'), 'Mauvais dossier');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument());
+    expect(bridge.notes.amend).toHaveBeenCalledWith(added.id, expect.anything());
+    expect(screen.getAllByTestId('note')[0]).toHaveTextContent('Note withdrawn');
   });
 
   it('keeps what was typed when saving fails', async () => {

@@ -35,7 +35,8 @@
         "GHSA-8282-h5g3-523j",
         "GHSA-844h-fxvq-x544",
         "GHSA-p4w4-63wp-74wq",
-        "GHSA-fv35-hr65-fh5c"
+        "GHSA-fv35-hr65-fh5c",
+        "GHSA-q375-c72j-q2hj"
       ],
       "dependencyRoots": ["apps/desktop:electron-builder"],
       "introducedBy": "electron-builder 26.18.1 > app-builder-lib (tar ^7); also @electron/rebuild > node-gyp, which never runs during packaging (npmRebuild: false)",

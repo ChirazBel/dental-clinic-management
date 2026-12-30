@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0015_clinical_note');
+  await expect(status).toContainText('0016_procedure_catalogue');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -439,6 +439,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'opening',
       'patients',
       'preferences',
+      'procedures',
       'recovery',
       'reminders',
       'restore',
@@ -794,6 +795,10 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
           >;
           chart: Record<'get' | 'record' | 'end', (...a: unknown[]) => Promise<unknown>>;
           notes: Record<'list' | 'add' | 'amend', (...a: unknown[]) => Promise<unknown>>;
+          procedures: Record<
+            'list' | 'add' | 'update' | 'remove',
+            (...a: unknown[]) => Promise<unknown>
+          >;
         };
       }
     ).dcm;
@@ -817,9 +822,14 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.notes.list('01900000-0000-7000-8000-000000000001'),
       await dcm.notes.add('01900000-0000-7000-8000-000000000001', {}),
       await dcm.notes.amend('01900000-0000-7000-8000-000000000001', {}),
+      // Procedures and fees: administrators only (T4.2).
+      await dcm.procedures.list(),
+      await dcm.procedures.add({}),
+      await dcm.procedures.update('01900000-0000-7000-8000-000000000001', 1, {}),
+      await dcm.procedures.remove('01900000-0000-7000-8000-000000000001', 1),
     ];
   });
-  expect(refused).toEqual(Array(16).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(20).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1716,6 +1726,64 @@ test('charts the teeth of a patient, and keeps the history across a restart', as
     path: `test-results/chart-ar-${process.platform}.png`,
     fullPage: true,
   });
+  await app.close();
+});
+
+test('keeps the procedures of the clinic and their fees, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.locator('a[href="#/administration"]').first().click();
+  let card = window.getByTestId('procedures');
+  const add = async (texts: Record<string, string>, category: string) => {
+    await card.getByRole('button', { name: 'Ajouter un acte' }).click();
+    const form = card.getByRole('form', { name: 'Ajouter un acte' });
+    for (const [label, value] of Object.entries(texts)) {
+      await form.getByLabel(label, { exact: true }).fill(value);
+    }
+    await form.getByLabel('Catégorie').selectOption(category);
+    if ('Code CNAM' in texts) {
+      await form.scrollIntoViewIfNeeded();
+      await card.screenshot({ path: `test-results/procedures-form-fr-${process.platform}.png` });
+    }
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(form).toHaveCount(0);
+  };
+  await add(
+    { 'Nom en français': 'Consultation inventée', 'Honoraires habituels': '40' },
+    'Consultation',
+  );
+  await add(
+    {
+      'Nom en français': 'Détartrage inventé',
+      'Nom en arabe': 'تنظيف تجريبي',
+      'Honoraires habituels': '62,5',
+      'Code du cabinet': 'D1',
+      'Code CNAM': 'TEST1',
+    },
+    'Prévention',
+  );
+  const scaling = card.getByRole('listitem').filter({ hasText: 'Détartrage inventé' });
+  await expect(scaling).toContainText(/62,500/);
+  await scaling.getByRole('button', { name: /^Modifier/ }).click();
+  await card.getByLabel('Honoraires habituels').fill('1 250,000');
+  await card.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(scaling).toContainText(/1.250,000/);
+  await card.getByRole('button', { name: "Retirer l'acte : Consultation inventée" }).click();
+  await expect(card.getByRole('listitem')).toHaveCount(1);
+  await app.close();
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/administration"]').first().click();
+  card = window.getByTestId('procedures');
+  await expect(card.getByRole('listitem')).toHaveCount(1);
+  await expect(card.getByRole('listitem')).toContainText('تنظيف تجريبي');
+  await expect(card.getByRole('listitem')).toContainText('D1');
+  await card.screenshot({ path: `test-results/procedures-ar-${process.platform}.png` });
   await app.close();
 });
 

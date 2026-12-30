@@ -49,6 +49,7 @@ export const ENTITY_REGISTRY = {
   reminder_call: { dataClass: 'administrative', policy: 'append-only' },
   clinical_note: { dataClass: 'clinical', policy: 'append-only' },
   tooth_condition: { dataClass: 'clinical', policy: 'manual-review' },
+  procedure_catalogue: { dataClass: 'reference', policy: 'field-merge' },
   treatment_plan: { dataClass: 'clinical', policy: 'manual-review' },
   treatment_plan_item: { dataClass: 'clinical', policy: 'manual-review' },
   procedure_record: { dataClass: 'clinical', policy: 'append-only' },

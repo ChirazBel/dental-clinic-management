@@ -176,7 +176,10 @@
       "finding_contradicts": "Ce constat contredit un constat en cours de cette dent. Vérifiez la dent et recommencez.",
       "note_not_found": "Note introuvable.",
       "note_withdrawn": "Cette note a été retirée ; elle ne peut plus être complétée.",
-      "visit_unavailable": "Cette visite n'est plus disponible. Choisissez-en une autre."
+      "visit_unavailable": "Cette visite n'est plus disponible. Choisissez-en une autre.",
+      "procedure_not_found": "Cet acte a déjà été retiré.",
+      "procedure_exists": "Un acte porte déjà ce nom.",
+      "procedure_code_exists": "Un acte a déjà ce code."
     }
   },
   "admin": {
@@ -505,7 +508,10 @@
     "dateFuture": "Cette date est dans le futur.",
     "hoursOrder": "Indiquez l'ouverture et la fermeture, dans l'ordre, par exemple 8:30 et 18:00. Une pause a un début et une fin.",
     "closureRange": "Le dernier jour doit suivre le premier, un an plus tard au maximum.",
-    "waitingWindow": "Le rendez-vous ne tient pas entre ces deux heures."
+    "waitingWindow": "Le rendez-vous ne tient pas entre ces deux heures.",
+    "procedureName": "Indiquez un nom en français ou en arabe.",
+    "amount": "Montant en dinars, par exemple 60 ou 62,500.",
+    "amountMax": "Montant trop élevé : 100 000 dinars au maximum."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -617,7 +623,8 @@
       "clinic_season": "Horaires d'une période",
       "waiting_list_entry": "Demande de rendez-vous (liste d'attente)",
       "reminder_call": "Appel (rappel de rendez-vous)",
-      "appointment_type": "Type de rendez-vous"
+      "appointment_type": "Type de rendez-vous",
+      "procedure_catalogue": "Acte du cabinet"
     },
     "operations": {
       "create": "création",
@@ -1505,5 +1512,45 @@
     "calls_one": "{{count}} appel en tout.",
     "calls_many": "{{count}} appels en tout.",
     "calls_other": "{{count}} appels en tout."
+  },
+  "procedures": {
+    "title": "Actes du cabinet",
+    "description": "Les actes que le cabinet pratique, avec leurs honoraires habituels. Ils serviront aux plans de traitement et aux factures.",
+    "empty": "Aucun acte pour le moment.",
+    "add": "Ajouter un acte",
+    "edit": "Modifier",
+    "editNamed": "Modifier l'acte : {{name}}",
+    "remove": "Retirer",
+    "removeNamed": "Retirer l'acte : {{name}}",
+    "saved": "Acte enregistré.",
+    "removed": "Acte retiré de la liste.",
+    "noFee": "Sans honoraires habituels",
+    "code": "Code {{code}}",
+    "cnam": "CNAM {{code}}",
+    "feeHint": "En dinars, par exemple 60 ou 62,500. Laissez vide si le montant varie.",
+    "feeRead": "Montant compris : {{amount}}",
+    "cnamHint": "Code de la nomenclature CNAM, si l'acte en a un.",
+    "codeHint": "Facultatif. Un code court propre au cabinet.",
+    "fields": {
+      "nameFr": "Nom en français",
+      "nameAr": "Nom en arabe",
+      "nameEn": "Nom en anglais (facultatif)",
+      "category": "Catégorie",
+      "code": "Code du cabinet",
+      "fee": "Honoraires habituels",
+      "cnamCode": "Code CNAM"
+    },
+    "categories": {
+      "consultation": "Consultation",
+      "imaging": "Radiologie",
+      "prevention": "Prévention",
+      "restorative": "Soins conservateurs",
+      "endodontics": "Endodontie",
+      "periodontics": "Parodontologie",
+      "surgery": "Chirurgie",
+      "prosthetics": "Prothèse",
+      "orthodontics": "Orthodontie",
+      "other": "Autre"
+    }
   }
 }

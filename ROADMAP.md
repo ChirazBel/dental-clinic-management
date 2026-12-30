@@ -59,6 +59,7 @@ Exit: clinic validation of reception workflow; search < 200 ms at 50 000 synthet
 Delivered:
 - **Dental chart** (T4.1, T4.3): permanent, primary and mixed dentition, findings on teeth and faces, append-only history and the chart of any past day.
 - **Clinical notes** (T4.4): append-only, with corrections and withdrawals beside the original.
+- **Procedures of the clinic** (T4.2): names, category, code, usual fee and CNAM code, entered by the clinic.
 
 Full scope:
 Odontogram (permanent/primary/mixed, surfaces), notation preference, condition and procedure catalogues, examinations, append-only clinical notes with amendments, treatment plans with phases/alternatives/estimates, procedure records, historical odontogram view.

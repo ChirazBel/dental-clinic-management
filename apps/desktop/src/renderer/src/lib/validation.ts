@@ -32,6 +32,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
   phone_too_short: 'validation.phoneTooShort',
   national_id_required: 'validation.required',
   national_id_type_required: 'validation.nationalIdType',
+  procedure_name_required: 'validation.procedureName',
   field_required: 'validation.required',
   medical_profile_empty: 'validation.medicalEmpty',
   cin_format: 'validation.cin',

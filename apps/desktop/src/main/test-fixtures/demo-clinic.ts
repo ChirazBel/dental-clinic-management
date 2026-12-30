@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { clinicDateKey } from '@dcm/i18n';
 import { addDays, ageInYears } from '@dcm/shared';
 import { AppointmentTypeInputSchema } from '../../shared/appointment-types';
+import { ProcedureInputSchema } from '../../shared/procedures';
 import {
   AppointmentInputSchema,
   minutesOfDay,
@@ -40,6 +41,7 @@ import { addAllergy, saveMedicalProfile } from '../services/medical';
 import { addNote, amendNote } from '../services/notes';
 import { addClosures, saveOpeningHours } from '../services/opening';
 import { createPatient } from '../services/patients';
+import { addProcedure } from '../services/procedures';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from '../services/recovery';
 import { listReminders, recordCall } from '../services/reminders';
 import type { WriteContext } from '../services/synced-write';
@@ -78,6 +80,18 @@ const TYPES = [
   { name: 'Soin', durationMinutes: 45, colour: 'orange' },
   { name: 'Urgence', durationMinutes: 30, colour: 'red' },
 ].map((type) => AppointmentTypeInputSchema.parse(type));
+
+/** Invented fees, for the demonstration only. */
+const PROCEDURES = [
+  { nameFr: 'Consultation', nameAr: 'فحص', category: 'consultation', feeMillimes: 40_000 },
+  { nameFr: 'Radio rétro-alvéolaire', category: 'imaging', feeMillimes: 15_000 },
+  { nameFr: 'Détartrage', nameAr: 'تنظيف الأسنان', category: 'prevention', feeMillimes: 62_500 },
+  { nameFr: 'Composite une face', category: 'restorative', code: 'C1', feeMillimes: 70_000 },
+  { nameFr: 'Traitement canalaire molaire', category: 'endodontics', feeMillimes: 160_000 },
+  { nameFr: 'Extraction simple', nameAr: 'قلع بسيط', category: 'surgery', feeMillimes: 50_000 },
+  { nameFr: 'Couronne céramique', category: 'prosthetics', feeMillimes: 450_000 },
+  { nameFr: 'Appareil amovible', category: 'prosthetics', feeMillimes: null },
+].map((procedure) => ProcedureInputSchema.parse(procedure));
 
 const timeAt = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -165,6 +179,7 @@ export async function fillDemoClinic(
       }),
     ]);
     for (const type of TYPES) await addAppointmentType(w, type);
+    for (const procedure of PROCEDURES) await addProcedure(w, procedure);
     return listAppointmentTypes(w.trx);
   });
 

@@ -52,6 +52,7 @@ import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
+import { ProcedureInputSchema } from '../shared/procedures';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   MergeInputSchema,
@@ -138,6 +139,12 @@ import {
   saveMedicalProfile,
 } from './services/medical';
 import { addNote, amendNote, listNotes } from './services/notes';
+import {
+  addProcedure,
+  listProcedures,
+  removeProcedure,
+  updateProcedure,
+} from './services/procedures';
 import { searchPatients } from './services/patient-search';
 import {
   createPatient,
@@ -525,6 +532,28 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
         await write(call, (w) => removeAppointmentType(w, id, version));
         return null;
       },
+    ),
+
+    // --- Procedures of the clinic (T4.2) ---------------------------------------------------------
+    [IPC_CHANNELS.proceduresList]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      none,
+      () => listProcedures(db),
+    ),
+    [IPC_CHANNELS.proceduresAdd]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([ProcedureInputSchema]),
+      (call, input) => write(call, (w) => addProcedure(w, input)),
+    ),
+    [IPC_CHANNELS.proceduresUpdate]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput, ProcedureInputSchema]),
+      (call, id, version, input) => write(call, (w) => updateProcedure(w, id, version, input)),
+    ),
+    [IPC_CHANNELS.proceduresRemove]: route(
+      { kind: 'permission', permission: 'admin.settings' },
+      z.tuple([IdInput, VersionInput]),
+      (call, id, version) => write(call, (w) => removeProcedure(w, id, version)),
     ),
 
     // --- Audit log (T2.10) and security overview (read-only) --------------------------------------

@@ -48,6 +48,7 @@ import { getChart, recordFinding } from '../src/main/services/chart';
 import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
+import { addNote, listNotes } from '../src/main/services/notes';
 import { searchPatients } from '../src/main/services/patient-search';
 import { createPatient } from '../src/main/services/patients';
 import {
@@ -100,6 +101,7 @@ const SEASON = {
   },
 };
 
+const CLINICAL_NOTE = 'Note inventée\nملاحظة';
 const WAITING_NOTE = 'Remarque inventée ملاحظة';
 
 /** Attached to a second invented patient. */
@@ -132,6 +134,7 @@ async function create(outDir: string): Promise<void> {
         reaction: null,
         severity: 'severe',
       });
+      await addNote(w, created.patient.id, { body: CLINICAL_NOTE, appointmentId: null });
       await recordFinding(w, created.patient.id, {
         tooth: fdi(16),
         condition: 'caries',
@@ -305,6 +308,9 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         const [finding, ...more] = await getChart(local.db, found[0]!.id);
         if (more.length > 0 || finding?.tooth !== 16 || finding.surfaces.join('') !== 'MO')
           fail(`${label}: the dental chart differs`);
+        const notes = await listNotes(local.db, found[0]!.id);
+        if (notes.length !== 1 || notes[0]!.body !== CLINICAL_NOTE)
+          fail(`${label}: the clinical notes differ`);
       }
       const day = { from: APPOINTMENT_DAY, to: APPOINTMENT_DAY };
       const [appointment, ...others] = await listAppointments(local.db, day);

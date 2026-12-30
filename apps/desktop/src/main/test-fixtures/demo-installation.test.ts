@@ -73,6 +73,9 @@ describe('demonstration clinic', () => {
       expect(await listWaiting(db, now)).toHaveLength(3);
       const findings = await db.selectFrom('tooth_condition').select('end_reason').execute();
       expect(findings.length).toBeGreaterThan(20);
+      const notes = await db.selectFrom('clinical_note').select('amendment_kind').execute();
+      expect(notes.length).toBeGreaterThan(3);
+      expect(notes.some((n) => n.amendment_kind === 'correction')).toBe(true);
       expect(findings.some((f) => f.end_reason === 'replaced')).toBe(true);
       const { id } = await db.selectFrom('document').select('id').executeTakeFirstOrThrow();
       expect((await readDocument(db, join(dir, DOCUMENTS_DIR), id)).bytes.length).toBeGreaterThan(

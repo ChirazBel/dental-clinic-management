@@ -30,6 +30,7 @@ import {
   useMedicalRecord,
 } from './MedicalRecord';
 import { MergedFilesCard, MergePage } from './MergeFiles';
+import { NotesCard } from './Notes';
 import { PatientForm } from './PatientForm';
 import { VisitsCard } from './Visits';
 
@@ -357,6 +358,7 @@ function ClinicalPatientFile({
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
       )}
       {view === 'file' && can('clinical.chart.read') && <ChartCard patientId={patient.id} />}
+      {view === 'file' && can('clinical.notes.read') && <NotesCard patientId={patient.id} />}
       {view === 'chart' && <ChartPage patient={patient} />}
       {view === 'file' && can('clinical.documents.read') && (
         <DocumentsCard patientId={patient.id} />

@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0014_tooth_condition');
+  await expect(status).toContainText('0015_clinical_note');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -435,6 +435,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'dataProtection',
       'documents',
       'medical',
+      'notes',
       'opening',
       'patients',
       'preferences',
@@ -792,6 +793,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             (...a: unknown[]) => Promise<unknown>
           >;
           chart: Record<'get' | 'record' | 'end', (...a: unknown[]) => Promise<unknown>>;
+          notes: Record<'list' | 'add' | 'amend', (...a: unknown[]) => Promise<unknown>>;
         };
       }
     ).dcm;
@@ -811,9 +813,13 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.chart.get('01900000-0000-7000-8000-000000000001'),
       await dcm.chart.record('01900000-0000-7000-8000-000000000001', {}),
       await dcm.chart.end('01900000-0000-7000-8000-000000000001', 1, 'resolved'),
+      // Clinical notes: clinical roles only (T4.4).
+      await dcm.notes.list('01900000-0000-7000-8000-000000000001'),
+      await dcm.notes.add('01900000-0000-7000-8000-000000000001', {}),
+      await dcm.notes.amend('01900000-0000-7000-8000-000000000001', {}),
     ];
   });
-  expect(refused).toEqual(Array(13).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(16).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1710,6 +1716,65 @@ test('charts the teeth of a patient, and keeps the history across a restart', as
     path: `test-results/chart-ar-${process.platform}.png`,
     fullPage: true,
   });
+  await app.close();
+});
+
+test('writes clinical notes and corrects them without erasing, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+
+  const add = async (text: string) => {
+    await window.getByRole('button', { name: 'Nouvelle note' }).click();
+    const form = window.getByRole('form', { name: 'Nouvelle note' });
+    await form.getByLabel('Texte').fill(text);
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(form).toHaveCount(0);
+  };
+  const amend = async (kind: string, field: string, text: string) => {
+    await window.getByTestId('note').first().getByRole('button').click();
+    const form = window.getByRole('form', { name: /^Compléter ou corriger/ });
+    await form.getByRole('radio', { name: kind }).check();
+    await form.getByLabel(field).fill(text);
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(form).toHaveCount(0);
+  };
+  const first = window.getByTestId('note').first();
+  await add('Note confidentielle inventée\nDent 16');
+  await amend('Correction', 'Texte', 'Il s’agit de la dent 26');
+  await expect(first).toContainText('Dent 16');
+  await expect(first).toContainText('Il s’agit de la dent 26');
+  await window.getByTestId('notes').scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/notes-fr-${process.platform}.png` });
+  await add('Écrite dans le mauvais dossier');
+  await amend('Retrait de la note', 'Motif du retrait', 'Mauvais dossier');
+  await expect(first).toContainText('Note retirée');
+  await expect(first.getByText('Écrite dans le mauvais dossier')).toBeHidden();
+  await app.close();
+
+  // Clinical text is nowhere on the disk in clear.
+  for (const file of readdirSync(dataDir).filter((name) => name.startsWith('clinic.db'))) {
+    expect(readFileSync(join(dataDir, file)).includes('confidentielle')).toBe(false);
+  }
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Ben Exemple Zoé' }).click();
+  await expect(window.getByTestId('note')).toHaveCount(2);
+  await expect(window.getByTestId('note').last()).toContainText('تصحيح');
+  await window.getByTestId('note').first().getByText('عرض النص المسحوب').click();
+  await expect(window.getByText('Écrite dans le mauvais dossier')).toBeVisible();
+  await window.getByTestId('notes').scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/notes-ar-${process.platform}.png` });
   await app.close();
 });
 

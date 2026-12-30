@@ -123,6 +123,11 @@ const bridge: DcmBridge = {
     record: (patientId, input) => ipcRenderer.invoke(C.chartRecord, patientId, input),
     end: (id, version, reason) => ipcRenderer.invoke(C.chartEnd, id, version, reason),
   },
+  notes: {
+    list: (patientId) => ipcRenderer.invoke(C.notesList, patientId),
+    add: (patientId, input) => ipcRenderer.invoke(C.notesAdd, patientId, input),
+    amend: (noteId, input) => ipcRenderer.invoke(C.notesAmend, noteId, input),
+  },
   appointmentTypes: {
     list: () => ipcRenderer.invoke(C.appointmentTypesList),
     add: (input) => ipcRenderer.invoke(C.appointmentTypesAdd, input),

@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: clinical notes
+- **Clinical notes** on the patient file, with author and time, optionally about a visit. A saved note is never changed: it is completed, corrected or withdrawn beside the original.
+- Dentists and assistants only; reception sees none of it. Assistants can write if the clinic allows it.
+- Database migration `0015_clinical_note`. Older backups are migrated when restored.
+
 ### Added — Phase 4: dental chart
 - **Dental chart** on the patient file: permanent, primary or mixed dentition, with the mouse or the keyboard. Findings are told apart by shape as well as colour, and each tooth is described in words.
 - **Findings** on a tooth or its faces: caries, filling, crown, root canal treatment, missing tooth, implant and others (provisional list, Q-B21). A finding is replaced or closed with a reason, never changed or deleted.

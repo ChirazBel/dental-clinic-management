@@ -230,6 +230,18 @@ Two computers working offline may add the same patient twice, or book the same r
 - The chart of a past day is the findings recorded by the end of that day in Tunis and not ended by then. Mistakes withdrawn later are part of it: it shows what the clinic knew.
 - Findings that exclude each other (a crown on a missing tooth) are refused by the service on one computer, not by the database: two computers working offline may record both, and both must be kept for review (Phase 6).
 
+## 2n. Implemented tables (migration `0015_clinical_note`, Phase 4)
+
+### `clinical_note` ⇄ (append-only)
+
+`id, patient_id, appointment_id, body, amends_note_id, amendment_kind` and the sync columns (§1).
+
+- A row is a note, or an amendment of one: `addition`, `correction` or `withdrawal`. Both amendment columns are set together (CHECK). An amendment points at the note itself, never at another amendment, so amendments written on two offline computers are both kept.
+- No row is changed or deleted (triggers). The author is `created_by` and the date `created_at`: this is attribution to the logged-in user, not an electronic signature in the legal sense (Q-L7).
+- An amendment has the `patient_id` of its note, also when it is written from the file that note was merged into, so separating two files keeps them together.
+- `appointment_id`: a visit of the same patient that was not cancelled or missed when the note was written (checked by the service). `body`: 1 to 5000 characters.
+- A withdrawal is final: the service refuses any further amendment. The text stays readable.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -245,7 +257,7 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 - `tooth_condition`: implemented, see §2m.
 - `condition_catalogue`, `procedure_catalogue` ⇄: `code, category, default_fee_millimes, cnam_code NULL, name keys (fr/ar/en), active`.
 - `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
-- `clinical_note` ⇄ (append-only): `id, patient_id, appointment_id, body, author_id, signed_at, amends_note_id NULL`. Amendments are new notes referencing the original.
+- `clinical_note`: implemented, see §2n.
 - `treatment_plan` ⇄ (manual-review): `id, patient_id, title, status (draft/proposed/accepted/in_progress/completed/abandoned), accepted_at, accepted_by_patient (signature document id)`.
 - `treatment_plan_item` ⇄: `id, plan_id, phase, tooth_fdi NULL, surfaces, procedure_code, fee_millimes, status, alternative_group`.
 - `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_code, performed_by, performed_at, fee_millimes, notes`.

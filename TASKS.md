@@ -109,11 +109,12 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T4.1 P0 Dental chart (SVG, one button per tooth described in words, arrow keys; permanent, primary and mixed; faces). The teeth shown follow the age, and findings on other teeth are never left out unsaid. FDI numbers only for now (T4.8). Evidence: `lib/chart.test.ts`, `chart-ui.test.tsx`, E2E "charts the teeth of a patient, and keeps the history across a restart"
 - [ ] T4.2 P0 Condition/procedure catalogues (fr/ar/en labels, CNAM mapping placeholder Q-B6). The findings of the chart are a fixed list with labels in three languages (T4.1, Q-B21); what remains is the clinic's own findings (FR-DEN-3) and the procedures
 - [x] T4.3 P0 Findings on the teeth and their history (migration `0014_tooth_condition`): append-only, replaced or closed with a reason, chart of any past day. Findings that exclude each other cannot both be current. Evidence: `shared/chart.test.ts`, `services/chart.test.ts` (with the migration of an existing database), `backup/restore-service.test.ts`, `scripts/cross-os-backup.ts`, the same E2E test
-- [ ] T4.4 P0 Append-only clinical notes with amendments
+- [x] T4.4 P0 Clinical notes (FR-DEN-7, migration `0015_clinical_note`): append-only, under the name of the logged-in user, optionally about a visit. A note is completed, corrected or withdrawn by a new record beside it. A legal signature waits for Q-L7. Evidence: `shared/notes.test.ts`, `services/notes.test.ts` (with the migration of an existing database), `notes-ui.test.tsx`, `ipc-authorization.test.ts`, `backup/restore-service.test.ts`, `scripts/cross-os-backup.ts`, E2E "writes clinical notes and corrects them without erasing, across a restart"
 - [ ] T4.5 P0 Treatment plans (phases, alternatives, estimates, acceptance)
 - [ ] T4.6 P1 Clinical examination form
 - [ ] T4.7 P1 Procedure records linked to appointments and plan items
 - [ ] T4.8 P1 Tooth notation preference (FR-DEN-2): FDI, Universal or Palmer on the chart. The conversions exist in `@dcm/shared`; a column of `user_preference` and the setting are missing
+- [ ] T4.9 P1 Keep a clinical note that is being written when the session locks: today the text is lost, as in every form. The draft must stay encrypted, belong to its author, and never be shown behind the lock screen
 
 ## Phase 5 — Finance
 - [ ] T5.1 P0 Decide invoice numbering with accountant (Q-T3) and tax settings (Q-T1, Q-T2)

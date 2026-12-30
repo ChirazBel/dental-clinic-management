@@ -70,6 +70,9 @@ export const IPC_CHANNELS = {
   chartGet: 'chart:get',
   chartRecord: 'chart:record',
   chartEnd: 'chart:end',
+  notesList: 'notes:list',
+  notesAdd: 'notes:add',
+  notesAmend: 'notes:amend',
 
   appointmentTypesList: 'appointment-types:list',
   appointmentTypesAdd: 'appointment-types:add',

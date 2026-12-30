@@ -36,7 +36,13 @@ export class PatientError extends Error {
       | 'finding_contradicts'
       | 'note_not_found'
       | 'note_withdrawn'
-      | 'visit_unavailable',
+      | 'visit_unavailable'
+      | 'plan_not_found'
+      | 'plan_not_draft'
+      | 'plan_incomplete'
+      | 'plan_option_accepted'
+      | 'procedure_unavailable'
+      | 'status_not_allowed',
   ) {
     super(code);
     this.name = 'PatientError';

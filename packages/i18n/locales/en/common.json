@@ -179,7 +179,12 @@
       "visit_unavailable": "This visit is no longer available. Choose another one.",
       "procedure_not_found": "This procedure has already been removed.",
       "procedure_exists": "A procedure already has this name.",
-      "procedure_code_exists": "A procedure already has this code."
+      "procedure_code_exists": "A procedure already has this code.",
+      "plan_not_found": "Treatment plan not found.",
+      "plan_not_draft": "This plan can no longer be changed. Propose another option.",
+      "plan_incomplete": "This plan is empty or a fee is still to be decided. Complete it before recording the acceptance.",
+      "procedure_unavailable": "A procedure is no longer in the clinic's list. Remove it and choose another.",
+      "plan_option_accepted": "Another option of this plan is already accepted. Stop or complete it first."
     }
   },
   "admin": {
@@ -1497,6 +1502,72 @@
     },
     "calls_one": "{{count}} call in all.",
     "calls_other": "{{count}} calls in all."
+  },
+  "plans": {
+    "title": "Treatment plans",
+    "description": "What is proposed to the patient, phase by phase, with the fee of each procedure. The total is an estimate, not a signed quote.",
+    "empty": "No treatment plan.",
+    "open": "Open the plans",
+    "underWay": "Accepted plan:",
+    "add": "New plan",
+    "addOption": "Propose another option",
+    "addOptionNamed": "Propose another option than: {{title}}",
+    "editNamed": "Edit the plan: {{title}}",
+    "saved": "Plan saved.",
+    "statusSaved": "Status of the plan saved.",
+    "written": "Written on {{date}}",
+    "acceptedOn": "Accepted by the patient on {{date}}, for {{amount}}.",
+    "statusOn": {
+      "declined": "Declined on {{date}}.",
+      "completed": "Completed on {{date}}.",
+      "stopped": "Stopped on {{date}}."
+    },
+    "statuses": {
+      "draft": "Draft",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "completed": "Completed",
+      "stopped": "Stopped"
+    },
+    "moves": {
+      "accepted": "The patient accepts",
+      "declined": "Not chosen",
+      "completed": "Treatment completed",
+      "stopped": "Treatment stopped",
+      "reopen": "Reopen the plan"
+    },
+    "acceptTitle": "Record that the patient accepts?",
+    "acceptHint": "The plan can no longer be changed. Its total of {{amount}} is kept with today's date. For a change, propose another option.",
+    "acceptOthers": "The other options that are still drafts will be marked as declined.",
+    "acceptConfirm": "Record acceptance",
+    "phase": "Phase {{phase}}",
+    "total": "Estimated total",
+    "noItems": "No procedure in this plan.",
+    "noFee": "Fee to be decided",
+    "onTooth": "Tooth {{tooth}}, {{name}}",
+    "titleHint": "For example \"Option A: bridge\".",
+    "noProcedures": "The clinic's list of procedures is empty. An administrator fills it in under Administration.",
+    "chooseProcedure": "Choose a procedure",
+    "addItem": "Add to the plan",
+    "removeItem": "Remove",
+    "removeItemNamed": "Remove from the plan: {{name}}",
+    "noTooth": "No particular tooth",
+    "permanentTeeth": "Permanent teeth",
+    "primaryTeeth": "Primary teeth",
+    "fields": {
+      "title": "Title of the plan",
+      "procedure": "Procedure",
+      "phase": "Phase",
+      "tooth": "Tooth",
+      "fee": "Fee",
+      "surfaces": "Surfaces (optional)"
+    },
+    "summary_one": "{{count}} plan.",
+    "summary_other": "{{count}} plans.",
+    "options_one": "{{count}} option",
+    "options_other": "{{count}} options to choose from",
+    "undecided_one": "{{count}} procedure has no fee yet: the total is incomplete and the plan cannot be accepted.",
+    "undecided_other": "{{count}} procedures have no fee yet: the total is incomplete and the plan cannot be accepted."
   },
   "procedures": {
     "title": "Clinic procedures",

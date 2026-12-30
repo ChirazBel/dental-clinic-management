@@ -128,6 +128,14 @@ const bridge: DcmBridge = {
     add: (patientId, input) => ipcRenderer.invoke(C.notesAdd, patientId, input),
     amend: (noteId, input) => ipcRenderer.invoke(C.notesAmend, noteId, input),
   },
+  plans: {
+    procedures: () => ipcRenderer.invoke(C.plansProcedures),
+    list: (patientId) => ipcRenderer.invoke(C.plansList, patientId),
+    create: (patientId, input, optionOf) =>
+      ipcRenderer.invoke(C.plansCreate, patientId, input, optionOf),
+    update: (id, version, input) => ipcRenderer.invoke(C.plansUpdate, id, version, input),
+    setStatus: (id, version, status) => ipcRenderer.invoke(C.plansSetStatus, id, version, status),
+  },
   procedures: {
     list: () => ipcRenderer.invoke(C.proceduresList),
     add: (input) => ipcRenderer.invoke(C.proceduresAdd, input),

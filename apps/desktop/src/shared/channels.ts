@@ -74,6 +74,11 @@ export const IPC_CHANNELS = {
   notesAdd: 'notes:add',
   notesAmend: 'notes:amend',
 
+  plansProcedures: 'plans:procedures',
+  plansList: 'plans:list',
+  plansCreate: 'plans:create',
+  plansUpdate: 'plans:update',
+  plansSetStatus: 'plans:set-status',
   proceduresList: 'procedures:list',
   proceduresAdd: 'procedures:add',
   proceduresUpdate: 'procedures:update',

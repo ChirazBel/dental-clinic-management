@@ -248,9 +248,21 @@ Two computers working offline may add the same patient twice, or book the same r
 |---|---|---|---|
 | `procedure_catalogue` | ⇄ field-merge | `id`, `name_fr`, `name_ar`, `name_en`, `category`, `code`, `default_fee_millimes`, `cnam_code` | CHECK: a French or an Arabic name, known categories, a whole number of millimes from 0 to 100 000 dinars. Removing one sets `deleted_at` (a `delete` event) |
 
-- `default_fee_millimes` null: no usual fee; 0: free. It is a default only: plans and procedure records will copy the fee, so that changing it never changes a past amount.
+- `default_fee_millimes` null: no usual fee; 0: free. It is a default only: plans copy the fee, and procedure records will too, so that changing it never changes a past amount.
 - `cnam_code` is kept as the clinic typed it, without a check against the nomenclature (Q-B6).
 - The service refuses a name or code already used. Two computers working offline may still add the same one: the database keeps both, and one can be removed.
+
+## 2p. Implemented tables (migration `0017_treatment_plan`, Phase 4)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `treatment_plan` | ⇄ manual-review | `id`, `patient_id`, `title`, `option_group_id`, `content_revision`, `status`, `status_at`, `status_by`, `accepted_at`, `accepted_total_millimes` | CHECK: known statuses (`draft`, `accepted`, `declined`, `completed`, `stopped`), and an acceptance exactly for `accepted`, `completed` and `stopped`. Triggers: the acceptance is written once, the patient and the group never change, no row is deleted |
+| `treatment_plan_item` | ⇄ manual-review | `id`, `plan_id`, `procedure_id`, `name_fr`, `name_ar`, `name_en`, `phase`, `position`, `tooth_fdi`, `surfaces`, `fee_millimes` | CHECK: phase 1 to 9, FDI teeth, faces only with a tooth, whole millimes from 0 to 100 000 dinars. Triggers: the plan, the procedure and its names never change, no row is deleted. Removing an item sets `deleted_at` |
+
+- `option_group_id`: the id of the first plan of the group. Plans of one group are options for the same need. The service accepts one at a time and declines the drafts of the group with it.
+- `fee_millimes` null: not decided yet. Such a plan cannot be accepted. The names and the fee are copies: changing or removing the procedure never changes a plan.
+- `content_revision` grows with every save, so that each save is also a change of the plan row. Two computers that change the items of one plan offline, or accept it while the other changes it, then conflict on that row and go to manual review (Phase 6).
+- `plan_id` and `procedure_id` have no foreign key: an item may be received before them. Only the service refuses to change the items of an accepted plan, for the same reason.
 
 ## 3. Planned schema (by phase)
 
@@ -268,8 +280,7 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 - `procedure_catalogue`: implemented, see §2o. There is no `condition_catalogue`: the findings are a fixed list (Q-B21).
 - `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
 - `clinical_note`: implemented, see §2n.
-- `treatment_plan` ⇄ (manual-review): `id, patient_id, title, status (draft/proposed/accepted/in_progress/completed/abandoned), accepted_at, accepted_by_patient (signature document id)`.
-- `treatment_plan_item` ⇄: `id, plan_id, phase, tooth_fdi NULL, surfaces, procedure_id, fee_millimes, status, alternative_group`.
+- `treatment_plan` and `treatment_plan_item`: implemented, see §2p. What was done for an item will be a `procedure_record` (T4.7), and a signed quote a document (Q-L11).
 - `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_id, performed_by, performed_at, fee_millimes, notes`.
 
 ### Phase 5 — finance

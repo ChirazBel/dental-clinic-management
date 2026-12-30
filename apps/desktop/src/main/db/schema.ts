@@ -16,6 +16,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
+import type { PlanStatus } from '../../shared/plans';
 import type { ProcedureCategory } from '../../shared/procedures';
 import type { ToothCondition } from '../../shared/chart';
 import type { AmendmentKind } from '../../shared/notes';
@@ -350,6 +351,37 @@ export interface ClinicalNoteTable extends SyncColumns {
   amendment_kind: AmendmentKind | null;
 }
 
+/** What is proposed to a patient. Only a draft can change (services/plans.ts). */
+export interface TreatmentPlanTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  title: string;
+  /** The id of the first of the options. */
+  option_group_id: string;
+  /** Grows with every save of the plan or of its items. */
+  content_revision: number;
+  status: PlanStatus;
+  status_at: string | null;
+  status_by: string | null;
+  accepted_at: string | null;
+  accepted_total_millimes: number | null;
+}
+
+export interface TreatmentPlanItemTable extends SyncColumns {
+  id: string;
+  plan_id: string;
+  procedure_id: string;
+  /** Copied from the procedure when the item is added. */
+  name_fr: string | null;
+  name_ar: string | null;
+  name_en: string | null;
+  phase: number;
+  position: number;
+  tooth_fdi: number | null;
+  surfaces: string | null;
+  fee_millimes: number | null;
+}
+
 /** Procedures of the clinic. A removed one stays, marked as deleted. */
 export interface ProcedureCatalogueTable extends SyncColumns {
   id: string;
@@ -476,6 +508,8 @@ export interface Database {
   allergy: AllergyTable;
   tooth_condition: ToothConditionTable;
   clinical_note: ClinicalNoteTable;
+  treatment_plan: TreatmentPlanTable;
+  treatment_plan_item: TreatmentPlanItemTable;
   procedure_catalogue: ProcedureCatalogueTable;
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;

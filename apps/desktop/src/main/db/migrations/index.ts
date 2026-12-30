@@ -15,6 +15,7 @@ import { migration0013PatientMerge } from './0013_patient_merge';
 import { migration0014ToothCondition } from './0014_tooth_condition';
 import { migration0015ClinicalNote } from './0015_clinical_note';
 import { migration0016ProcedureCatalogue } from './0016_procedure_catalogue';
+import { migration0017TreatmentPlan } from './0017_treatment_plan';
 
 /**
  * Ordered list of migrations. Names sort lexicographically in application order.
@@ -38,6 +39,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '0014_tooth_condition': migration0014ToothCondition,
   '0015_clinical_note': migration0015ClinicalNote,
   '0016_procedure_catalogue': migration0016ProcedureCatalogue,
+  '0017_treatment_plan': migration0017TreatmentPlan,
 };
 
 export const LATEST_SCHEMA_VERSION = Object.keys(MIGRATIONS).sort().at(-1)!;

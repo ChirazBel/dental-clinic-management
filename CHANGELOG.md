@@ -4,6 +4,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: treatment plans
+- **Treatment plans** on the patient file: procedures from the clinic's list, phase by phase, each with its fee and, if useful, a tooth and its surfaces. The estimated total is shown in dinars and says when a fee is still to be decided.
+- **Other options** of the same plan side by side. Recording that the patient accepts one declines the others that are still drafts.
+- **An accepted plan can no longer be changed.** Its total and date are kept, also when the treatment is completed or stopped. Changing the clinic's fees or procedures never changes a plan.
+- Dentists write plans, assistants read them, reception sees none of it.
+- Database migration `0017_treatment_plan`. Older backups are migrated when restored.
+
 ### Added — Phase 4: procedures of the clinic
 - **Clinic procedures** in the administration page: names in French, Arabic and English, category, the clinic's own code, usual fee and CNAM code. The clinic fills the list; the application proposes no procedure and no fee.
 - A fee is typed in dinars and shown as it was understood, so that "1.500" is not mistaken for 1500 dinars. An empty fee means that it varies, which is not the same as free.

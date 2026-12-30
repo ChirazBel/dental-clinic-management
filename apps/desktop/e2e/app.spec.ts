@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0016_procedure_catalogue');
+  await expect(status).toContainText('0017_treatment_plan');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -438,6 +438,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'notes',
       'opening',
       'patients',
+      'plans',
       'preferences',
       'procedures',
       'recovery',
@@ -795,6 +796,10 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
           >;
           chart: Record<'get' | 'record' | 'end', (...a: unknown[]) => Promise<unknown>>;
           notes: Record<'list' | 'add' | 'amend', (...a: unknown[]) => Promise<unknown>>;
+          plans: Record<
+            'procedures' | 'list' | 'create' | 'update' | 'setStatus',
+            (...a: unknown[]) => Promise<unknown>
+          >;
           procedures: Record<
             'list' | 'add' | 'update' | 'remove',
             (...a: unknown[]) => Promise<unknown>
@@ -822,6 +827,12 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.notes.list('01900000-0000-7000-8000-000000000001'),
       await dcm.notes.add('01900000-0000-7000-8000-000000000001', {}),
       await dcm.notes.amend('01900000-0000-7000-8000-000000000001', {}),
+      // Treatment plans: clinical roles only (T4.5).
+      await dcm.plans.procedures(),
+      await dcm.plans.list('01900000-0000-7000-8000-000000000001'),
+      await dcm.plans.create('01900000-0000-7000-8000-000000000001', {}, null),
+      await dcm.plans.update('01900000-0000-7000-8000-000000000001', 1, {}),
+      await dcm.plans.setStatus('01900000-0000-7000-8000-000000000001', 1, 'accepted'),
       // Procedures and fees: administrators only (T4.2).
       await dcm.procedures.list(),
       await dcm.procedures.add({}),
@@ -829,7 +840,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.procedures.remove('01900000-0000-7000-8000-000000000001', 1),
     ];
   });
-  expect(refused).toEqual(Array(20).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(25).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1784,6 +1795,96 @@ test('keeps the procedures of the clinic and their fees, across a restart', asyn
   await expect(card.getByRole('listitem')).toContainText('تنظيف تجريبي');
   await expect(card.getByRole('listitem')).toContainText('D1');
   await card.screenshot({ path: `test-results/procedures-ar-${process.platform}.png` });
+  await app.close();
+});
+
+test('proposes two options of a treatment plan and records the choice, across a restart', async () => {
+  let app = await launch(dataDir);
+  let window = await visibleWindow(app);
+  await completeSetup(window);
+  await window.locator('a[href="#/administration"]').first().click();
+  const procedures = window.getByTestId('procedures');
+  for (const [french, arabic, fee] of [
+    ['Couronne inventée', 'تاج تجريبي', '450'],
+    ['Soin inventé', 'علاج تجريبي', '62,5'],
+  ] as const) {
+    await procedures.getByRole('button', { name: 'Ajouter un acte' }).click();
+    const form = procedures.getByRole('form', { name: 'Ajouter un acte' });
+    await form.getByLabel('Nom en français').fill(french);
+    await form.getByLabel('Nom en arabe').fill(arabic);
+    await form.getByLabel('Honoraires habituels').fill(fee);
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(form).toHaveCount(0);
+  }
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Nouveau patient' }).click();
+  await window.getByLabel('Nom', { exact: true }).fill('Ben Exemple');
+  await window.getByLabel('Prénom', { exact: true }).fill('Zoé');
+  await window.getByRole('button', { name: 'Enregistrer le patient' }).click();
+  await window.getByRole('link', { name: 'Ouvrir les plans' }).click();
+  await expect(window.getByTestId('allergy-banner')).toBeVisible();
+
+  await window.getByRole('button', { name: 'Nouveau plan' }).click();
+  let form = window.getByRole('form');
+  const add = async (procedure: string) => {
+    await form.getByLabel('Acte', { exact: true }).selectOption(procedure);
+    await form.getByRole('button', { name: 'Ajouter au plan' }).click();
+  };
+  await form.getByLabel('Titre du plan').fill('Option A : couronne');
+  await add('Soin inventé');
+  await add('Couronne inventée');
+  const care = form.getByRole('group', { name: 'Soin inventé' });
+  await care.getByLabel('Dent', { exact: true }).selectOption('16');
+  await care.getByLabel('mésiale').check();
+  const crown = form.getByRole('group', { name: 'Couronne inventée' });
+  await crown.getByLabel('Étape').selectOption('2');
+  await crown.getByLabel('Dent', { exact: true }).selectOption('16');
+  await crown.getByLabel('Honoraires').fill('400');
+  await expect(form.getByTestId('form-total')).toHaveText(/462,500/);
+  await window.screenshot({
+    path: `test-results/plan-form-fr-${process.platform}.png`,
+    fullPage: true,
+  });
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  const plan = (name: string) => window.getByRole('group', { name, exact: true });
+  await expect(plan('Option A : couronne').getByTestId('plan-total')).toHaveText(/462,500/);
+
+  // The other option starts as a copy.
+  await window.getByRole('button', { name: /^Proposer une autre option/ }).click();
+  form = window.getByRole('form');
+  await form.getByLabel('Titre du plan').fill('Option B : soin seul');
+  await form.getByRole('button', { name: 'Retirer du plan : Couronne inventée' }).click();
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(window.getByTestId('plan')).toHaveCount(2);
+
+  await plan('Option A : couronne').getByRole('button', { name: 'Le patient accepte' }).click();
+  await window.getByRole('button', { name: "Enregistrer l'accord" }).click();
+  await expect(plan('Option A : couronne')).toContainText('Accepté par le patient');
+  await expect(plan('Option B : soin seul')).toContainText('Non retenu');
+  await expect(plan('Option A : couronne').getByRole('button', { name: /^Modifier/ })).toHaveCount(
+    0,
+  );
+  await window.screenshot({
+    path: `test-results/plans-fr-${process.platform}.png`,
+    fullPage: true,
+  });
+  await app.close();
+
+  app = await launch(dataDir);
+  window = await visibleWindow(app);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.getByRole('radio', { name: 'العربية' }).click();
+  await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
+  await window.locator('a[href="#/patients"]').first().click();
+  await window.getByRole('link', { name: 'Ben Exemple Zoé' }).click();
+  await expect(window.getByTestId('plans-card')).toContainText('Option A : couronne');
+  await window.getByRole('link', { name: 'فتح الخطط' }).click();
+  await expect(plan('Option A : couronne')).toContainText('تاج تجريبي');
+  await expect(plan('Option A : couronne')).toContainText('مقبولة');
+  await window.screenshot({
+    path: `test-results/plans-ar-${process.platform}.png`,
+    fullPage: true,
+  });
   await app.close();
 });
 

@@ -3,7 +3,7 @@
  * findings of one tooth, and the complete history. Shown only to roles that may read it.
  */
 import { clinicDateKey, formatDate, formatDateKey } from '@dcm/i18n';
-import { describeTooth, isDateKey, type FdiCode } from '@dcm/shared';
+import { isDateKey, type FdiCode } from '@dcm/shared';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -34,6 +34,7 @@ import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
 import { chartRows, DENTITIONS, usualDentition, type ShownDentition } from '../../lib/chart';
+import { useDentalWords } from '../../lib/dental-words';
 import { errorMessage } from '../../lib/errors';
 import { patientNames } from '../../lib/patient-display';
 import { usePreferences } from '../../lib/preferences';
@@ -44,38 +45,6 @@ import { controlClass } from './PatientForm';
 
 function useChart(patientId: string) {
   return useLoader(useCallback(() => call(window.dcm.chart.get(patientId)), [patientId]));
-}
-
-/** Words for teeth, faces and findings in the language of the user. */
-function useDentalWords() {
-  const { t } = useTranslation();
-  const separator = t('chart.separator');
-  const toothName = (tooth: FdiCode) => {
-    const { position, dentition, arch, side } = describeTooth(tooth);
-    return t(`chart.toothName.${dentition}`, {
-      kind: t(`chart.kinds.${dentition}.${position}`),
-      place: t(`chart.places.${arch}_${side}`),
-    });
-  };
-  const surfaceName = (tooth: FdiCode, surface: Surface) =>
-    t(
-      surface === 'L' && describeTooth(tooth).arch === 'upper'
-        ? 'chart.surfaces.P'
-        : `chart.surfaces.${surface}`,
-    );
-  const findingName = (tooth: FdiCode, { condition, surfaces }: Finding) => {
-    const name = t(`chart.conditions.${condition}`);
-    if (surfaces.length === 0) return name;
-    return `${name} (${surfaces.map((s) => surfaceName(tooth, s)).join(separator)})`;
-  };
-  const describe = (tooth: FdiCode, findings: readonly Finding[]) =>
-    t('chart.toothState', {
-      tooth,
-      name: toothName(tooth),
-      state:
-        findings.map((f) => findingName(tooth, f)).join(separator) || t('chart.nothingRecorded'),
-    });
-  return { toothName, surfaceName, findingName, describe };
 }
 
 /** On the patient file: whether there is a chart, and the way to it. */

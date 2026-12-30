@@ -32,6 +32,7 @@ import {
 import { MergedFilesCard, MergePage } from './MergeFiles';
 import { NotesCard } from './Notes';
 import { PatientForm } from './PatientForm';
+import { PlansCard, PlansPage } from './Plans';
 import { VisitsCard } from './Visits';
 
 /** Patient register: list and search, registration, administrative file, editing. */
@@ -71,6 +72,16 @@ export function PatientsPage() {
           element={
             can('clinical.chart.read') ? (
               <PatientFile view="chart" />
+            ) : (
+              <Navigate to="/patients" replace />
+            )
+          }
+        />
+        <Route
+          path=":id/plans"
+          element={
+            can('clinical.plan.read') ? (
+              <PatientFile view="plans" />
             ) : (
               <Navigate to="/patients" replace />
             )
@@ -256,7 +267,7 @@ function NewPatient() {
   );
 }
 
-type FileView = 'file' | 'edit' | 'merge' | 'medical' | 'chart' | 'document';
+type FileView = 'file' | 'edit' | 'merge' | 'medical' | 'chart' | 'plans' | 'document';
 
 function PatientFile({ view = 'file' }: { view?: FileView }) {
   const { id } = useParams();
@@ -358,8 +369,10 @@ function ClinicalPatientFile({
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
       )}
       {view === 'file' && can('clinical.chart.read') && <ChartCard patientId={patient.id} />}
+      {view === 'file' && can('clinical.plan.read') && <PlansCard patientId={patient.id} />}
       {view === 'file' && can('clinical.notes.read') && <NotesCard patientId={patient.id} />}
       {view === 'chart' && <ChartPage patient={patient} />}
+      {view === 'plans' && <PlansPage patient={patient} />}
       {view === 'file' && can('clinical.documents.read') && (
         <DocumentsCard patientId={patient.id} />
       )}

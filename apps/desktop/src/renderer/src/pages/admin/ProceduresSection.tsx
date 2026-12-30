@@ -1,10 +1,9 @@
 /** Procedures the clinic performs, with their usual fees (T4.2). */
 import { LANGUAGES } from '@dcm/i18n';
-import { formatMoney, type Millimes, parseAmount } from '@dcm/shared';
+import { formatMoney } from '@dcm/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  MAX_FEE,
   PROCEDURE_CATEGORIES,
   procedureName,
   ProcedureInputSchema,
@@ -23,6 +22,7 @@ import { Field, FormAlert, Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
 import { errorMessage } from '../../lib/errors';
+import { feeText, readFee } from '../../lib/fees';
 import { usePreferences } from '../../lib/preferences';
 import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
@@ -180,21 +180,6 @@ function ProcedureRow({
   );
 }
 
-/** The amount typed in dinars; null when nothing is typed, undefined when it is not one. */
-function readFee(text: string): Millimes | null | undefined {
-  if (!text.trim()) return null;
-  try {
-    const amount = parseAmount(text);
-    return amount < 0 ? undefined : amount;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Written so that parseAmount() reads the same amount back. */
-const feeText = (fee: Millimes | null) =>
-  fee === null ? '' : formatMoney(fee, 'fr-TN', { withSymbol: false });
-
 type TextField = 'nameFr' | 'nameAr' | 'nameEn' | 'code' | 'cnamCode';
 
 function ProcedureForm({
@@ -225,7 +210,7 @@ function ProcedureForm({
   >({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const amount = readFee(fee);
+  const { amount, error: feeError } = readFee(fee);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -233,15 +218,12 @@ function ProcedureForm({
     const checked = validateWith(ProcedureInputSchema, {
       ...texts,
       category,
-      feeMillimes: amount === undefined || (amount ?? 0) > MAX_FEE ? null : amount,
+      feeMillimes: amount,
     });
-    const feeError =
-      amount === undefined
-        ? { feeMillimes: { key: 'validation.amount' } }
-        : (amount ?? 0) > MAX_FEE
-          ? { feeMillimes: { key: 'validation.amountMax' } }
-          : null;
-    setErrors({ ...(checked.ok ? {} : checked.errors), ...feeError });
+    setErrors({
+      ...(checked.ok ? {} : checked.errors),
+      ...(feeError && { feeMillimes: feeError }),
+    });
     setError(null);
     if (!checked.ok || feeError) return;
     setBusy(true);

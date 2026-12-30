@@ -17,6 +17,7 @@ import type {
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
 import type { ToothCondition } from '../../shared/chart';
+import type { AmendmentKind } from '../../shared/notes';
 import type { ClosureReason, Weekday } from '../../shared/opening';
 import type { CallOutcome } from '../../shared/reminders';
 import type { WaitingPriority, WaitingStatus } from '../../shared/waiting';
@@ -337,6 +338,17 @@ export interface ToothConditionTable extends SyncColumns {
   replaced_by_id: string | null;
 }
 
+/** A clinical note, or an amendment of one. Rows never change (triggers of migration 0015). */
+export interface ClinicalNoteTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  appointment_id: string | null;
+  body: string;
+  /** The note itself, never another amendment. */
+  amends_note_id: string | null;
+  amendment_kind: AmendmentKind | null;
+}
+
 /** Kinds of appointments of the clinic. A removed one stays, marked as deleted. */
 export interface AppointmentTypeTable extends SyncColumns {
   id: string;
@@ -450,6 +462,7 @@ export interface Database {
   patient_medical_profile: PatientMedicalProfileTable;
   allergy: AllergyTable;
   tooth_condition: ToothConditionTable;
+  clinical_note: ClinicalNoteTable;
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;
   waiting_list_entry: WaitingListEntryTable;

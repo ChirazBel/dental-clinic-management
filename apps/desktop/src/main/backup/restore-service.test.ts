@@ -24,6 +24,7 @@ import { MedicalProfileInputSchema } from '../../shared/medical';
 import { createAppointment, listAppointments } from '../services/appointments';
 import { getChart, recordFinding } from '../services/chart';
 import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
+import { addNote, amendNote, listNotes } from '../services/notes';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
 import { fakeOs, useTempDir } from '../test-utils';
@@ -262,6 +263,12 @@ describe('restore', () => {
         ),
       );
 
+      const notes = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const [note] = await addNote(w, id, { body: 'Texte inventé', appointmentId: null });
+        return amendNote(w, note!.id, { kind: 'correction', body: 'Texte corrigé' });
+      });
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -282,6 +289,7 @@ describe('restore', () => {
       expect(await find('jaz')).toEqual(['Jaziri']);
       expect(await getMedicalRecord(local.db, id)).toEqual(medical);
       expect(await getChart(local.db, id)).toEqual(chart);
+      expect(await listNotes(local.db, id)).toEqual(notes);
       const day = clinicDateKey(T0);
       expect(await listAppointments(local.db, { from: day, to: day })).toEqual([
         booked.appointment,

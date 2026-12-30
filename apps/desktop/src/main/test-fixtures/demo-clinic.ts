@@ -37,6 +37,7 @@ import { ensureClinic, markSetupComplete, saveClinicProfile } from '../services/
 import type { DeviceContext } from '../services/device';
 import { addDocument } from '../services/documents';
 import { addAllergy, saveMedicalProfile } from '../services/medical';
+import { addNote, amendNote } from '../services/notes';
 import { addClosures, saveOpeningHours } from '../services/opening';
 import { createPatient } from '../services/patients';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from '../services/recovery';
@@ -329,6 +330,12 @@ async function fillCharts(
       const { version } = treated;
       const filling = finding(36, 'restoration', 'MO');
       await recordFinding(w, id, { ...filling, replaces: [{ id: treated.id, version }] });
+      const text = 'Obturation de la dent 36 (exemple inventé).\nContrôle dans six mois.';
+      const [note] = await addNote(w, id, { body: text, appointmentId: null });
+      if (id === caries[0]!.id) {
+        const body = 'Contrôle avancé à trois mois (exemple inventé).';
+        await amendNote(w, note!.id, { kind: 'correction', body });
+      }
     }
   });
 }

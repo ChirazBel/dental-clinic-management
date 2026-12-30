@@ -86,7 +86,7 @@ Priority: **M** = must (version 1), **S** = should, **C** = could.
 | FR-DEN-4 | Procedure catalogue with codes, default fees and CNAM nomenclature mapping **[OPEN Q-B6]** | M |
 | FR-DEN-5 | Clinical examination records (chief complaint, findings, periodontal notes) | M |
 | FR-DEN-6 | Treatment plans with phases, alternatives, estimates and patient acceptance | M |
-| FR-DEN-7 | Clinical notes: append-only; corrections are signed amendments linked to the original | M |
+| FR-DEN-7 | Clinical notes: append-only; corrections are signed amendments linked to the original (**implemented, T4.4; legal signature: Q-L7**) | M |
 | FR-DEN-8 | Complete historical view: odontogram state at any past date (**implemented, T4.3**) | S |
 | FR-DEN-9 | Periodontal charting | C |
 

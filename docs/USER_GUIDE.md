@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.15 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.16 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -196,7 +196,7 @@ Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_
 
 ## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies, schéma dentaire, documents) sont décrits au §12 et les rendez-vous au §13. Le schéma dentaire s'ouvre depuis le dossier du patient ; les notes cliniques et les plans de traitement du menu **Dossiers dentaires** n'existent pas encore. Les autres modules de gestion (finances, ordonnances et certificats, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies, schéma dentaire, notes cliniques, documents) sont décrits au §12 et les rendez-vous au §13. Le schéma dentaire et les notes cliniques se trouvent dans le dossier du patient ; les plans de traitement du menu **Dossiers dentaires** n'existent pas encore. Les autres modules de gestion (finances, ordonnances et certificats, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
 
 ## 12. Patients
 
@@ -242,7 +242,7 @@ En bas du dossier : les rendez-vous **à venir**, puis l'**historique**, du plus
 ### 12.8 Fusionner deux dossiers du même patient (dentiste)
 Si un patient a été enregistré deux fois, ouvrez l'un de ses dossiers, puis **Fusionner un doublon**.
 - Choisissez l'autre dossier parmi les **dossiers ressemblants**, ou cherchez-le. Les deux dossiers s'affichent côte à côte, avec leurs différences. Si le sexe, la date de naissance ou la pièce d'identité diffère, vérifiez bien qu'il s'agit de la même personne.
-- Choisissez le **dossier à garder**, puis confirmez. Les rendez-vous, la liste d'attente, les allergies, les antécédents, le schéma dentaire et les documents des deux dossiers s'affichent ensemble. L'ancien numéro permet toujours de retrouver le patient.
+- Choisissez le **dossier à garder**, puis confirmez. Les rendez-vous, la liste d'attente, les allergies, les antécédents, le schéma dentaire, les notes cliniques et les documents des deux dossiers s'affichent ensemble. L'ancien numéro permet toujours de retrouver le patient.
 - Les coordonnées du dossier gardé ne changent pas. Celles du doublon qui sont différentes s'affichent sous **Dossiers fusionnés** : recopiez-les si nécessaire avec **Modifier**.
 - **« Réponses à revoir avec le patient »** : les deux dossiers avaient un questionnaire médical. Vérifiez les réponses avec le patient, puis **Mettre à jour** ; l'avertissement disparaît une fois le questionnaire enregistré.
 - **Séparer** annule une fusion faite par erreur : chaque dossier retrouve ce qui y avait été enregistré. Ce qui a été ajouté depuis la fusion reste dans le dossier gardé ; vérifiez-le, surtout les allergies et les antécédents.
@@ -255,6 +255,14 @@ Dans le dossier du patient, **Ouvrir le schéma**. Le schéma montre les dents c
 - **Clore** : le constat n'est plus présent, ou a été enregistré par erreur. Rien n'est effacé.
 - **Voir le schéma au** : choisissez une date pour revoir le schéma de ce jour-là, en lecture seule. Il montre ce qui était enregistré alors, y compris les erreurs corrigées depuis. La date est celle de l'enregistrement, pas celle du début de la maladie.
 - **Historique des constats** : tout ce qui a été enregistré, avec la date et l'auteur. L'assistant(e) ne peut enregistrer que si l'administrateur a activé cette option (§5.2).
+
+### 12.10 Notes cliniques (dentiste et assistant(e))
+Dans le dossier du patient, sous **Notes cliniques**, la plus récente en premier. L'accueil ne les voit pas.
+- **Nouvelle note** : écrivez le texte (5000 caractères au maximum). La visite du jour est proposée ; vous pouvez en choisir une autre, ou aucune. La note porte votre nom, la date et l'heure.
+- **Une note enregistrée ne peut plus être modifiée.** Avec **Compléter ou corriger**, ajoutez un **complément** ou une **correction** : l'ajout s'affiche sous la note, avec le nom de son auteur.
+- **Retrait de la note** : pour une note écrite dans le mauvais dossier ou en double. Indiquez le motif. Le texte est masqué, mais reste consultable ; le retrait est définitif.
+- **Enregistrez avant de vous absenter** : un texte non enregistré est perdu si la session se verrouille ou si vous quittez la page.
+- L'assistant(e) ne peut écrire que si l'administrateur a activé cette option (§5.2).
 
 ## 13. Rendez-vous
 

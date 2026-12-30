@@ -123,7 +123,9 @@ describe('backups page', () => {
         ]),
       );
     });
-    await user.click(await screen.findByTestId('backup-now'));
+    const run = await screen.findByTestId('backup-now');
+    await waitFor(() => expect(run).toBeEnabled());
+    await user.click(run);
     const result = await screen.findByTestId('backup-result');
     expect(result).toHaveAttribute('data-status', 'failed');
     expect(result.textContent).toMatch(/^Failed for Disque USB: /);

@@ -43,7 +43,9 @@ import { cn } from '../../lib/utils';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { controlClass } from './PatientForm';
 
-export function useMedicalRecord(patientId: string): [Loaded<MedicalRecordView>, () => void] {
+export function useMedicalRecord(
+  patientId: string,
+): ReturnType<typeof useLoader<MedicalRecordView>> {
   return useLoader(useCallback(() => call(window.dcm.medical.get(patientId)), [patientId]));
 }
 

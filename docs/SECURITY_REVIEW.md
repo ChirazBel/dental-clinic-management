@@ -343,6 +343,19 @@ A wrong merge shows one person the allergies and treatments of another, so it mu
 | The allergy banner stays above the chart (FR-PAT-4) | `chart-ui.test.tsx`, E2E |
 | The audit log holds field names only | `services/chart.test.ts` |
 
+## 4q. Controls implemented in Phase 4: clinical notes (verifiable)
+
+| Control | Evidence |
+|---|---|
+| `clinical.notes.read` to see them, `clinical.notes.write` to write, as in the approved matrix. Reception and administrators get nothing, an assistant writes only if the clinic allows it | `ipc-authorization.test.ts` (generated matrix), `notes-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Append-only, enforced by the database. Corrections and withdrawals are new records with their own author and date, taken from the session and never from the renderer (T12) | `services/notes.test.ts` |
+| A note can only be attached to a visit of the same patient | `services/notes.test.ts` |
+| A withdrawn note is hidden but stays readable, and says why it was withdrawn | `services/notes.test.ts`, `notes-ui.test.tsx`, E2E |
+| Control characters and bidirectional overrides are removed, and the text is shown as text, never as HTML | `shared/notes.test.ts`, `Notes.tsx` |
+| The text is encrypted at rest and never written to the audit log | `services/notes.test.ts`; E2E scans `clinic.db` and its WAL |
+
+Known limits: text that was typed but not saved is lost when the session locks, because nothing stays behind the lock screen. The form says so; keeping a draft safely is T4.9. Whether an attributed note is legally sufficient without a signature is for counsel (Q-L7).
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with
@@ -355,7 +368,7 @@ owner on 2026-12-21; legal confirmation (Q-L6) is still required before real dat
 
 ## 5. Known gaps (tracked in TASKS.md)
 
-Authentication and permissions exist since PR 2a and encrypted backups since PR 2b, but real patient data stays disabled until the security and Tunisian legal reviews (Q-L6). A backup protects the clinic only if a destination is configured and kept outside the computer; the dashboard shows every user when backups are missing or old. Installers unsigned. Sync not implemented. Advisories in electron-builder 26's packaging chain (`tar`, `plist`, `minimatch`, `semver`; 26 advisories): build machines only. They are not shipped, which the gate checks against `package-lock.json` and the declared shipped packages, not against npm's development flag (§4f H3), and each is reached only through `apps/desktop:electron-builder` (checked, §4f M2). No non-breaking upgrade exists: 26.18.1 is the newest 26.x and 27 is alpha; the `tar`, `plist` and `minimatch` fixes are new majors (tar 8, plist 5, minimatch 11) outside the ranges electron-builder 26 accepts, and the `semver` fix (7.8.6) is a minor release excluded by app-builder-lib's `~7.7.3` pin. Each advisory is accepted with its mitigation until 2027-03-31 in `.github/audit-allowlist.json`, enforced by CI (T2.13), and re-reviewed before release (T9.1).
+Authentication and permissions exist since PR 2a and encrypted backups since PR 2b, but real patient data stays disabled until the security and Tunisian legal reviews (Q-L6). A backup protects the clinic only if a destination is configured and kept outside the computer; the dashboard shows every user when backups are missing or old. Installers unsigned. Sync not implemented. Advisories in electron-builder 26's packaging chain (`tar`, `minimatch`, `semver`; 36 advisories, of which eleven in `tar`, low and moderate, were published and reviewed on 2026-12-30: ten need a crafted archive, not reachable because packaging only unpacks tools whose checksum it has verified; one concerns creating archives, which this project's targets do not do): build machines only. They are not shipped, which the gate checks against `package-lock.json` and the declared shipped packages, not against npm's development flag (§4f H3), and each is reached only through `apps/desktop:electron-builder` (checked, §4f M2). No non-breaking upgrade exists: 26.18.1 is the newest 26.x and 27 is alpha; the `tar` and `minimatch` fixes are new majors (tar 8, minimatch 11) outside the ranges electron-builder 26 accepts, and the `semver` fix (7.8.6) is a minor release excluded by app-builder-lib's `~7.7.3` pin. Each advisory is accepted with its mitigation until 2027-03-31 in `.github/audit-allowlist.json`, enforced by CI (T2.13), and re-reviewed before release (T9.1).
 
 Additional findings of the Phase 1 pre-merge review that remain open:
 

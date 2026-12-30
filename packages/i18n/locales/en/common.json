@@ -173,7 +173,10 @@
       "patient_not_merged": "This file is no longer merged.",
       "patient_has_merged_files": "This file already contains a merged duplicate. Keep it and merge the other one, or separate its duplicates first.",
       "finding_not_found": "Finding not found.",
-      "finding_contradicts": "This finding contradicts a current finding of this tooth. Check the tooth and try again."
+      "finding_contradicts": "This finding contradicts a current finding of this tooth. Check the tooth and try again.",
+      "note_not_found": "Note not found.",
+      "note_withdrawn": "This note was withdrawn; nothing can be added to it.",
+      "visit_unavailable": "This visit is no longer available. Choose another one."
     }
   },
   "admin": {
@@ -1114,6 +1117,32 @@
     "hidden_other": "{{count}} findings are on teeth that are not shown.",
     "showOlder_one": "Show {{count}} older finding",
     "showOlder_other": "Show {{count}} older findings"
+  },
+  "notes": {
+    "title": "Clinical notes",
+    "empty": "No note.",
+    "add": "New note",
+    "text": "Text",
+    "hint": "Once saved, a note can no longer be changed, only added to or corrected below it. Unsaved text is lost if you leave the page or the session locks.",
+    "visit": "Visit",
+    "noVisit": "None",
+    "aboutVisit": "Visit of {{date}}",
+    "saved": "Note saved.",
+    "amend": "Add or correct",
+    "amendNamed": "Add to or correct the note of {{date}}",
+    "amended": "Saved; the original note is kept.",
+    "kind": "What you are adding",
+    "kinds": {
+      "addition": "Addition",
+      "correction": "Correction",
+      "withdrawal": "Withdrawal of the note"
+    },
+    "withdrawalReason": "Reason for the withdrawal",
+    "withdrawalHint": "For a note written in the wrong file or twice. It is hidden but stays readable, and a withdrawal is final.",
+    "withdrawn": "Note withdrawn",
+    "showWithdrawn": "Show the withdrawn text",
+    "showOlder_one": "Show {{count}} older note",
+    "showOlder_other": "Show {{count}} older notes"
   },
   "visits": {
     "title": "Appointments and visits",

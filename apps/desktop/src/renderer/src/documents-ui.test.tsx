@@ -137,7 +137,7 @@ describe('documents on the patient file', () => {
       }),
     );
     expect(await screen.findByText('Document added.')).toBeInTheDocument();
-    expect(bridge.documents.list).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(bridge.documents.list).toHaveBeenCalledTimes(2));
   });
 
   it('explains why a file was refused', async () => {

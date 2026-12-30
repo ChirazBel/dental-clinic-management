@@ -173,7 +173,10 @@
       "patient_not_merged": "Ce dossier n'est plus fusionné.",
       "patient_has_merged_files": "Ce dossier contient déjà un doublon fusionné. Gardez-le et fusionnez l'autre, ou séparez d'abord ses doublons.",
       "finding_not_found": "Constat introuvable.",
-      "finding_contradicts": "Ce constat contredit un constat en cours de cette dent. Vérifiez la dent et recommencez."
+      "finding_contradicts": "Ce constat contredit un constat en cours de cette dent. Vérifiez la dent et recommencez.",
+      "note_not_found": "Note introuvable.",
+      "note_withdrawn": "Cette note a été retirée ; elle ne peut plus être complétée.",
+      "visit_unavailable": "Cette visite n'est plus disponible. Choisissez-en une autre."
     }
   },
   "admin": {
@@ -1118,6 +1121,33 @@
     "showOlder_one": "Afficher {{count}} constat plus ancien",
     "showOlder_many": "Afficher {{count}} constats plus anciens",
     "showOlder_other": "Afficher {{count}} constats plus anciens"
+  },
+  "notes": {
+    "title": "Notes cliniques",
+    "empty": "Aucune note.",
+    "add": "Nouvelle note",
+    "text": "Texte",
+    "hint": "Une fois enregistrée, une note ne peut plus être modifiée, seulement complétée ou corrigée à la suite. Un texte non enregistré est perdu si vous quittez la page ou si la session se verrouille.",
+    "visit": "Visite concernée",
+    "noVisit": "Aucune",
+    "aboutVisit": "Visite du {{date}}",
+    "saved": "Note enregistrée.",
+    "amend": "Compléter ou corriger",
+    "amendNamed": "Compléter ou corriger la note du {{date}}",
+    "amended": "Ajout enregistré ; la note d'origine est conservée.",
+    "kind": "Nature de l'ajout",
+    "kinds": {
+      "addition": "Complément",
+      "correction": "Correction",
+      "withdrawal": "Retrait de la note"
+    },
+    "withdrawalReason": "Motif du retrait",
+    "withdrawalHint": "Pour une note écrite dans le mauvais dossier ou en double. Elle sera masquée mais restera consultable, et le retrait est définitif.",
+    "withdrawn": "Note retirée",
+    "showWithdrawn": "Afficher le texte retiré",
+    "showOlder_one": "Afficher {{count}} note plus ancienne",
+    "showOlder_many": "Afficher {{count}} notes plus anciennes",
+    "showOlder_other": "Afficher {{count}} notes plus anciennes"
   },
   "visits": {
     "title": "Rendez-vous et visites",

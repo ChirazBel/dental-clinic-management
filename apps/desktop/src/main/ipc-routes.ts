@@ -51,6 +51,7 @@ import {
 import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { FindingEndReason, FindingInputSchema } from '../shared/chart';
+import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   MergeInputSchema,
@@ -136,6 +137,7 @@ import {
   medicalHistoryVersions,
   saveMedicalProfile,
 } from './services/medical';
+import { addNote, amendNote, listNotes } from './services/notes';
 import { searchPatients } from './services/patient-search';
 import {
   createPatient,
@@ -792,6 +794,23 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'clinical.chart.write' },
       z.tuple([IdInput, VersionInput, FindingEndReason]),
       (call, id, version, reason) => write(call, (w) => endFinding(w, id, version, reason)),
+    ),
+
+    // --- Clinical notes (clinical roles only) ----------------------------------------------------
+    [IPC_CHANNELS.notesList]: route(
+      { kind: 'permission', permission: 'clinical.notes.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listNotes(db, patientId),
+    ),
+    [IPC_CHANNELS.notesAdd]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput, NoteInputSchema]),
+      (call, patientId, input) => write(call, (w) => addNote(w, patientId, input)),
+    ),
+    [IPC_CHANNELS.notesAmend]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput, AmendmentInputSchema]),
+      (call, noteId, input) => write(call, (w) => amendNote(w, noteId, input)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

@@ -39,6 +39,7 @@ import type {
   SeasonInput,
 } from './opening';
 import type { FindingEndReason, FindingInput, FindingView } from './chart';
+import type { AmendmentInput, NoteInput, NoteView } from './notes';
 import type { CallOutcome, ReminderList } from './reminders';
 import type { FreeSlot, WaitingInput, WaitingUpdateInput, WaitingView } from './waiting';
 import type {
@@ -687,6 +688,13 @@ export interface DcmBridge {
     get(patientId: string): Promise<IpcResult<FindingView[]>>;
     record(patientId: string, input: FindingInput): Promise<IpcResult<FindingView[]>>;
     end(id: string, version: number, reason: FindingEndReason): Promise<IpcResult<FindingView[]>>;
+  };
+  /** Clinical notes: clinical roles only. Each call returns every note, the latest first. */
+  notes: {
+    list(patientId: string): Promise<IpcResult<NoteView[]>>;
+    add(patientId: string, input: NoteInput): Promise<IpcResult<NoteView[]>>;
+    /** Adds to a note, corrects it or withdraws it; the note itself never changes. */
+    amend(noteId: string, input: AmendmentInput): Promise<IpcResult<NoteView[]>>;
   };
   /** Types of appointments: read by every user, changed by administrators. */
   appointmentTypes: {

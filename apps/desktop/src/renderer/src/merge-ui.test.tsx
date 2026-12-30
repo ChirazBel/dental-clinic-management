@@ -2,7 +2,7 @@
 /** Merging two files of a patient, on screen (T3.10). Synthetic data only. */
 import { createI18n } from '@dcm/i18n';
 import type { Role } from '@dcm/shared';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MedicalProfileView, MedicalRecordView } from '../../shared/medical';
@@ -166,7 +166,7 @@ describe('a file with merged files', () => {
     await user.click(within(card).getByRole('button', { name: 'Separate the files' }));
     expect(bridge.patients.separate).toHaveBeenCalledExactlyOnceWith(id(2), 2);
     expect(await screen.findByText('File A-00002 is separate again.')).toBeInTheDocument();
-    expect(screen.queryByTestId('merged-files')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('merged-files')).not.toBeInTheDocument());
   });
 
   it('shows them to reception, which cannot merge or separate', async () => {

@@ -553,7 +553,7 @@ describe('dragging an appointment', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('move-confirmation')).toBeNull());
     expect(screen.getByText('Appointment changed.')).toBeInTheDocument();
-    expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1);
+    await waitFor(() => expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1));
   });
 
   it('asks again when the new time is taken, and Cancel saves nothing', async () => {
@@ -604,7 +604,7 @@ describe('dragging an appointment', () => {
     await user.click(await screen.findByRole('button', { name: 'Move' }));
     expect(await screen.findByTestId('toast-error')).toBeInTheDocument();
     expect(screen.queryByTestId('move-confirmation')).toBeNull();
-    expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1);
+    await waitFor(() => expect(bridge.appointments.list).toHaveBeenCalledTimes(loads + 1));
   });
 
   it('forgets a drag that is cancelled, brought back or dropped outside', async () => {

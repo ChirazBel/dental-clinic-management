@@ -96,7 +96,7 @@ describe('waiting list', () => {
     const next = { id: APPOINTMENT.id, startsAt: APPOINTMENT.startsAt };
     const { user } = await open('/appointments', { list: [{ ...ENTRY, nextAppointment: next }] });
     await user.click(await screen.findByRole('link', { name: 'Waiting list' }));
-    const row = within(await screen.findByTestId('waiting-list')).getByRole('listitem');
+    const row = await within(await screen.findByTestId('waiting-list')).findByRole('listitem');
     expect(row).toHaveTextContent('45 minutes · Dr Beta · Monday or Friday · from 14:00');
     expect(row).toHaveTextContent('Urgent');
     expect(row).toHaveTextContent('98 000 111');

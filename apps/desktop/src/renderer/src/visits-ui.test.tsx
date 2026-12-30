@@ -79,8 +79,8 @@ describe('visits on the patient file', () => {
         visit('2026-10-10'),
       ],
     });
-    expect(bridge.appointments.ofPatient).toHaveBeenCalledWith(ID);
     const upcoming = within(await within(card).findByRole('region', { name: 'Upcoming' }));
+    expect(bridge.appointments.ofPatient).toHaveBeenCalledWith(ID);
     expect(upcoming.getByRole('listitem')).toHaveTextContent(/14:00–14:30.*Dr Alpha.*Contrôle/);
     expect(upcoming.getByRole('link')).toHaveAttribute('href', '#/appointments/visit-2027-02-01');
     const items = within(within(card).getByRole('region', { name: 'History' })).getAllByRole(

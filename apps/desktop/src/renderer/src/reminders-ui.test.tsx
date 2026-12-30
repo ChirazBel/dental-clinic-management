@@ -175,7 +175,7 @@ describe('reminder list', () => {
     fireEvent.change(screen.getByLabelText('Appointments on'), { target: { value: LATER } });
     expect(await panel().findByRole('status')).toHaveTextContent('Loading');
     expect(panel().queryByRole('listitem')).not.toBeInTheDocument();
-    expect(bridge.reminders.list).toHaveBeenCalledWith(LATER);
+    await waitFor(() => expect(bridge.reminders.list).toHaveBeenCalledWith(LATER));
   });
 
   it('comes back from an appointment to the day that was open', async () => {

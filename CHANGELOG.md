@@ -4,6 +4,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: procedures of the clinic
+- **Clinic procedures** in the administration page: names in French, Arabic and English, category, the clinic's own code, usual fee and CNAM code. The clinic fills the list; the application proposes no procedure and no fee.
+- A fee is typed in dinars and shown as it was understood, so that "1.500" is not mistaken for 1500 dinars. An empty fee means that it varies, which is not the same as free.
+- Database migration `0016_procedure_catalogue`. Older backups are migrated when restored.
+- The list of findings of the dental chart is confirmed by the clinic (Q-B21).
+
 ### Added — Phase 4: clinical notes
 - **Clinical notes** on the patient file, with author and time, optionally about a visit. A saved note is never changed: it is completed, corrected or withdrawn beside the original.
 - Dentists and assistants only; reception sees none of it. Assistants can write if the clinic allows it.
@@ -11,7 +17,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added — Phase 4: dental chart
 - **Dental chart** on the patient file: permanent, primary or mixed dentition, with the mouse or the keyboard. Findings are told apart by shape as well as colour, and each tooth is described in words.
-- **Findings** on a tooth or its faces: caries, filling, crown, root canal treatment, missing tooth, implant and others (provisional list, Q-B21). A finding is replaced or closed with a reason, never changed or deleted.
+- **Findings** on a tooth or its faces: caries, filling, crown, root canal treatment, missing tooth, implant and others (list confirmed by the clinic, Q-B21). A finding is replaced or closed with a reason, never changed or deleted.
 - **Chart of a past day**, read only, and the complete history with who recorded what.
 - Dentists and assistants only; reception sees none of it. Assistants can record if the clinic allows it.
 - Database migration `0014_tooth_condition`. Older backups are migrated when restored.

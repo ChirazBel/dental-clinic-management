@@ -16,6 +16,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
+import type { ProcedureCategory } from '../../shared/procedures';
 import type { ToothCondition } from '../../shared/chart';
 import type { AmendmentKind } from '../../shared/notes';
 import type { ClosureReason, Weekday } from '../../shared/opening';
@@ -349,6 +350,18 @@ export interface ClinicalNoteTable extends SyncColumns {
   amendment_kind: AmendmentKind | null;
 }
 
+/** Procedures of the clinic. A removed one stays, marked as deleted. */
+export interface ProcedureCatalogueTable extends SyncColumns {
+  id: string;
+  name_fr: string | null;
+  name_ar: string | null;
+  name_en: string | null;
+  category: ProcedureCategory;
+  code: string | null;
+  default_fee_millimes: number | null;
+  cnam_code: string | null;
+}
+
 /** Kinds of appointments of the clinic. A removed one stays, marked as deleted. */
 export interface AppointmentTypeTable extends SyncColumns {
   id: string;
@@ -463,6 +476,7 @@ export interface Database {
   allergy: AllergyTable;
   tooth_condition: ToothConditionTable;
   clinical_note: ClinicalNoteTable;
+  procedure_catalogue: ProcedureCatalogueTable;
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;
   waiting_list_entry: WaitingListEntryTable;

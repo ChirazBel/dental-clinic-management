@@ -14,6 +14,7 @@ import { getSetupStatus } from '../services/clinic';
 import { DeviceContext } from '../services/device';
 import { readDocument } from '../services/documents';
 import { getOpening } from '../services/opening';
+import { listProcedures } from '../services/procedures';
 import { recoveryStatus } from '../services/recovery';
 import { listReminders } from '../services/reminders';
 import { listWaiting } from '../services/waiting';
@@ -73,6 +74,7 @@ describe('demonstration clinic', () => {
       expect(await listWaiting(db, now)).toHaveLength(3);
       const findings = await db.selectFrom('tooth_condition').select('end_reason').execute();
       expect(findings.length).toBeGreaterThan(20);
+      expect(await listProcedures(db)).toHaveLength(8);
       const notes = await db.selectFrom('clinical_note').select('amendment_kind').execute();
       expect(notes.length).toBeGreaterThan(3);
       expect(notes.some((n) => n.amendment_kind === 'correction')).toBe(true);

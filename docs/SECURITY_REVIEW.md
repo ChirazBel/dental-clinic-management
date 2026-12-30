@@ -356,6 +356,17 @@ A wrong merge shows one person the allergies and treatments of another, so it mu
 
 Known limits: text that was typed but not saved is lost when the session locks, because nothing stays behind the lock screen. The form says so; keeping a draft safely is T4.9. Whether an attributed note is legally sufficient without a signature is for counsel (Q-L7).
 
+## 4r. Controls implemented in Phase 4: procedures of the clinic (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Only `admin.settings` can read or change procedures and fees, for now. Dentists will read them with treatment plans (T4.5) | `ipc-authorization.test.ts` (generated matrix), `procedures-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Fees are whole millimes from the form to the database, which refuses fractions, negative amounts and amounts above 100 000 dinars | `shared/procedures.test.ts`, `services/procedures.test.ts` |
+| Two people cannot overwrite each other: a change based on an old version is refused | `services/procedures.test.ts` |
+| Changes are audited by field name; no name, code or fee is written to the audit log | `services/procedures.test.ts` |
+
+The list holds no patient data.
+
 ## 4a. Approved role and permission matrix (Phase 2)
 
 Four roles: dentist, dental assistant, receptionist, administrator. The authoritative matrix, with

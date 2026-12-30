@@ -176,7 +176,10 @@
       "finding_contradicts": "This finding contradicts a current finding of this tooth. Check the tooth and try again.",
       "note_not_found": "Note not found.",
       "note_withdrawn": "This note was withdrawn; nothing can be added to it.",
-      "visit_unavailable": "This visit is no longer available. Choose another one."
+      "visit_unavailable": "This visit is no longer available. Choose another one.",
+      "procedure_not_found": "This procedure has already been removed.",
+      "procedure_exists": "A procedure already has this name.",
+      "procedure_code_exists": "A procedure already has this code."
     }
   },
   "admin": {
@@ -505,7 +508,10 @@
     "dateFuture": "This date is in the future.",
     "hoursOrder": "Enter opening and closing times, in order, for example 8:30 and 18:00. A break has a start and an end.",
     "closureRange": "The last day must follow the first, at most one year later.",
-    "waitingWindow": "The appointment does not fit between these two times."
+    "waitingWindow": "The appointment does not fit between these two times.",
+    "procedureName": "Enter a name in French or in Arabic.",
+    "amount": "An amount in dinars, for example 60 or 62.500.",
+    "amountMax": "Amount too high: 100,000 dinars at most."
   },
   "audit": {
     "title": "Audit log",
@@ -617,7 +623,8 @@
       "clinic_season": "Hours for a period",
       "waiting_list_entry": "Waiting list request",
       "reminder_call": "Reminder call",
-      "appointment_type": "Appointment type"
+      "appointment_type": "Appointment type",
+      "procedure_catalogue": "Clinic procedure"
     },
     "operations": {
       "create": "created",
@@ -1490,5 +1497,45 @@
     },
     "calls_one": "{{count}} call in all.",
     "calls_other": "{{count}} calls in all."
+  },
+  "procedures": {
+    "title": "Clinic procedures",
+    "description": "The procedures the clinic performs, with their usual fees. Treatment plans and invoices will use them.",
+    "empty": "No procedures yet.",
+    "add": "Add a procedure",
+    "edit": "Edit",
+    "editNamed": "Edit the procedure: {{name}}",
+    "remove": "Remove",
+    "removeNamed": "Remove the procedure: {{name}}",
+    "saved": "Procedure saved.",
+    "removed": "Procedure removed from the list.",
+    "noFee": "No usual fee",
+    "code": "Code {{code}}",
+    "cnam": "CNAM {{code}}",
+    "feeHint": "In dinars, for example 60 or 62.500. Leave empty if the amount varies.",
+    "feeRead": "Amount understood: {{amount}}",
+    "cnamHint": "Code in the CNAM nomenclature, if the procedure has one.",
+    "codeHint": "Optional. A short code of the clinic's own.",
+    "fields": {
+      "nameFr": "Name in French",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English (optional)",
+      "category": "Category",
+      "code": "Clinic code",
+      "fee": "Usual fee",
+      "cnamCode": "CNAM code"
+    },
+    "categories": {
+      "consultation": "Consultation",
+      "imaging": "Imaging",
+      "prevention": "Prevention",
+      "restorative": "Restorative care",
+      "endodontics": "Endodontics",
+      "periodontics": "Periodontics",
+      "surgery": "Surgery",
+      "prosthetics": "Prosthetics",
+      "orthodontics": "Orthodontics",
+      "other": "Other"
+    }
   }
 }

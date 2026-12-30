@@ -27,6 +27,7 @@ import { ClinicProfileForm } from '../auth/SetupWizard';
 import { AppointmentTypesSection } from './AppointmentTypesSection';
 import { ClosuresSection } from './ClosuresSection';
 import { OpeningHoursSection } from './OpeningHoursSection';
+import { ProceduresSection } from './ProceduresSection';
 import { SeasonsSection } from './SeasonsSection';
 
 export const permissionKey = (permission: string) =>
@@ -43,6 +44,7 @@ export function AdministrationPage() {
       {can('admin.settings') && <SeasonsSection />}
       {can('admin.settings') && <ClosuresSection />}
       {can('admin.settings') && <AppointmentTypesSection />}
+      {can('admin.settings') && <ProceduresSection />}
       {can('admin.recovery') && <RecoveryCodeSection />}
     </div>
   );

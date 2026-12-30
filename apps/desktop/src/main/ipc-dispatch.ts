@@ -213,6 +213,7 @@ function domainError(error: unknown): { code: string; issues?: string[] } | null
       error.name === 'PatientError' ||
       error.name === 'AppointmentError' ||
       error.name === 'AppointmentTypeError' ||
+      error.name === 'ProcedureError' ||
       error.name === 'DocumentError' ||
       error.name === 'OpeningError' ||
       error.name === 'WaitingError') &&

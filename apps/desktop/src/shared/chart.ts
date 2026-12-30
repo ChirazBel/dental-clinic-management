@@ -20,8 +20,8 @@ export function surfacesOf(tooth: FdiCode): Surface[] {
 }
 
 /**
- * Findings and whether they are recorded on faces of the tooth (OPEN_QUESTIONS Q-B21). Codes are
- * stored: never rename, reuse or remove one.
+ * Findings and whether they are recorded on faces of the tooth. The clinic confirmed the list
+ * (OPEN_QUESTIONS Q-B21). Codes are stored: never rename, reuse or remove one.
  */
 const CONDITIONS = {
   caries: 'required',

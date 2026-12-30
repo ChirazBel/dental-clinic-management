@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.16 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.17 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -100,6 +100,12 @@ Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, télépho
 
 ### 5.6 Code de récupération
 **Générer un nouveau code de récupération** remplace le code du cabinet (confirmation du mot de passe demandée). Lisez d'abord le guide de récupération : après un changement de code, **faites tout de suite une sauvegarde** (§8.3), car les anciennes sauvegardes restent protégées par l'ancien code.
+
+### 5.7 Actes du cabinet
+- **Actes du cabinet** : la liste des actes que le cabinet pratique. **Ajouter un acte** demande un nom en français ou en arabe et une catégorie ; le nom anglais, les honoraires habituels, le code du cabinet et le code CNAM sont facultatifs. L'application ne propose aucun acte ni aucun montant.
+- Les honoraires se saisissent en dinars : `60`, `62,5` ou `62,500`. Le montant compris s'affiche sous le champ : vérifiez-le, car `1.500` vaut un dinar et demi. Laissez le champ vide si le montant varie ; `0` veut dire gratuit.
+- Deux actes ne peuvent pas avoir le même nom ni le même code. **Retirer** un acte : il n'est plus proposé.
+- Cette liste servira aux plans de traitement et aux factures, qui n'existent pas encore.
 
 ## 6. Sécurité
 

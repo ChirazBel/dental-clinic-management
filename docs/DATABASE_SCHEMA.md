@@ -242,6 +242,16 @@ Two computers working offline may add the same patient twice, or book the same r
 - `appointment_id`: a visit of the same patient that was not cancelled or missed when the note was written (checked by the service). `body`: 1 to 5000 characters.
 - A withdrawal is final: the service refuses any further amendment. The text stays readable.
 
+## 2o. Implemented tables (migration `0016_procedure_catalogue`, Phase 4)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `procedure_catalogue` | ⇄ field-merge | `id`, `name_fr`, `name_ar`, `name_en`, `category`, `code`, `default_fee_millimes`, `cnam_code` | CHECK: a French or an Arabic name, known categories, a whole number of millimes from 0 to 100 000 dinars. Removing one sets `deleted_at` (a `delete` event) |
+
+- `default_fee_millimes` null: no usual fee; 0: free. It is a default only: plans and procedure records will copy the fee, so that changing it never changes a past amount.
+- `cnam_code` is kept as the clinic typed it, without a check against the nomenclature (Q-B6).
+- The service refuses a name or code already used. Two computers working offline may still add the same one: the database keeps both, and one can be removed.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -255,12 +265,12 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 
 ### Phase 4 — dental records
 - `tooth_condition`: implemented, see §2m.
-- `condition_catalogue`, `procedure_catalogue` ⇄: `code, category, default_fee_millimes, cnam_code NULL, name keys (fr/ar/en), active`.
+- `procedure_catalogue`: implemented, see §2o. There is no `condition_catalogue`: the findings are a fixed list (Q-B21).
 - `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
 - `clinical_note`: implemented, see §2n.
 - `treatment_plan` ⇄ (manual-review): `id, patient_id, title, status (draft/proposed/accepted/in_progress/completed/abandoned), accepted_at, accepted_by_patient (signature document id)`.
-- `treatment_plan_item` ⇄: `id, plan_id, phase, tooth_fdi NULL, surfaces, procedure_code, fee_millimes, status, alternative_group`.
-- `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_code, performed_by, performed_at, fee_millimes, notes`.
+- `treatment_plan_item` ⇄: `id, plan_id, phase, tooth_fdi NULL, surfaces, procedure_id, fee_millimes, status, alternative_group`.
+- `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_id, performed_by, performed_at, fee_millimes, notes`.
 
 ### Phase 5 — finance
 - `invoice` ⇄ (append-only once issued): `id, number UNIQUE (series + sequence), patient_id, issued_at, status (draft/issued/cancelled_by_credit_note), subtotal_millimes, vat_millimes, stamp_millimes, total_millimes, currency='TND', credit_note_for NULL, issued_by`. Drafts are device-local until issued.

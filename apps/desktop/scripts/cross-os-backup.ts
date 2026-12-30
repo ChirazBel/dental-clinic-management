@@ -37,6 +37,7 @@ import { applyPendingRestore } from '../src/main/backup/restore-journal';
 import { memoryThrottle, RestoreService } from '../src/main/backup/restore-service';
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
+import { ProcedureInputSchema } from '../src/shared/procedures';
 import { authenticate, createUser } from '../src/main/services/accounts';
 import { addAppointmentType, listAppointmentTypes } from '../src/main/services/appointment-types';
 import { createAppointment, listAppointments } from '../src/main/services/appointments';
@@ -49,6 +50,7 @@ import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
 import { addNote, listNotes } from '../src/main/services/notes';
+import { addProcedure, listProcedures } from '../src/main/services/procedures';
 import { searchPatients } from '../src/main/services/patient-search';
 import { createPatient } from '../src/main/services/patients';
 import {
@@ -102,6 +104,12 @@ const SEASON = {
 };
 
 const CLINICAL_NOTE = 'Note inventée\nملاحظة';
+const PROCEDURE = ProcedureInputSchema.parse({
+  nameFr: 'Détartrage inventé',
+  nameAr: 'تنظيف تجريبي',
+  category: 'prevention',
+  feeMillimes: 62_500,
+});
 const WAITING_NOTE = 'Remarque inventée ملاحظة';
 
 /** Attached to a second invented patient. */
@@ -148,6 +156,7 @@ async function create(outDir: string): Promise<void> {
         roles: ['dentist'],
         mustChangePassword: false,
       });
+      await addProcedure(w, PROCEDURE);
       await addAppointmentType(w, TYPE);
       const [type] = await listAppointmentTypes(trx);
       const booked = await createAppointment(
@@ -312,6 +321,13 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         if (notes.length !== 1 || notes[0]!.body !== CLINICAL_NOTE)
           fail(`${label}: the clinical notes differ`);
       }
+      const [procedure, ...rest] = await listProcedures(local.db);
+      if (
+        rest.length > 0 ||
+        procedure?.nameAr !== PROCEDURE.nameAr ||
+        procedure.feeMillimes !== PROCEDURE.feeMillimes
+      )
+        fail(`${label}: the procedures differ`);
       const day = { from: APPOINTMENT_DAY, to: APPOINTMENT_DAY };
       const [appointment, ...others] = await listAppointments(local.db, day);
       if (

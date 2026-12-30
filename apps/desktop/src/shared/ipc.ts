@@ -29,6 +29,7 @@ import type {
   PractitionerView,
 } from './appointments';
 import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
+import type { ProcedureInput, ProcedureView } from './procedures';
 import type {
   ClosureInput,
   OpeningHours,
@@ -695,6 +696,13 @@ export interface DcmBridge {
     add(patientId: string, input: NoteInput): Promise<IpcResult<NoteView[]>>;
     /** Adds to a note, corrects it or withdraws it; the note itself never changes. */
     amend(noteId: string, input: AmendmentInput): Promise<IpcResult<NoteView[]>>;
+  };
+  /** Procedures of the clinic: administrators. Each call returns the whole list. */
+  procedures: {
+    list(): Promise<IpcResult<ProcedureView[]>>;
+    add(input: ProcedureInput): Promise<IpcResult<ProcedureView[]>>;
+    update(id: string, version: number, input: ProcedureInput): Promise<IpcResult<ProcedureView[]>>;
+    remove(id: string, version: number): Promise<IpcResult<ProcedureView[]>>;
   };
   /** Types of appointments: read by every user, changed by administrators. */
   appointmentTypes: {

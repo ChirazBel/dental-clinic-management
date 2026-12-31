@@ -179,7 +179,12 @@
       "visit_unavailable": "Cette visite n'est plus disponible. Choisissez-en une autre.",
       "procedure_not_found": "Cet acte a déjà été retiré.",
       "procedure_exists": "Un acte porte déjà ce nom.",
-      "procedure_code_exists": "Un acte a déjà ce code."
+      "procedure_code_exists": "Un acte a déjà ce code.",
+      "plan_not_found": "Plan de traitement introuvable.",
+      "plan_not_draft": "Ce plan ne peut plus être modifié. Proposez une autre option.",
+      "plan_incomplete": "Ce plan est vide ou des honoraires restent à fixer. Complétez-le avant d'enregistrer l'accord.",
+      "procedure_unavailable": "Un acte n'est plus dans la liste du cabinet. Retirez-le et choisissez-en un autre.",
+      "plan_option_accepted": "Une autre option de ce plan est déjà acceptée. Arrêtez-la ou terminez-la d'abord."
     }
   },
   "admin": {
@@ -1512,6 +1517,75 @@
     "calls_one": "{{count}} appel en tout.",
     "calls_many": "{{count}} appels en tout.",
     "calls_other": "{{count}} appels en tout."
+  },
+  "plans": {
+    "title": "Plans de traitement",
+    "description": "Ce qui est proposé au patient, étape par étape, avec les honoraires de chaque acte. Le total est une estimation, pas un devis signé.",
+    "empty": "Aucun plan de traitement.",
+    "open": "Ouvrir les plans",
+    "underWay": "Plan accepté :",
+    "add": "Nouveau plan",
+    "addOption": "Proposer une autre option",
+    "addOptionNamed": "Proposer une autre option que : {{title}}",
+    "editNamed": "Modifier le plan : {{title}}",
+    "saved": "Plan enregistré.",
+    "statusSaved": "Statut du plan enregistré.",
+    "written": "Rédigé le {{date}}",
+    "acceptedOn": "Accepté par le patient le {{date}}, pour {{amount}}.",
+    "statusOn": {
+      "declined": "Non retenu le {{date}}.",
+      "completed": "Terminé le {{date}}.",
+      "stopped": "Arrêté le {{date}}."
+    },
+    "statuses": {
+      "draft": "Brouillon",
+      "accepted": "Accepté",
+      "declined": "Non retenu",
+      "completed": "Terminé",
+      "stopped": "Arrêté"
+    },
+    "moves": {
+      "accepted": "Le patient accepte",
+      "declined": "Non retenu",
+      "completed": "Traitement terminé",
+      "stopped": "Traitement arrêté",
+      "reopen": "Reprendre le plan"
+    },
+    "acceptTitle": "Enregistrer l'accord du patient ?",
+    "acceptHint": "Le plan ne pourra plus être modifié. Son total de {{amount}} est conservé avec la date d'aujourd'hui. Pour un changement, proposez une autre option.",
+    "acceptOthers": "Les autres options encore en brouillon seront marquées « Non retenu ».",
+    "acceptConfirm": "Enregistrer l'accord",
+    "phase": "Étape {{phase}}",
+    "total": "Total estimé",
+    "noItems": "Aucun acte dans ce plan.",
+    "noFee": "Honoraires à fixer",
+    "onTooth": "Dent {{tooth}}, {{name}}",
+    "titleHint": "Par exemple « Option A : bridge ».",
+    "noProcedures": "La liste des actes du cabinet est vide. Un administrateur la remplit dans Administration.",
+    "chooseProcedure": "Choisir un acte",
+    "addItem": "Ajouter au plan",
+    "removeItem": "Retirer",
+    "removeItemNamed": "Retirer du plan : {{name}}",
+    "noTooth": "Aucune dent en particulier",
+    "permanentTeeth": "Dents permanentes",
+    "primaryTeeth": "Dents temporaires",
+    "fields": {
+      "title": "Titre du plan",
+      "procedure": "Acte",
+      "phase": "Étape",
+      "tooth": "Dent",
+      "fee": "Honoraires",
+      "surfaces": "Faces concernées (facultatif)"
+    },
+    "summary_one": "{{count}} plan.",
+    "summary_many": "{{count}} plans.",
+    "summary_other": "{{count}} plans.",
+    "options_one": "{{count}} option",
+    "options_many": "{{count}} options au choix",
+    "options_other": "{{count}} options au choix",
+    "undecided_one": "{{count}} acte n'a pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
+    "undecided_many": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
+    "undecided_other": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté."
   },
   "procedures": {
     "title": "Actes du cabinet",

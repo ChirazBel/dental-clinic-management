@@ -75,6 +75,10 @@ describe('demonstration clinic', () => {
       const findings = await db.selectFrom('tooth_condition').select('end_reason').execute();
       expect(findings.length).toBeGreaterThan(20);
       expect(await listProcedures(db)).toHaveLength(8);
+      const plans = await db.selectFrom('treatment_plan').select('status').execute();
+      expect(new Set(plans.map((p) => p.status))).toEqual(
+        new Set(['draft', 'accepted', 'declined']),
+      );
       const notes = await db.selectFrom('clinical_note').select('amendment_kind').execute();
       expect(notes.length).toBeGreaterThan(3);
       expect(notes.some((n) => n.amendment_kind === 'correction')).toBe(true);

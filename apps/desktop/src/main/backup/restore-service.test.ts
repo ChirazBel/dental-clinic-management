@@ -21,11 +21,13 @@ import {
 import { patientData } from '../test-fixtures/synthetic-patients';
 import { FindingInputSchema } from '../../shared/chart';
 import { MedicalProfileInputSchema } from '../../shared/medical';
+import { PlanInputSchema } from '../../shared/plans';
 import { ProcedureInputSchema } from '../../shared/procedures';
 import { createAppointment, listAppointments } from '../services/appointments';
 import { getChart, recordFinding } from '../services/chart';
 import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
 import { addNote, amendNote, listNotes } from '../services/notes';
+import { createPlan, listPlans, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
@@ -282,6 +284,15 @@ describe('restore', () => {
         ),
       );
 
+      const plans = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const { id: procedureId, feeMillimes } = procedures[0]!;
+        const item = { id: null, procedureId, phase: 1, tooth: 16, surfaces: ['O'], feeMillimes };
+        const input = PlanInputSchema.parse({ title: 'Plan inventé', items: [item] });
+        const [plan] = await createPlan(w, id, input, null);
+        return setPlanStatus(w, plan!.id, 1, 'accepted');
+      });
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -304,6 +315,7 @@ describe('restore', () => {
       expect(await getChart(local.db, id)).toEqual(chart);
       expect(await listNotes(local.db, id)).toEqual(notes);
       expect(await listProcedures(local.db)).toEqual(procedures);
+      expect(await listPlans(local.db, id)).toEqual(plans);
       const day = clinicDateKey(T0);
       expect(await listAppointments(local.db, { from: day, to: day })).toEqual([
         booked.appointment,

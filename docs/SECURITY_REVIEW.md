@@ -360,12 +360,26 @@ Known limits: text that was typed but not saved is lost when the session locks, 
 
 | Control | Evidence |
 |---|---|
-| Only `admin.settings` can read or change procedures and fees, for now. Dentists will read them with treatment plans (T4.5) | `ipc-authorization.test.ts` (generated matrix), `procedures-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Only `admin.settings` can change procedures and fees. Dentists read them to write a plan (`clinical.plan.write`, §4s) | `ipc-authorization.test.ts` (generated matrix), `procedures-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
 | Fees are whole millimes from the form to the database, which refuses fractions, negative amounts and amounts above 100 000 dinars | `shared/procedures.test.ts`, `services/procedures.test.ts` |
 | Two people cannot overwrite each other: a change based on an old version is refused | `services/procedures.test.ts` |
 | Changes are audited by field name; no name, code or fee is written to the audit log | `services/procedures.test.ts` |
 
 The list holds no patient data.
+
+## 4s. Controls implemented in Phase 4: treatment plans (verifiable)
+
+| Control | Evidence |
+|---|---|
+| `clinical.plan.read` to see them (dentists, assistants) and `clinical.plan.write` to write them (dentists only), as in the approved matrix. Reception and administrators get nothing | `ipc-authorization.test.ts` (generated matrix), `plans-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| An accepted plan cannot be changed. The date and the total are computed in the main process, never sent by the renderer, and written once, enforced by the database | `services/plans.test.ts` |
+| Two people cannot overwrite each other, and nobody can accept a plan that changed since it was shown | `services/plans.test.ts` |
+| An item keeps the procedure and names it was added with; the renderer cannot replace them, nor use items or options of another plan or patient | `services/plans.test.ts` |
+| Fees are whole millimes from the form to the database | `shared/plans.test.ts`, `services/plans.test.ts` |
+| Plans of merged files are read together and go back with their own file | `services/plans.test.ts` |
+| No title, name or fee is written to the audit log | `services/plans.test.ts` |
+
+Known limits: the acceptance is what the dentist records, not a signature of the patient (Q-L11). A plan that was typed but not saved is lost when the session locks, as in every form (T4.9 covers notes).
 
 ## 4a. Approved role and permission matrix (Phase 2)
 

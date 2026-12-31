@@ -52,6 +52,7 @@ import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
+import { PlanInputSchema, PlanStatusInput } from '../shared/plans';
 import { ProcedureInputSchema } from '../shared/procedures';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
@@ -139,6 +140,7 @@ import {
   saveMedicalProfile,
 } from './services/medical';
 import { addNote, amendNote, listNotes } from './services/notes';
+import { createPlan, listPlans, setPlanStatus, updatePlan } from './services/plans';
 import {
   addProcedure,
   listProcedures,
@@ -840,6 +842,34 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, AmendmentInputSchema]),
       (call, noteId, input) => write(call, (w) => amendNote(w, noteId, input)),
+    ),
+
+    // --- Treatment plans (clinical roles only; written by dentists) ------------------------------
+    [IPC_CHANNELS.plansProcedures]: route(
+      { kind: 'permission', permission: 'clinical.plan.write' },
+      none,
+      () => listProcedures(db),
+    ),
+    [IPC_CHANNELS.plansList]: route(
+      { kind: 'permission', permission: 'clinical.plan.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listPlans(db, patientId),
+    ),
+    [IPC_CHANNELS.plansCreate]: route(
+      { kind: 'permission', permission: 'clinical.plan.write' },
+      z.tuple([IdInput, PlanInputSchema, IdInput.nullable()]),
+      (call, patientId, input, optionOf) =>
+        write(call, (w) => createPlan(w, patientId, input, optionOf)),
+    ),
+    [IPC_CHANNELS.plansUpdate]: route(
+      { kind: 'permission', permission: 'clinical.plan.write' },
+      z.tuple([IdInput, VersionInput, PlanInputSchema]),
+      (call, id, version, input) => write(call, (w) => updatePlan(w, id, version, input)),
+    ),
+    [IPC_CHANNELS.plansSetStatus]: route(
+      { kind: 'permission', permission: 'clinical.plan.write' },
+      z.tuple([IdInput, VersionInput, PlanStatusInput]),
+      (call, id, version, status) => write(call, (w) => setPlanStatus(w, id, version, status)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

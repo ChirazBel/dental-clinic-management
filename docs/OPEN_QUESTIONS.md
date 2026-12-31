@@ -19,6 +19,7 @@ Legend: **L** legal (Tunisian lawyer / INPDP), **T** tax & accounting (expert-co
 | Q-L8 | Status of the draft law intended to replace Law 2004-63 and any new obligations (breach notification, DPO) | Lawyer | Ongoing |
 | Q-L9 | Breach notification obligations and procedure | Lawyer | Phase 9 incident plan |
 | Q-L10 | HIV status: may the clinic ask for it and record it, does it need a specific consent, and who in the clinic may read it? **The clinic asked for the question on 2026-12-27 (Q-B14); dentists and assistants read it with the rest of the questionnaire, reception does not.** | Lawyer / Ordre | Go-live |
+| Q-L11 | Treatment plans: must a patient accept an estimate in writing, above which amount, and what must the quote (devis) say? **Since 2026-12-30 the dentist records that the patient accepted, with the date and the total (T4.5). The software collects no signature and prints no quote yet.** | Lawyer / Ordre | FR-DOC-2 (Phase 8) |
 
 ## Tax and invoicing
 

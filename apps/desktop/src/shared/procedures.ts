@@ -27,6 +27,15 @@ export type ProcedureCategory = (typeof PROCEDURE_CATEGORIES)[number];
 /** Well above any single procedure: a larger amount is a typing mistake. */
 export const MAX_FEE = dinars(100_000);
 
+/** Whole millimes, or null for no fee. */
+export const FeeInput = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_FEE)
+  .nullable()
+  .transform((v): Millimes | null => (v === null ? null : millimes(v)));
+
 const NAME = z.string().max(120);
 const CODE = z.string().max(20);
 
@@ -39,13 +48,7 @@ export const ProcedureInputSchema = z
     /** The clinic's own short code. */
     code: field(CODE),
     /** Null: no usual fee, which is not the same as free. */
-    feeMillimes: z
-      .number()
-      .int()
-      .min(0)
-      .max(MAX_FEE)
-      .nullable()
-      .transform((v): Millimes | null => (v === null ? null : millimes(v))),
+    feeMillimes: FeeInput,
     cnamCode: field(CODE),
   })
   .strict()

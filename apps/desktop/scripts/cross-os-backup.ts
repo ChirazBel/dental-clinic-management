@@ -37,6 +37,7 @@ import { applyPendingRestore } from '../src/main/backup/restore-journal';
 import { memoryThrottle, RestoreService } from '../src/main/backup/restore-service';
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
+import { PlanInputSchema } from '../src/shared/plans';
 import { ProcedureInputSchema } from '../src/shared/procedures';
 import { authenticate, createUser } from '../src/main/services/accounts';
 import { addAppointmentType, listAppointmentTypes } from '../src/main/services/appointment-types';
@@ -50,6 +51,7 @@ import { DeviceContext } from '../src/main/services/device';
 import { readDocument } from '../src/main/services/documents';
 import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
 import { addNote, listNotes } from '../src/main/services/notes';
+import { createPlan, listPlans } from '../src/main/services/plans';
 import { addProcedure, listProcedures } from '../src/main/services/procedures';
 import { searchPatients } from '../src/main/services/patient-search';
 import { createPatient } from '../src/main/services/patients';
@@ -110,6 +112,7 @@ const PROCEDURE = ProcedureInputSchema.parse({
   category: 'prevention',
   feeMillimes: 62_500,
 });
+const PLAN_TITLE = 'Plan inventé خطة';
 const WAITING_NOTE = 'Remarque inventée ملاحظة';
 
 /** Attached to a second invented patient. */
@@ -156,7 +159,21 @@ async function create(outDir: string): Promise<void> {
         roles: ['dentist'],
         mustChangePassword: false,
       });
-      await addProcedure(w, PROCEDURE);
+      const [procedure] = await addProcedure(w, PROCEDURE);
+      const plan = PlanInputSchema.parse({
+        title: PLAN_TITLE,
+        items: [
+          {
+            id: null,
+            procedureId: procedure!.id,
+            phase: 1,
+            tooth: 16,
+            surfaces: [],
+            feeMillimes: PROCEDURE.feeMillimes,
+          },
+        ],
+      });
+      await createPlan(w, created.patient.id, plan, null);
       await addAppointmentType(w, TYPE);
       const [type] = await listAppointmentTypes(trx);
       const booked = await createAppointment(
@@ -320,6 +337,14 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
         const notes = await listNotes(local.db, found[0]!.id);
         if (notes.length !== 1 || notes[0]!.body !== CLINICAL_NOTE)
           fail(`${label}: the clinical notes differ`);
+        const [plan, ...morePlans] = await listPlans(local.db, found[0]!.id);
+        if (
+          morePlans.length > 0 ||
+          plan?.title !== PLAN_TITLE ||
+          plan.items[0]?.nameAr !== PROCEDURE.nameAr ||
+          plan.items[0].feeMillimes !== PROCEDURE.feeMillimes
+        )
+          fail(`${label}: the treatment plans differ`);
       }
       const [procedure, ...rest] = await listProcedures(local.db);
       if (

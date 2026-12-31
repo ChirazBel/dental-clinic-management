@@ -29,6 +29,7 @@ import type {
   PractitionerView,
 } from './appointments';
 import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
+import type { PlanInput, PlanStatus, PlanView } from './plans';
 import type { ProcedureInput, ProcedureView } from './procedures';
 import type {
   ClosureInput,
@@ -696,6 +697,22 @@ export interface DcmBridge {
     add(patientId: string, input: NoteInput): Promise<IpcResult<NoteView[]>>;
     /** Adds to a note, corrects it or withdraws it; the note itself never changes. */
     amend(noteId: string, input: AmendmentInput): Promise<IpcResult<NoteView[]>>;
+  };
+  /** Treatment plans: clinical roles only. Each write returns every plan, the latest first. */
+  plans: {
+    /** What can be added to a plan, with the usual fees. */
+    procedures(): Promise<IpcResult<ProcedureView[]>>;
+    list(patientId: string): Promise<IpcResult<PlanView[]>>;
+    /** `optionOf`: the plan that this one is another option of. */
+    create(
+      patientId: string,
+      input: PlanInput,
+      optionOf: string | null,
+    ): Promise<IpcResult<PlanView[]>>;
+    /** Drafts only. */
+    update(id: string, version: number, input: PlanInput): Promise<IpcResult<PlanView[]>>;
+    /** Accepting a plan declines its other options that are still drafts. */
+    setStatus(id: string, version: number, status: PlanStatus): Promise<IpcResult<PlanView[]>>;
   };
   /** Procedures of the clinic: administrators. Each call returns the whole list. */
   procedures: {

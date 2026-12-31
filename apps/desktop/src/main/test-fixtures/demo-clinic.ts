@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { clinicDateKey } from '@dcm/i18n';
 import { addDays, ageInYears } from '@dcm/shared';
 import { AppointmentTypeInputSchema } from '../../shared/appointment-types';
+import { PlanInputSchema } from '../../shared/plans';
 import { ProcedureInputSchema } from '../../shared/procedures';
 import {
   AppointmentInputSchema,
@@ -41,7 +42,8 @@ import { addAllergy, saveMedicalProfile } from '../services/medical';
 import { addNote, amendNote } from '../services/notes';
 import { addClosures, saveOpeningHours } from '../services/opening';
 import { createPatient } from '../services/patients';
-import { addProcedure } from '../services/procedures';
+import { createPlan, setPlanStatus } from '../services/plans';
+import { addProcedure, listProcedures } from '../services/procedures';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from '../services/recovery';
 import { listReminders, recordCall } from '../services/reminders';
 import type { WriteContext } from '../services/synced-write';
@@ -351,6 +353,29 @@ async function fillCharts(
         const body = 'Contrôle avancé à trois mois (exemple inventé).';
         await amendNote(w, note!.id, { kind: 'correction', body });
       }
+    }
+  });
+  await on(35, async (w) => {
+    const procedures = await listProcedures(w.trx);
+    const item = (name: string, phase: number, tooth: number | null, surfaces = '') => {
+      const { id: procedureId, feeMillimes } = procedures.find((p) => p.nameFr === name)!;
+      return { id: null, procedureId, phase, tooth, surfaces: [...surfaces], feeMillimes };
+    };
+    const plan = (title: string, items: ReturnType<typeof item>[]) =>
+      PlanInputSchema.parse({ title, items });
+    const crown = plan('Option A : couronne', [
+      item('Détartrage', 1, null),
+      item('Traitement canalaire molaire', 1, 36),
+      item('Couronne céramique', 2, 36),
+    ]);
+    const denture = plan('Option B : extraction et appareil', [
+      item('Extraction simple', 1, 36),
+      item('Appareil amovible', 2, null),
+    ]);
+    for (const [i, { id }] of caries.filter((_, n) => n % 2 === 1).entries()) {
+      const [first] = await createPlan(w, id, crown, null);
+      if (i % 2 === 0) await createPlan(w, id, denture, first!.id);
+      if (i % 3 === 0) await setPlanStatus(w, first!.id, first!.version, 'accepted');
     }
   });
 }

@@ -4,11 +4,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanItemView } from '../../../../shared/plans';
 import { procedureName } from '../../../../shared/procedures';
-import {
-  TreatmentInputSchema,
-  WithdrawalReasonInput,
-  type TreatmentView,
-} from '../../../../shared/treatments';
+import { TreatmentInputSchema, type TreatmentView } from '../../../../shared/treatments';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -26,7 +22,7 @@ import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
-import { fieldMessage, issueMessage, validateWith, type FieldErrors } from '../../lib/validation';
+import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
 import { controlClass } from './PatientForm';
 import {
   ProcedureOptions,
@@ -35,6 +31,10 @@ import {
   ToothWords,
   useMoney,
   type Place,
+  defaultDentist,
+  DentistField,
+  PastDayField,
+  Withdrawal,
 } from './treatment-fields';
 
 /** Shown before the user asks for the older ones. */
@@ -170,8 +170,11 @@ function TreatmentItem({
       </div>
       {withdrawing && (
         <Withdrawal
-          id={treatment.id}
           label={t('treatments.withdrawNamed', { name, date })}
+          submitLabel={t('treatments.withdraw')}
+          hint={t('treatments.withdrawHint')}
+          saved={t('treatments.withdrawnSaved')}
+          withdraw={(reason) => window.dcm.treatments.withdraw(treatment.id, reason)}
           onClose={() => setWithdrawing(false)}
           onSaved={(saved) => {
             setWithdrawing(false);
@@ -180,78 +183,6 @@ function TreatmentItem({
         />
       )}
     </li>
-  );
-}
-
-function Withdrawal({
-  id,
-  label,
-  onClose,
-  onSaved,
-}: {
-  id: string;
-  label: string;
-  onClose(): void;
-  onSaved(treatments: TreatmentView[]): void;
-}) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [reason, setReason] = useState('');
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    const checked = WithdrawalReasonInput.safeParse(reason);
-    setInvalid(checked.success ? null : fieldMessage(t, issueMessage(checked.error.issues[0]!)));
-    setError(null);
-    if (!checked.success) return;
-    setBusy(true);
-    try {
-      const saved = await call(window.dcm.treatments.withdraw(id, reason));
-      toast.success(t('treatments.withdrawnSaved'));
-      onSaved(saved);
-    } catch (e) {
-      setError(errorMessage(t, e));
-      setBusy(false);
-    }
-  };
-  return (
-    <form
-      className="flex flex-col gap-3 rounded-lg border p-3"
-      noValidate
-      aria-label={label}
-      onSubmit={(e) => void submit(e)}
-    >
-      <Field
-        label={t('treatments.fields.reason')}
-        hint={t('treatments.withdrawHint')}
-        error={invalid}
-      >
-        {(props) => (
-          <Input
-            {...props}
-            dir="auto"
-            autoFocus
-            autoComplete="off"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        )}
-      </Field>
-      {error && <FormAlert>{error}</FormAlert>}
-      <div className="flex justify-end gap-2">
-        {/* "Close" and not "Cancel": the form itself cancels a treatment. */}
-        <Button type="button" size="sm" variant="outline" onClick={onClose}>
-          {t('actions.close')}
-        </Button>
-        <Button type="submit" size="sm" disabled={busy}>
-          {t('treatments.withdraw')}
-        </Button>
-      </div>
-    </form>
   );
 }
 
@@ -315,10 +246,7 @@ function NewTreatment({
   const { plans, procedures, dentists } = loaded.data;
   const planned = plans.flatMap((plan) => plan.items);
   // Until the user chooses: themselves, or the only dentist.
-  const performer =
-    dentist ??
-    dentists.find((d) => d.id === view.user?.id)?.id ??
-    (dentists.length === 1 ? dentists[0]!.id : '');
+  const performer = dentist ?? defaultDentist(dentists, view.user?.id);
 
   const choose = (id: string) => {
     setChosen(id);
@@ -416,40 +344,18 @@ function NewTreatment({
             />
           )}
         </Field>
-        <Field
+        <PastDayField
           label={t('treatments.fields.performedOn')}
           error={fieldMessage(t, errors.performedOn)}
-        >
-          {(props) => (
-            <Input
-              {...props}
-              type="date"
-              max={clinicDateKey(new Date())}
-              value={performedOn}
-              onChange={(e) => setPerformedOn(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          label={t('treatments.fields.performedBy')}
+          value={performedOn}
+          onChange={setPerformedOn}
+        />
+        <DentistField
           error={fieldMessage(t, errors.performedBy)}
-        >
-          {(props) => (
-            <select
-              {...props}
-              className={cn(controlClass, 'h-9')}
-              value={performer}
-              onChange={(e) => setDentist(e.target.value)}
-            >
-              {!performer && <option value="" />}
-              {dentists.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.displayName}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+          dentists={dentists}
+          value={performer}
+          onChange={setDentist}
+        />
       </div>
       <p className="text-xs text-muted-foreground">{t('treatments.hint')}</p>
       {error && <FormAlert>{error}</FormAlert>}

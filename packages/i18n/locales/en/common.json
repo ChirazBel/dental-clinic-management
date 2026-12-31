@@ -188,7 +188,9 @@
       "plan_item_unavailable": "This item of the plan is already done, or the plan is no longer under way.",
       "performer_unavailable": "This dentist no longer has an active account. Choose another.",
       "treatment_not_found": "Treatment not found.",
-      "treatment_withdrawn": "This treatment is already cancelled."
+      "treatment_withdrawn": "This treatment is already cancelled.",
+      "exam_not_found": "Examination not found.",
+      "exam_withdrawn": "This examination is cancelled."
     }
   },
   "admin": {
@@ -366,7 +368,7 @@
   "permissions": {
     "clinical_history_write": "Update medical history and allergies",
     "clinical_chart_write": "Update the dental chart and record treatments done",
-    "clinical_notes_write": "Write clinical notes"
+    "clinical_notes_write": "Write examinations and clinical notes"
   },
   "backups": {
     "title": "Encrypted backups",
@@ -520,7 +522,8 @@
     "waitingWindow": "The appointment does not fit between these two times.",
     "procedureName": "Enter a name in French or in Arabic.",
     "amount": "An amount in dinars, for example 60 or 62.500.",
-    "amountMax": "Amount too high: 100,000 dinars at most."
+    "amountMax": "Amount too high: 100,000 dinars at most.",
+    "examEmpty": "Fill in at least one section."
   },
   "audit": {
     "title": "Audit log",
@@ -633,7 +636,8 @@
       "waiting_list_entry": "Waiting list request",
       "reminder_call": "Reminder call",
       "appointment_type": "Appointment type",
-      "procedure_catalogue": "Clinic procedure"
+      "procedure_catalogue": "Clinic procedure",
+      "clinical_exam": "Clinical examination"
     },
     "operations": {
       "create": "created",
@@ -1573,6 +1577,44 @@
     "undecided_one": "{{count}} procedure has no fee yet: the total is incomplete and the plan cannot be accepted.",
     "undecided_other": "{{count}} procedures have no fee yet: the total is incomplete and the plan cannot be accepted.",
     "doneOn": "Done on {{date}}"
+  },
+  "exams": {
+    "title": "Clinical examinations",
+    "empty": "No examination recorded.",
+    "add": "New examination",
+    "named": "Examination of {{date}}",
+    "hint": "What is found on the teeth is recorded in the dental chart. Text that is not saved is lost if you leave the page or if the session locks.",
+    "saved": "Examination recorded.",
+    "correct": "Correct",
+    "correctNamed": "Correct the examination of {{date}}",
+    "corrected": "Correction recorded; the original version is kept.",
+    "correctedOn": "Corrected on {{date}}",
+    "version": "Version of {{date}}",
+    "withdraw": "Cancel this examination",
+    "withdrawNamed": "Cancel the examination of {{date}}",
+    "withdrawHint": "For an examination recorded in the wrong file or twice. It will be hidden but stay readable, and this is final.",
+    "withdrawnSaved": "Examination cancelled.",
+    "showWithdrawn": "Show the cancelled examination",
+    "noHygiene": "Not recorded",
+    "hygiene": {
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor"
+    },
+    "fields": {
+      "examinedOn": "Date of the examination",
+      "complaint": "Reason for the visit",
+      "extraoral": "Extraoral examination",
+      "softTissues": "Mucosa and soft tissues",
+      "periodontal": "Gums and periodontium",
+      "occlusion": "Occlusion and jaw joint",
+      "conclusion": "Conclusion",
+      "hygiene": "Oral hygiene"
+    },
+    "earlier_one": "Show the previous version",
+    "earlier_other": "Show the {{count}} previous versions",
+    "showOlder_one": "Show {{count}} older examination",
+    "showOlder_other": "Show {{count}} older examinations"
   },
   "treatments": {
     "title": "Treatments done",

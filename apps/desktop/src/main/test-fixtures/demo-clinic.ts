@@ -12,6 +12,7 @@ import { clinicDateKey } from '@dcm/i18n';
 import { addDays, ageInYears } from '@dcm/shared';
 import { AppointmentTypeInputSchema } from '../../shared/appointment-types';
 import { PlanInputSchema } from '../../shared/plans';
+import { ExamInputSchema } from '../../shared/exams';
 import { TreatmentInputSchema } from '../../shared/treatments';
 import { ProcedureInputSchema } from '../../shared/procedures';
 import {
@@ -45,6 +46,7 @@ import { addClosures, saveOpeningHours } from '../services/opening';
 import { createPatient } from '../services/patients';
 import { createPlan, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
+import { correctExam, recordExam } from '../services/exams';
 import { recordTreatment } from '../services/treatments';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from '../services/recovery';
 import { listReminders, recordCall } from '../services/reminders';
@@ -340,6 +342,23 @@ async function fillCharts(
       ];
       const [first] = await recordFinding(w, id, teeth[0]!);
       for (const next of teeth.slice(1)) await recordFinding(w, id, next);
+      const exam = ExamInputSchema.parse({
+        complaint:
+          i % 2 === 0 ? 'Douleur à la mastication, à gauche (exemple inventé).' : 'Contrôle.',
+        extraoral: '',
+        softTissues: i % 3 === 0 ? 'Muqueuses saines.' : '',
+        periodontal: i % 2 === 0 ? 'Tartre en bas devant.\nSaignement au sondage.' : '',
+        occlusion: '',
+        conclusion: 'Soin de la dent 36, puis détartrage.',
+        hygiene: i % 2 === 0 ? 'fair' : 'good',
+        examinedOn: clinicDateKey(w.now),
+        examinedBy: w.userId,
+      });
+      const [recorded] = await recordExam(w, id, exam);
+      if (i === 0) {
+        const corrected = { ...exam, occlusion: 'Classe I des deux côtés.' };
+        await correctExam(w, recorded!.id, recorded!.id, corrected);
+      }
       found.push({ id, caries: first! });
     }
     return found;

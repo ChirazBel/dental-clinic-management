@@ -47,6 +47,7 @@ export const ENTITY_REGISTRY = {
   appointment_type: { dataClass: 'administrative', policy: 'field-merge' },
   waiting_list_entry: { dataClass: 'administrative', policy: 'field-merge' },
   reminder_call: { dataClass: 'administrative', policy: 'append-only' },
+  clinical_exam: { dataClass: 'clinical', policy: 'append-only' },
   clinical_note: { dataClass: 'clinical', policy: 'append-only' },
   tooth_condition: { dataClass: 'clinical', policy: 'manual-review' },
   procedure_catalogue: { dataClass: 'reference', policy: 'field-merge' },

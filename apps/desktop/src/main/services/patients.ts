@@ -45,6 +45,8 @@ export class PatientError extends Error {
       | 'performer_unavailable'
       | 'treatment_not_found'
       | 'treatment_withdrawn'
+      | 'exam_not_found'
+      | 'exam_withdrawn'
       | 'procedure_unavailable'
       | 'status_not_allowed',
   ) {

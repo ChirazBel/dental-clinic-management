@@ -81,6 +81,9 @@ describe('demonstration clinic', () => {
       );
       const treatments = await db.selectFrom('procedure_record').select('plan_item_id').execute();
       expect(treatments.length).toBeGreaterThan(1);
+      const exams = await db.selectFrom('clinical_exam').select('amendment_kind').execute();
+      expect(exams.length).toBeGreaterThan(3);
+      expect(exams.some((e) => e.amendment_kind === 'correction')).toBe(true);
       const notes = await db.selectFrom('clinical_note').select('amendment_kind').execute();
       expect(notes.length).toBeGreaterThan(3);
       expect(notes.some((n) => n.amendment_kind === 'correction')).toBe(true);

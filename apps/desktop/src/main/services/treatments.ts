@@ -3,13 +3,12 @@
  * row that points at the treatment. Every write goes through recordChange() in the same transaction
  * and returns the treatments of the patient as they are afterwards.
  */
-import { clinicDateKey } from '@dcm/i18n';
 import { fdi, millimes, uuidv7 } from '@dcm/shared';
 import type { Kysely, Transaction } from 'kysely';
 import { SURFACES } from '../../shared/chart';
 import type { TreatmentData, TreatmentView } from '../../shared/treatments';
 import type { Database, ProcedureRecordTable, SyncColumns } from '../db/schema';
-import { listPractitioners } from './appointments';
+import { listPractitioners, visitOfDay } from './appointments';
 import { patientFileIds } from './patient-files';
 import { getPatient, PatientError } from './patients';
 import { listProcedures } from './procedures';
@@ -109,20 +108,6 @@ async function openPlanItem(ctx: WriteContext, patientId: string, id: string, pr
   return item;
 }
 
-/** The visit of the patient on that day, if any: with this dentist rather than with another. */
-async function visitOf(ctx: WriteContext, patientId: string, input: TreatmentData) {
-  const visits = await ctx.trx
-    .selectFrom('appointment')
-    .select(['id', 'starts_at', 'practitioner_id'])
-    .where('patient_id', 'in', await patientFileIds(ctx.trx, patientId))
-    .where('deleted_at', 'is', null)
-    .where('status', 'not in', ['cancelled', 'no_show'])
-    .orderBy('starts_at')
-    .execute();
-  const ofDay = visits.filter((v) => clinicDateKey(Date.parse(v.starts_at)) === input.performedOn);
-  return (ofDay.find((v) => v.practitioner_id === input.performedBy) ?? ofDay[0])?.id ?? null;
-}
-
 async function insert(
   ctx: WriteContext,
   patientId: string,
@@ -168,7 +153,7 @@ export async function recordTreatment(
   if (!item && !procedure) throw new PatientError('procedure_unavailable');
   // With its plan, so that separating two files keeps them together.
   await insert(ctx, item?.patient_id ?? patientId, {
-    appointment_id: await visitOf(ctx, patientId, input),
+    appointment_id: await visitOfDay(ctx.trx, patientId, input.performedOn, input.performedBy),
     plan_item_id: planItemId,
     procedure_id: procedureId,
     name_fr: item ? item.name_fr : procedure!.nameFr,

@@ -52,6 +52,7 @@ import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
+import { ExamInputSchema } from '../shared/exams';
 import { PlanInputSchema, PlanStatusInput } from '../shared/plans';
 import { ProcedureInputSchema } from '../shared/procedures';
 import { TreatmentInputSchema, WithdrawalReasonInput } from '../shared/treatments';
@@ -141,6 +142,7 @@ import {
   saveMedicalProfile,
 } from './services/medical';
 import { addNote, amendNote, listNotes } from './services/notes';
+import { correctExam, listExams, recordExam, withdrawExam } from './services/exams';
 import { createPlan, listPlans, setPlanStatus, updatePlan } from './services/plans';
 import { listTreatments, recordTreatment, withdrawTreatment } from './services/treatments';
 import {
@@ -872,6 +874,28 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'clinical.plan.write' },
       z.tuple([IdInput, VersionInput, PlanStatusInput]),
       (call, id, version, status) => write(call, (w) => setPlanStatus(w, id, version, status)),
+    ),
+
+    // --- Clinical examinations (clinical roles only) --------------------------------------------
+    [IPC_CHANNELS.examsList]: route(
+      { kind: 'permission', permission: 'clinical.notes.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listExams(db, patientId),
+    ),
+    [IPC_CHANNELS.examsRecord]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput, ExamInputSchema]),
+      (call, patientId, input) => write(call, (w) => recordExam(w, patientId, input)),
+    ),
+    [IPC_CHANNELS.examsCorrect]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput, IdInput, ExamInputSchema]),
+      (call, id, baseId, input) => write(call, (w) => correctExam(w, id, baseId, input)),
+    ),
+    [IPC_CHANNELS.examsWithdraw]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput, WithdrawalReasonInput]),
+      (call, id, reason) => write(call, (w) => withdrawExam(w, id, reason)),
     ),
 
     // --- Treatments done (clinical roles only) --------------------------------------------------

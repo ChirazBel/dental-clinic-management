@@ -188,7 +188,9 @@
       "plan_item_unavailable": "Cet acte du plan est déjà réalisé, ou le plan n'est plus en cours.",
       "performer_unavailable": "Ce dentiste n'a plus de compte actif. Choisissez-en un autre.",
       "treatment_not_found": "Soin introuvable.",
-      "treatment_withdrawn": "Ce soin est déjà annulé."
+      "treatment_withdrawn": "Ce soin est déjà annulé.",
+      "exam_not_found": "Examen introuvable.",
+      "exam_withdrawn": "Cet examen est annulé."
     }
   },
   "admin": {
@@ -366,7 +368,7 @@
   "permissions": {
     "clinical_history_write": "Compléter les antécédents médicaux et allergies",
     "clinical_chart_write": "Mettre à jour le schéma dentaire et enregistrer les soins réalisés",
-    "clinical_notes_write": "Rédiger des notes cliniques"
+    "clinical_notes_write": "Rédiger des examens et des notes cliniques"
   },
   "backups": {
     "title": "Sauvegardes chiffrées",
@@ -520,7 +522,8 @@
     "waitingWindow": "Le rendez-vous ne tient pas entre ces deux heures.",
     "procedureName": "Indiquez un nom en français ou en arabe.",
     "amount": "Montant en dinars, par exemple 60 ou 62,500.",
-    "amountMax": "Montant trop élevé : 100 000 dinars au maximum."
+    "amountMax": "Montant trop élevé : 100 000 dinars au maximum.",
+    "examEmpty": "Remplissez au moins une rubrique."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -633,7 +636,8 @@
       "waiting_list_entry": "Demande de rendez-vous (liste d'attente)",
       "reminder_call": "Appel (rappel de rendez-vous)",
       "appointment_type": "Type de rendez-vous",
-      "procedure_catalogue": "Acte du cabinet"
+      "procedure_catalogue": "Acte du cabinet",
+      "clinical_exam": "Examen clinique"
     },
     "operations": {
       "create": "création",
@@ -1591,6 +1595,46 @@
     "undecided_many": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
     "undecided_other": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
     "doneOn": "Réalisé le {{date}}"
+  },
+  "exams": {
+    "title": "Examens cliniques",
+    "empty": "Aucun examen enregistré.",
+    "add": "Nouvel examen",
+    "named": "Examen du {{date}}",
+    "hint": "Les constats sur les dents s'enregistrent dans le schéma dentaire. Un texte non enregistré est perdu si vous quittez la page ou si la session se verrouille.",
+    "saved": "Examen enregistré.",
+    "correct": "Corriger",
+    "correctNamed": "Corriger l'examen du {{date}}",
+    "corrected": "Correction enregistrée ; la version d'origine est conservée.",
+    "correctedOn": "Corrigé le {{date}}",
+    "version": "Version du {{date}}",
+    "withdraw": "Annuler cet examen",
+    "withdrawNamed": "Annuler l'examen du {{date}}",
+    "withdrawHint": "Pour un examen enregistré dans le mauvais dossier ou en double. Il sera masqué mais restera consultable, et l'annulation est définitive.",
+    "withdrawnSaved": "Examen annulé.",
+    "showWithdrawn": "Afficher l'examen annulé",
+    "noHygiene": "Non renseignée",
+    "hygiene": {
+      "good": "Bonne",
+      "fair": "Moyenne",
+      "poor": "Insuffisante"
+    },
+    "fields": {
+      "examinedOn": "Date de l'examen",
+      "complaint": "Motif de consultation",
+      "extraoral": "Examen exobuccal",
+      "softTissues": "Muqueuses et tissus mous",
+      "periodontal": "Gencives et parodonte",
+      "occlusion": "Occlusion et articulation",
+      "conclusion": "Conclusion",
+      "hygiene": "Hygiène bucco-dentaire"
+    },
+    "earlier_one": "Afficher la version précédente",
+    "earlier_many": "Afficher les {{count}} versions précédentes",
+    "earlier_other": "Afficher les {{count}} versions précédentes",
+    "showOlder_one": "Afficher {{count}} examen plus ancien",
+    "showOlder_many": "Afficher {{count}} examens plus anciens",
+    "showOlder_other": "Afficher {{count}} examens plus anciens"
   },
   "treatments": {
     "title": "Soins réalisés",

@@ -84,7 +84,7 @@ Priority: **M** = must (version 1), **S** = should, **C** = could.
 | FR-DEN-2 | Tooth numbering display configurable: FDI (default), Universal, Palmer; FDI stored internally (**primitives implemented in Phase 1**) | M |
 | FR-DEN-3 | Tooth and surface conditions (caries, restoration, crown, missing, implant, root canal, fracture, mobility…) from a catalogue (**implemented, T4.1 to T4.3; fixed list confirmed by the clinic, Q-B21**) | M |
 | FR-DEN-4 | Procedure catalogue with codes, default fees and CNAM nomenclature mapping (**implemented, T4.2; CNAM code as typed until Q-B6**) | M |
-| FR-DEN-5 | Clinical examination records (chief complaint, findings, periodontal notes) | M |
+| FR-DEN-5 | Clinical examination records (chief complaint, findings, periodontal notes) (**implemented, T4.6; sections to confirm: Q-B22**) | M |
 | FR-DEN-6 | Treatment plans with phases, alternatives, estimates and patient acceptance (**implemented, T4.5; signature: Q-L11**) | M |
 | FR-DEN-7 | Clinical notes: append-only; corrections are signed amendments linked to the original (**implemented, T4.4; legal signature: Q-L7**) | M |
 | FR-DEN-8 | Complete historical view: odontogram state at any past date (**implemented, T4.3**) | S |

@@ -9,6 +9,12 @@ import { checkSurfaces, SurfacesInput, ToothInput, type Surface } from './chart'
 import { oneLine } from './patients';
 import { FeeInput, type ProcedureData } from './procedures';
 
+/** A day in Tunis, today or earlier. */
+export const PastDayInput = z.iso
+  .date()
+  .refine((day) => day >= '1900-01-01', { message: 'invalid' })
+  .refine((day) => day <= clinicDateKey(new Date()), { message: 'document_date_future' });
+
 export const TreatmentInputSchema = z
   .object({
     procedureId: z.uuid(),
@@ -19,10 +25,7 @@ export const TreatmentInputSchema = z
     /** Null while the fee is not decided. */
     feeMillimes: FeeInput,
     /** Day in Tunis. The visit of that day is linked by the main process. */
-    performedOn: z.iso
-      .date()
-      .refine((day) => day >= '1900-01-01', { message: 'invalid' })
-      .refine((day) => day <= clinicDateKey(new Date()), { message: 'document_date_future' }),
+    performedOn: PastDayInput,
     /** A dentist. */
     performedBy: z.uuid(),
   })

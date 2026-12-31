@@ -34,6 +34,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
   national_id_type_required: 'validation.nationalIdType',
   procedure_name_required: 'validation.procedureName',
   field_required: 'validation.required',
+  exam_empty: 'validation.examEmpty',
   medical_profile_empty: 'validation.medicalEmpty',
   cin_format: 'validation.cin',
   document_date_future: 'validation.dateFuture',

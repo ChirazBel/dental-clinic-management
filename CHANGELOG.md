@@ -4,6 +4,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: treatments done
+- **Treatments done** on the patient file: the procedure, the tooth and its surfaces, the day, the dentist, the fee, and who recorded it. The visit of that day is linked automatically.
+- An item of an accepted plan can be chosen, which fills in the rest. The plan then shows the day it was done, and it cannot be done twice.
+- A recorded treatment is never changed: a mistake is cancelled with a reason and stays visible.
+- Dentists and assistants only; reception sees none of it. Assistants can record if the clinic allows it, under the name of the dentist.
+- Fixed: cards of the patient file without content had no space below their text.
+- Database migration `0018_procedure_record`. Older backups are migrated when restored.
+
 ### Added — Phase 4: treatment plans
 - **Treatment plans** on the patient file: procedures from the clinic's list, phase by phase, each with its fee and, if useful, a tooth and its surfaces. The estimated total is shown in dinars and says when a fee is still to be decided.
 - **Other options** of the same plan side by side. Recording that the patient accepts one declines the others that are still drafts.

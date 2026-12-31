@@ -2,18 +2,12 @@
  * Treatment plans of a patient (T4.5): what is proposed, phase by phase, the other options, the
  * estimate and the answer of the patient. Shown only to roles that may read them.
  */
-import { formatDate, LANGUAGES } from '@dcm/i18n';
-import {
-  type FdiCode,
-  formatMoney,
-  type Millimes,
-  PERMANENT_TEETH,
-  PRIMARY_TEETH,
-} from '@dcm/shared';
+import { formatDate, formatDateKey } from '@dcm/i18n';
+import type { FdiCode } from '@dcm/shared';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { surfacesOf, type Surface } from '../../../../shared/chart';
+import type { Surface } from '../../../../shared/chart';
 import type { PatientView } from '../../../../shared/patients';
 import {
   byPhase,
@@ -28,11 +22,7 @@ import {
   type PlanStatus,
   type PlanView,
 } from '../../../../shared/plans';
-import {
-  PROCEDURE_CATEGORIES,
-  procedureName,
-  type ProcedureView,
-} from '../../../../shared/procedures';
+import { procedureName, type ProcedureView } from '../../../../shared/procedures';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -42,10 +32,9 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card';
-import { Checkbox, Field, FormAlert, Input } from '../../components/ui/input';
+import { Field, FormAlert, Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
-import { useDentalWords } from '../../lib/dental-words';
 import { errorMessage } from '../../lib/errors';
 import { feeText, readFee } from '../../lib/fees';
 import { patientNames } from '../../lib/patient-display';
@@ -55,6 +44,13 @@ import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
 import { fieldMessage, validateWith } from '../../lib/validation';
 import { controlClass } from './PatientForm';
+import {
+  ProcedureOptions,
+  SurfacesField,
+  ToothField,
+  ToothWords,
+  useMoney,
+} from './treatment-fields';
 
 const TONES = {
   draft: 'neutral',
@@ -66,11 +62,6 @@ const TONES = {
 
 function usePlans(patientId: string) {
   return useLoader(useCallback(() => call(window.dcm.plans.list(patientId)), [patientId]));
-}
-
-function useMoney() {
-  const { preferences } = usePreferences();
-  return (amount: Millimes) => formatMoney(amount, LANGUAGES[preferences.language].intlLocale);
 }
 
 /** On the patient file: whether there are plans, and the way to them. */
@@ -392,18 +383,17 @@ function PlanCard({
 function PlanItem({ item }: { item: PlanItemView }) {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
-  const { toothName, surfaceName } = useDentalWords();
   const money = useMoney();
-  const { tooth, surfaces } = item;
   return (
     <li className="flex items-start gap-4 p-3 text-sm">
       <div className="min-w-0 flex-1 break-words">
         <bdi className="font-medium">{procedureName(item, preferences.language)}</bdi>
-        {tooth !== null && (
-          <span className="block text-xs text-muted-foreground">
-            {t('plans.onTooth', { tooth, name: toothName(tooth) })}
-            {surfaces.length > 0 &&
-              ` (${surfaces.map((s) => surfaceName(tooth, s)).join(t('chart.separator'))})`}
+        <ToothWords item={item} />
+        {item.doneOn && (
+          <span className="block text-xs text-success">
+            {t('plans.doneOn', {
+              date: formatDateKey(item.doneOn, preferences.language, { dateStyle: 'medium' }),
+            })}
           </span>
         )}
       </div>
@@ -567,18 +557,7 @@ function PlanForm({
                   onChange={(e) => setChosen(e.target.value)}
                 >
                   <option value="">{t('plans.chooseProcedure')}</option>
-                  {PROCEDURE_CATEGORIES.map((category) => {
-                    const offered = list.filter((p) => p.category === category);
-                    return offered.length === 0 ? null : (
-                      <optgroup key={category} label={t(`procedures.categories.${category}`)}>
-                        {offered.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {procedureName(p, preferences.language)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    );
-                  })}
+                  <ProcedureOptions procedures={list} />
                 </select>
               )}
             </Field>
@@ -624,15 +603,7 @@ function ItemRow({
   onRemove(): void;
 }) {
   const { t } = useTranslation();
-  const { toothName, surfaceName } = useDentalWords();
-  const { tooth, surfaces } = row;
   const { error } = readFee(row.fee);
-  const teeth = (codes: readonly FdiCode[]) =>
-    codes.map((code) => (
-      <option key={code} value={code}>
-        {code} · {toothName(code)}
-      </option>
-    ));
   return (
     <li>
       <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
@@ -656,26 +627,7 @@ function ItemRow({
               </select>
             )}
           </Field>
-          <Field label={t('plans.fields.tooth')}>
-            {(props) => (
-              <select
-                {...props}
-                className={cn(controlClass, 'h-9')}
-                value={tooth ?? ''}
-                onChange={(e) => {
-                  const all = [...PERMANENT_TEETH, ...PRIMARY_TEETH];
-                  const next = all.find((code) => String(code) === e.target.value) ?? null;
-                  // Front teeth have a cutting edge where the others have a chewing face.
-                  const possible = next === null ? [] : surfacesOf(next);
-                  onChange({ tooth: next, surfaces: surfaces.filter((s) => possible.includes(s)) });
-                }}
-              >
-                <option value="">{t('plans.noTooth')}</option>
-                <optgroup label={t('plans.permanentTeeth')}>{teeth(PERMANENT_TEETH)}</optgroup>
-                <optgroup label={t('plans.primaryTeeth')}>{teeth(PRIMARY_TEETH)}</optgroup>
-              </select>
-            )}
-          </Field>
+          <ToothField value={row} onChange={onChange} />
           <Field
             label={t('plans.fields.fee')}
             error={checked && error ? fieldMessage(t, error) : null}
@@ -701,28 +653,7 @@ function ItemRow({
             {t('plans.removeItem')}
           </Button>
         </div>
-        {tooth !== null && (
-          <div
-            role="group"
-            aria-label={t('plans.fields.surfaces')}
-            className="flex flex-wrap gap-4"
-          >
-            {surfacesOf(tooth).map((surface) => (
-              <Checkbox
-                key={surface}
-                label={surfaceName(tooth, surface)}
-                checked={surfaces.includes(surface)}
-                onChange={() =>
-                  onChange({
-                    surfaces: surfaces.includes(surface)
-                      ? surfaces.filter((s) => s !== surface)
-                      : [...surfaces, surface],
-                  })
-                }
-              />
-            ))}
-          </div>
-        )}
+        <SurfacesField value={row} onChange={onChange} />
       </fieldset>
     </li>
   );

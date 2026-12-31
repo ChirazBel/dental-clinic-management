@@ -22,13 +22,15 @@ import { patientData } from '../test-fixtures/synthetic-patients';
 import { FindingInputSchema } from '../../shared/chart';
 import { MedicalProfileInputSchema } from '../../shared/medical';
 import { PlanInputSchema } from '../../shared/plans';
+import { TreatmentInputSchema } from '../../shared/treatments';
 import { ProcedureInputSchema } from '../../shared/procedures';
-import { createAppointment, listAppointments } from '../services/appointments';
+import { createAppointment, listAppointments, listPractitioners } from '../services/appointments';
 import { getChart, recordFinding } from '../services/chart';
 import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/medical';
 import { addNote, amendNote, listNotes } from '../services/notes';
 import { createPlan, listPlans, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
+import { listTreatments, recordTreatment, withdrawTreatment } from '../services/treatments';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
 import { fakeOs, useTempDir } from '../test-utils';
@@ -293,6 +295,19 @@ describe('restore', () => {
         return setPlanStatus(w, plan!.id, 1, 'accepted');
       });
 
+      const treatments = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const [dentist] = await listPractitioners(trx);
+        const { id: planItemId, procedureId, tooth, surfaces, feeMillimes } = plans[0]!.items[0]!;
+        const input = TreatmentInputSchema.parse({
+          ...{ planItemId, procedureId, tooth, surfaces, feeMillimes },
+          ...{ performedOn: '2026-01-05', performedBy: dentist!.id },
+        });
+        const [first] = await recordTreatment(w, id, { ...input, planItemId: null });
+        await withdrawTreatment(w, first!.id, 'Erreur');
+        return recordTreatment(w, id, input);
+      });
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -315,7 +330,12 @@ describe('restore', () => {
       expect(await getChart(local.db, id)).toEqual(chart);
       expect(await listNotes(local.db, id)).toEqual(notes);
       expect(await listProcedures(local.db)).toEqual(procedures);
-      expect(await listPlans(local.db, id)).toEqual(plans);
+      expect(await listTreatments(local.db, id)).toEqual(treatments);
+      expect((await listPlans(local.db, id))[0]).toMatchObject({
+        title: 'Plan inventé',
+        accepted: plans[0]!.accepted,
+        items: [{ feeMillimes: 62_500, doneOn: '2026-01-05' }],
+      });
       const day = clinicDateKey(T0);
       expect(await listAppointments(local.db, { from: day, to: day })).toEqual([
         booked.appointment,

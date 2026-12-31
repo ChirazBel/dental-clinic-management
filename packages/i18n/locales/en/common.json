@@ -184,7 +184,11 @@
       "plan_not_draft": "This plan can no longer be changed. Propose another option.",
       "plan_incomplete": "This plan is empty or a fee is still to be decided. Complete it before recording the acceptance.",
       "procedure_unavailable": "A procedure is no longer in the clinic's list. Remove it and choose another.",
-      "plan_option_accepted": "Another option of this plan is already accepted. Stop or complete it first."
+      "plan_option_accepted": "Another option of this plan is already accepted. Stop or complete it first.",
+      "plan_item_unavailable": "This item of the plan is already done, or the plan is no longer under way.",
+      "performer_unavailable": "This dentist no longer has an active account. Choose another.",
+      "treatment_not_found": "Treatment not found.",
+      "treatment_withdrawn": "This treatment is already cancelled."
     }
   },
   "admin": {
@@ -361,7 +365,7 @@
   },
   "permissions": {
     "clinical_history_write": "Update medical history and allergies",
-    "clinical_chart_write": "Update the dental chart",
+    "clinical_chart_write": "Update the dental chart and record treatments done",
     "clinical_notes_write": "Write clinical notes"
   },
   "backups": {
@@ -1567,7 +1571,35 @@
     "options_one": "{{count}} option",
     "options_other": "{{count}} options to choose from",
     "undecided_one": "{{count}} procedure has no fee yet: the total is incomplete and the plan cannot be accepted.",
-    "undecided_other": "{{count}} procedures have no fee yet: the total is incomplete and the plan cannot be accepted."
+    "undecided_other": "{{count}} procedures have no fee yet: the total is incomplete and the plan cannot be accepted.",
+    "doneOn": "Done on {{date}}"
+  },
+  "treatments": {
+    "title": "Treatments done",
+    "empty": "No treatment recorded.",
+    "add": "Record a treatment",
+    "hint": "A recorded treatment can no longer be changed, only cancelled with a reason. The dental chart does not change: record the new finding there.",
+    "saved": "Treatment recorded.",
+    "choose": "Choose a procedure",
+    "planned": "Accepted plan: {{title}}",
+    "by": "By {{name}}",
+    "recordedBy": "recorded by {{name}}",
+    "visitAt": "appointment at {{time}}",
+    "ofPlan": "plan \"{{title}}\"",
+    "withdraw": "Cancel this treatment",
+    "withdrawNamed": "Cancel the treatment: {{name}}, {{date}}",
+    "withdrawHint": "For a treatment recorded by mistake. It stays visible with the reason, and this is final.",
+    "withdrawnSaved": "Treatment cancelled.",
+    "withdrawn": "Cancelled on {{date}}: {{reason}}",
+    "noDentist": "No dentist has an active account. An administrator creates it under Administration.",
+    "fields": {
+      "procedure": "Procedure",
+      "performedOn": "Date of the treatment",
+      "performedBy": "Dentist",
+      "reason": "Reason for cancelling"
+    },
+    "showOlder_one": "Show {{count}} older treatment",
+    "showOlder_other": "Show {{count}} older treatments"
   },
   "procedures": {
     "title": "Clinic procedures",

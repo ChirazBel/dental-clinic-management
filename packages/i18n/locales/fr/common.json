@@ -184,7 +184,11 @@
       "plan_not_draft": "Ce plan ne peut plus être modifié. Proposez une autre option.",
       "plan_incomplete": "Ce plan est vide ou des honoraires restent à fixer. Complétez-le avant d'enregistrer l'accord.",
       "procedure_unavailable": "Un acte n'est plus dans la liste du cabinet. Retirez-le et choisissez-en un autre.",
-      "plan_option_accepted": "Une autre option de ce plan est déjà acceptée. Arrêtez-la ou terminez-la d'abord."
+      "plan_option_accepted": "Une autre option de ce plan est déjà acceptée. Arrêtez-la ou terminez-la d'abord.",
+      "plan_item_unavailable": "Cet acte du plan est déjà réalisé, ou le plan n'est plus en cours.",
+      "performer_unavailable": "Ce dentiste n'a plus de compte actif. Choisissez-en un autre.",
+      "treatment_not_found": "Soin introuvable.",
+      "treatment_withdrawn": "Ce soin est déjà annulé."
     }
   },
   "admin": {
@@ -361,7 +365,7 @@
   },
   "permissions": {
     "clinical_history_write": "Compléter les antécédents médicaux et allergies",
-    "clinical_chart_write": "Mettre à jour le schéma dentaire",
+    "clinical_chart_write": "Mettre à jour le schéma dentaire et enregistrer les soins réalisés",
     "clinical_notes_write": "Rédiger des notes cliniques"
   },
   "backups": {
@@ -1585,7 +1589,36 @@
     "options_other": "{{count}} options au choix",
     "undecided_one": "{{count}} acte n'a pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
     "undecided_many": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
-    "undecided_other": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté."
+    "undecided_other": "{{count}} actes n'ont pas encore d'honoraires : le total est incomplet et le plan ne peut pas être accepté.",
+    "doneOn": "Réalisé le {{date}}"
+  },
+  "treatments": {
+    "title": "Soins réalisés",
+    "empty": "Aucun soin enregistré.",
+    "add": "Enregistrer un soin",
+    "hint": "Un soin enregistré ne peut plus être modifié, seulement annulé avec un motif. Le schéma dentaire n'est pas changé : enregistrez-y le nouveau constat.",
+    "saved": "Soin enregistré.",
+    "choose": "Choisir un acte",
+    "planned": "Plan accepté : {{title}}",
+    "by": "Par {{name}}",
+    "recordedBy": "enregistré par {{name}}",
+    "visitAt": "rendez-vous de {{time}}",
+    "ofPlan": "plan « {{title}} »",
+    "withdraw": "Annuler ce soin",
+    "withdrawNamed": "Annuler le soin : {{name}}, {{date}}",
+    "withdrawHint": "Pour un soin enregistré par erreur. Il reste visible avec le motif, et l'annulation est définitive.",
+    "withdrawnSaved": "Soin annulé.",
+    "withdrawn": "Annulé le {{date}} : {{reason}}",
+    "noDentist": "Aucun dentiste n'a de compte actif. Un administrateur le crée dans Administration.",
+    "fields": {
+      "procedure": "Acte",
+      "performedOn": "Date du soin",
+      "performedBy": "Dentiste",
+      "reason": "Motif de l'annulation"
+    },
+    "showOlder_one": "Afficher {{count}} soin plus ancien",
+    "showOlder_many": "Afficher {{count}} soins plus anciens",
+    "showOlder_other": "Afficher {{count}} soins plus anciens"
   },
   "procedures": {
     "title": "Actes du cabinet",

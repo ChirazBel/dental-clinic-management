@@ -79,6 +79,8 @@ describe('demonstration clinic', () => {
       expect(new Set(plans.map((p) => p.status))).toEqual(
         new Set(['draft', 'accepted', 'declined']),
       );
+      const treatments = await db.selectFrom('procedure_record').select('plan_item_id').execute();
+      expect(treatments.length).toBeGreaterThan(1);
       const notes = await db.selectFrom('clinical_note').select('amendment_kind').execute();
       expect(notes.length).toBeGreaterThan(3);
       expect(notes.some((n) => n.amendment_kind === 'correction')).toBe(true);

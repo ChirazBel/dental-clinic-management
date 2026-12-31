@@ -382,6 +382,26 @@ export interface TreatmentPlanItemTable extends SyncColumns {
   fee_millimes: number | null;
 }
 
+/** A treatment done, or its withdrawal: append-only. See migration 0018 for the two shapes. */
+export interface ProcedureRecordTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  appointment_id: string | null;
+  plan_item_id: string | null;
+  procedure_id: string | null;
+  name_fr: string | null;
+  name_ar: string | null;
+  name_en: string | null;
+  tooth_fdi: number | null;
+  surfaces: string | null;
+  fee_millimes: number | null;
+  /** Day in Tunis. */
+  performed_on: string | null;
+  performed_by: string | null;
+  withdraws_record_id: string | null;
+  reason: string | null;
+}
+
 /** Procedures of the clinic. A removed one stays, marked as deleted. */
 export interface ProcedureCatalogueTable extends SyncColumns {
   id: string;
@@ -510,6 +530,7 @@ export interface Database {
   clinical_note: ClinicalNoteTable;
   treatment_plan: TreatmentPlanTable;
   treatment_plan_item: TreatmentPlanItemTable;
+  procedure_record: ProcedureRecordTable;
   procedure_catalogue: ProcedureCatalogueTable;
   appointment_type: AppointmentTypeTable;
   appointment: AppointmentTable;

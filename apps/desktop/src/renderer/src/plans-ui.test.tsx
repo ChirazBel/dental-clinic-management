@@ -45,6 +45,7 @@ const item = (last: number, over: Partial<PlanItemView> = {}): PlanItemView => (
   tooth: null,
   surfaces: [],
   feeMillimes: millimes(62_500),
+  doneOn: null,
   ...over,
 });
 const plan = (last: number, over: Partial<PlanView> = {}): PlanView => ({

@@ -54,6 +54,7 @@ import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
 import { PlanInputSchema, PlanStatusInput } from '../shared/plans';
 import { ProcedureInputSchema } from '../shared/procedures';
+import { TreatmentInputSchema, WithdrawalReasonInput } from '../shared/treatments';
 import { AllergyEndReason, AllergyInputSchema, MedicalProfileInputSchema } from '../shared/medical';
 import {
   MergeInputSchema,
@@ -141,6 +142,7 @@ import {
 } from './services/medical';
 import { addNote, amendNote, listNotes } from './services/notes';
 import { createPlan, listPlans, setPlanStatus, updatePlan } from './services/plans';
+import { listTreatments, recordTreatment, withdrawTreatment } from './services/treatments';
 import {
   addProcedure,
   listProcedures,
@@ -870,6 +872,28 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       { kind: 'permission', permission: 'clinical.plan.write' },
       z.tuple([IdInput, VersionInput, PlanStatusInput]),
       (call, id, version, status) => write(call, (w) => setPlanStatus(w, id, version, status)),
+    ),
+
+    // --- Treatments done (clinical roles only) --------------------------------------------------
+    [IPC_CHANNELS.treatmentsProcedures]: route(
+      { kind: 'permission', permission: 'clinical.chart.write' },
+      none,
+      () => listProcedures(db),
+    ),
+    [IPC_CHANNELS.treatmentsList]: route(
+      { kind: 'permission', permission: 'clinical.chart.read' },
+      z.tuple([IdInput]),
+      (_call, patientId) => listTreatments(db, patientId),
+    ),
+    [IPC_CHANNELS.treatmentsRecord]: route(
+      { kind: 'permission', permission: 'clinical.chart.write' },
+      z.tuple([IdInput, TreatmentInputSchema]),
+      (call, patientId, input) => write(call, (w) => recordTreatment(w, patientId, input)),
+    ),
+    [IPC_CHANNELS.treatmentsWithdraw]: route(
+      { kind: 'permission', permission: 'clinical.chart.write' },
+      z.tuple([IdInput, WithdrawalReasonInput]),
+      (call, id, reason) => write(call, (w) => withdrawTreatment(w, id, reason)),
     ),
 
     // --- Users ---------------------------------------------------------------------------------

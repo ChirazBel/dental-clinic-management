@@ -360,7 +360,7 @@ Known limits: text that was typed but not saved is lost when the session locks, 
 
 | Control | Evidence |
 |---|---|
-| Only `admin.settings` can change procedures and fees. Dentists read them to write a plan (`clinical.plan.write`, §4s) | `ipc-authorization.test.ts` (generated matrix), `procedures-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Only `admin.settings` can change procedures and fees. Dentists read them to write a plan (`clinical.plan.write`, §4s), and whoever may record treatments reads them too (`clinical.chart.write`, §4t) | `ipc-authorization.test.ts` (generated matrix), `procedures-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
 | Fees are whole millimes from the form to the database, which refuses fractions, negative amounts and amounts above 100 000 dinars | `shared/procedures.test.ts`, `services/procedures.test.ts` |
 | Two people cannot overwrite each other: a change based on an old version is refused | `services/procedures.test.ts` |
 | Changes are audited by field name; no name, code or fee is written to the audit log | `services/procedures.test.ts` |
@@ -380,6 +380,19 @@ The list holds no patient data.
 | No title, name or fee is written to the audit log | `services/plans.test.ts` |
 
 Known limits: the acceptance is what the dentist records, not a signature of the patient (Q-L11). A plan that was typed but not saved is lost when the session locks, as in every form (T4.9 covers notes).
+
+## 4t. Controls implemented in Phase 4: treatments done (verifiable)
+
+| Control | Evidence |
+|---|---|
+| `clinical.chart.read` to see them and `clinical.chart.write` to record, as in the approved matrix. Reception and administrators get nothing, an assistant records only if the clinic allows it | `ipc-authorization.test.ts` (generated matrix), `treatments-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Append-only, enforced by the database. A withdrawal is a new record with its own author, date and reason | `services/treatments.test.ts` |
+| Who recorded it comes from the session, never from the renderer, and is shown beside the dentist who did it, who must have an active dentist account | `services/treatments.test.ts` |
+| Only an open item of an accepted plan of the same patient can be carried out, once, and with its own procedure | `services/treatments.test.ts` |
+| Treatments of merged files are read together and go back with their own file | `services/treatments.test.ts` |
+| No name, fee or reason is written to the audit log | `services/treatments.test.ts` |
+
+Known limit: an assistant can record a treatment under the name of a dentist without that dentist confirming it. The record says who wrote it; whether a confirmation is needed belongs to Q-L7.
 
 ## 4a. Approved role and permission matrix (Phase 2)
 

@@ -33,6 +33,7 @@ import { MergedFilesCard, MergePage } from './MergeFiles';
 import { NotesCard } from './Notes';
 import { PatientForm } from './PatientForm';
 import { PlansCard, PlansPage } from './Plans';
+import { TreatmentsCard } from './Treatments';
 import { VisitsCard } from './Visits';
 
 /** Patient register: list and search, registration, administrative file, editing. */
@@ -370,6 +371,7 @@ function ClinicalPatientFile({
       )}
       {view === 'file' && can('clinical.chart.read') && <ChartCard patientId={patient.id} />}
       {view === 'file' && can('clinical.plan.read') && <PlansCard patientId={patient.id} />}
+      {view === 'file' && can('clinical.chart.read') && <TreatmentsCard patientId={patient.id} />}
       {view === 'file' && can('clinical.notes.read') && <NotesCard patientId={patient.id} />}
       {view === 'chart' && <ChartPage patient={patient} />}
       {view === 'plans' && <PlansPage patient={patient} />}

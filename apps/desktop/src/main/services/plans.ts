@@ -20,6 +20,7 @@ import type { Database } from '../db/schema';
 import { patientFileIds } from './patient-files';
 import { getPatient, PatientError } from './patients';
 import { listProcedures } from './procedures';
+import { doneItems } from './treatments';
 import { syncedCreate, syncedDelete, syncedUpdate, type WriteContext } from './synced-write';
 
 type Db = Kysely<Database> | Transaction<Database>;
@@ -54,6 +55,10 @@ export async function listPlans(db: Db, patientId: string): Promise<PlanView[]> 
         .orderBy('id')
         .execute()
     : [];
+  const done = await doneItems(
+    db,
+    items.map((item) => item.id),
+  );
   return plans.map((plan) => ({
     id: plan.id,
     title: plan.title,
@@ -71,6 +76,7 @@ export async function listPlans(db: Db, patientId: string): Promise<PlanView[]> 
         tooth: item.tooth_fdi === null ? null : fdi(item.tooth_fdi),
         surfaces: SURFACES.filter((s) => item.surfaces?.includes(s)),
         feeMillimes: item.fee_millimes === null ? null : millimes(item.fee_millimes),
+        doneOn: done.get(item.id) ?? null,
       })),
     createdAt: plan.created_at,
     createdBy: plan.author,

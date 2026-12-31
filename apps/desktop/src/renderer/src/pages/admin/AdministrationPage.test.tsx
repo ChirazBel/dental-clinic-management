@@ -101,7 +101,9 @@ describe('administration', () => {
 
   it('shows the assistant options from the allow-list only', async () => {
     await renderAdmin();
-    expect(await screen.findByLabelText('Update the dental chart')).toBeChecked();
+    expect(
+      await screen.findByLabelText('Update the dental chart and record treatments done'),
+    ).toBeChecked();
     expect(screen.getByLabelText('Write clinical notes')).not.toBeChecked();
     expect(screen.getByText(/never has access to financial reports/)).toBeInTheDocument();
   });

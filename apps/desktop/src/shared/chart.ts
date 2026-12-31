@@ -19,6 +19,23 @@ export function surfacesOf(tooth: FdiCode): Surface[] {
   return SURFACES.filter((s) => s !== (position <= 3 ? 'O' : 'I'));
 }
 
+/** A tooth and its faces, where a procedure may also concern no tooth (plans, treatments done). */
+export const ToothInput = z
+  .number()
+  .refine(isValidFdi, { message: 'invalid_tooth' })
+  .transform((v): FdiCode => v as FdiCode)
+  .nullable();
+export const SurfacesInput = z.array(z.enum(SURFACES)).max(5);
+export function checkSurfaces(
+  { tooth, surfaces }: { tooth: number | null; surfaces: readonly Surface[] },
+  ctx: z.core.$RefinementCtx,
+): void {
+  const possible = tooth === null || !isValidFdi(tooth) ? [] : surfacesOf(tooth);
+  if (surfaces.some((s) => !possible.includes(s)) || new Set(surfaces).size !== surfaces.length) {
+    ctx.addIssue({ code: 'custom', path: ['surfaces'], message: 'invalid_surface' });
+  }
+}
+
 /**
  * Findings and whether they are recorded on faces of the tooth. The clinic confirmed the list
  * (OPEN_QUESTIONS Q-B21). Codes are stored: never rename, reuse or remove one.

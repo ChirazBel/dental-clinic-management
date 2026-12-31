@@ -41,6 +41,10 @@ export class PatientError extends Error {
       | 'plan_not_draft'
       | 'plan_incomplete'
       | 'plan_option_accepted'
+      | 'plan_item_unavailable'
+      | 'performer_unavailable'
+      | 'treatment_not_found'
+      | 'treatment_withdrawn'
       | 'procedure_unavailable'
       | 'status_not_allowed',
   ) {

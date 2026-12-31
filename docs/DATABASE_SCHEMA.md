@@ -248,7 +248,7 @@ Two computers working offline may add the same patient twice, or book the same r
 |---|---|---|---|
 | `procedure_catalogue` | ⇄ field-merge | `id`, `name_fr`, `name_ar`, `name_en`, `category`, `code`, `default_fee_millimes`, `cnam_code` | CHECK: a French or an Arabic name, known categories, a whole number of millimes from 0 to 100 000 dinars. Removing one sets `deleted_at` (a `delete` event) |
 
-- `default_fee_millimes` null: no usual fee; 0: free. It is a default only: plans copy the fee, and procedure records will too, so that changing it never changes a past amount.
+- `default_fee_millimes` null: no usual fee; 0: free. It is a default only: plans and treatments done copy the fee, so that changing it never changes a past amount.
 - `cnam_code` is kept as the clinic typed it, without a check against the nomenclature (Q-B6).
 - The service refuses a name or code already used. Two computers working offline may still add the same one: the database keeps both, and one can be removed.
 
@@ -263,6 +263,16 @@ Two computers working offline may add the same patient twice, or book the same r
 - `fee_millimes` null: not decided yet. Such a plan cannot be accepted. The names and the fee are copies: changing or removing the procedure never changes a plan.
 - `content_revision` grows with every save, so that each save is also a change of the plan row. Two computers that change the items of one plan offline, or accept it while the other changes it, then conflict on that row and go to manual review (Phase 6).
 - `plan_id` and `procedure_id` have no foreign key: an item may be received before them. Only the service refuses to change the items of an accepted plan, for the same reason.
+
+## 2q. Implemented tables (migration `0018_procedure_record`, Phase 4)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `procedure_record` | ⇄ append-only | `id`, `patient_id`, `appointment_id`, `plan_item_id`, `procedure_id`, `name_fr`, `name_ar`, `name_en`, `tooth_fdi`, `surfaces`, `fee_millimes`, `performed_on`, `performed_by`, `withdraws_record_id`, `reason` | A row is a treatment or the withdrawal of one, never both (CHECK). Same checks on teeth, faces and fees as `treatment_plan_item`. Triggers: no update, no delete |
+
+- `performed_on` is a calendar day in Tunis, not an instant. `appointment_id` is the visit of the patient on that day, found by the service: with the same dentist first.
+- `plan_item_id` and `procedure_id` have no foreign key: a treatment may be received before them. An item counts as done while it has a treatment that is not withdrawn. The service refuses a second one; two computers working offline may both add one, and one is then withdrawn.
+- A treatment for a plan item is stored in the file of the plan, so that separating merged files keeps them together.
 
 ## 3. Planned schema (by phase)
 
@@ -280,8 +290,8 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 - `procedure_catalogue`: implemented, see §2o. There is no `condition_catalogue`: the findings are a fixed list (Q-B21).
 - `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
 - `clinical_note`: implemented, see §2n.
-- `treatment_plan` and `treatment_plan_item`: implemented, see §2p. What was done for an item will be a `procedure_record` (T4.7), and a signed quote a document (Q-L11).
-- `procedure_record` ⇄ (append-only): `id, patient_id, appointment_id, plan_item_id NULL, tooth_fdi, surfaces, procedure_id, performed_by, performed_at, fee_millimes, notes`.
+- `treatment_plan` and `treatment_plan_item`: implemented, see §2p. A signed quote will be a document (Q-L11).
+- `procedure_record`: implemented, see §2q.
 
 ### Phase 5 — finance
 - `invoice` ⇄ (append-only once issued): `id, number UNIQUE (series + sequence), patient_id, issued_at, status (draft/issued/cancelled_by_credit_note), subtotal_millimes, vat_millimes, stamp_millimes, total_millimes, currency='TND', credit_note_for NULL, issued_by`. Drafts are device-local until issued.

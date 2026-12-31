@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.18 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.19 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -81,7 +81,7 @@ Menu **Administration** (administrateurs).
 - Vous ne pouvez pas retirer votre propre rôle d'administrateur : un autre administrateur doit le faire. L'application refuse toute modification qui laisserait le cabinet sans administrateur actif.
 
 ### 5.2 Droits cliniques de l'assistant(e)
-Choisissez ce que les comptes assistant(e) peuvent écrire en aidant au traitement (antécédents, schéma dentaire, notes cliniques). L'assistant(e) n'a jamais accès aux rapports financiers, à l'administration des utilisateurs ni aux sauvegardes.
+Choisissez ce que les comptes assistant(e) peuvent écrire en aidant au traitement (antécédents, schéma dentaire et soins réalisés, notes cliniques). L'assistant(e) n'a jamais accès aux rapports financiers, à l'administration des utilisateurs ni aux sauvegardes.
 
 ### 5.3 Informations du cabinet
 Nom (français et/ou arabe ; au moins l'un des deux), adresses, ville, téléphone, e-mail, matricule fiscal et numéro de convention CNAM. Les erreurs (e-mail invalide, caractères non autorisés dans le téléphone, texte trop long) s'affichent sous le champ concerné avant l'enregistrement. Chaque modification est inscrite au journal d'audit avec **le nom des champs modifiés, jamais leur contenu**.
@@ -202,7 +202,7 @@ Si le système d'exploitation ne peut pas protéger la clé de chiffrement (`os_
 
 ## 11. Ce qui n'existe pas encore
 
-Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies, schéma dentaire, plans de traitement, notes cliniques, documents) sont décrits au §12 et les rendez-vous au §13. Le schéma dentaire, les plans de traitement et les notes cliniques se trouvent dans le dossier du patient ; la page du menu **Dossiers dentaires** n'existe pas encore. Les autres modules de gestion (finances, ordonnances et certificats, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
+Pas de synchronisation entre ordinateurs. Les patients (dossier administratif, antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, notes cliniques, documents) sont décrits au §12 et les rendez-vous au §13. Le schéma dentaire, les plans de traitement et les notes cliniques se trouvent dans le dossier du patient ; la page du menu **Dossiers dentaires** n'existe pas encore. Les autres modules de gestion (finances, ordonnances et certificats, stock) ne sont pas disponibles. Les pages correspondantes l'indiquent clairement et ne permettent aucune saisie. Pas de code PIN de déverrouillage rapide (question ouverte Q-B9).
 
 ## 12. Patients
 
@@ -278,6 +278,14 @@ Dans le dossier du patient, **Ouvrir les plans**. L'accueil n'y a pas accès.
 - **Le patient accepte** : enregistre l'accord avec la date et le total. **Le plan ne peut alors plus être modifié**, et les autres options encore en brouillon passent à « Non retenu ». Pour un changement, arrêtez le plan et proposez une autre option.
 - **Non retenu**, **Traitement terminé**, **Traitement arrêté** : rien n'est effacé. **Reprendre le plan** annule un clic par erreur.
 - **Enregistrez avant de vous absenter** : un plan non enregistré est perdu si la session se verrouille.
+
+### 12.12 Soins réalisés (dentiste et assistant(e))
+Dans le dossier du patient, sous **Soins réalisés**, le plus récent en premier. L'accueil ne les voit pas.
+- **Enregistrer un soin** : choisissez un acte du plan accepté, qui remplit la dent, les faces et les honoraires, ou un acte de la liste du cabinet. Vérifiez la date et le dentiste. Le rendez-vous du patient ce jour-là est relié automatiquement.
+- Un acte du plan enregistré comme réalisé porte la date « Réalisé le » dans le plan et n'est plus proposé.
+- **Un soin enregistré ne peut plus être modifié.** En cas d'erreur, **Annuler ce soin** avec un motif, puis enregistrez-le de nouveau. Il reste visible, barré, et l'annulation est définitive.
+- Le schéma dentaire n'est pas changé : enregistrez-y le nouveau constat (§12.9).
+- L'assistant(e) ne peut enregistrer que si l'administrateur a activé l'option du schéma dentaire (§5.2). Le nom de la personne qui a enregistré le soin s'affiche.
 
 ## 13. Rendez-vous
 

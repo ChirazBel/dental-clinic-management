@@ -12,6 +12,7 @@ import { clinicDateKey } from '@dcm/i18n';
 import { addDays, ageInYears } from '@dcm/shared';
 import { AppointmentTypeInputSchema } from '../../shared/appointment-types';
 import { PlanInputSchema } from '../../shared/plans';
+import { TreatmentInputSchema } from '../../shared/treatments';
 import { ProcedureInputSchema } from '../../shared/procedures';
 import {
   AppointmentInputSchema,
@@ -44,6 +45,7 @@ import { addClosures, saveOpeningHours } from '../services/opening';
 import { createPatient } from '../services/patients';
 import { createPlan, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
+import { recordTreatment } from '../services/treatments';
 import { acknowledgeRecoveryCode, issueRecoveryCode } from '../services/recovery';
 import { listReminders, recordCall } from '../services/reminders';
 import type { WriteContext } from '../services/synced-write';
@@ -375,7 +377,12 @@ async function fillCharts(
     for (const [i, { id }] of caries.filter((_, n) => n % 2 === 1).entries()) {
       const [first] = await createPlan(w, id, crown, null);
       if (i % 2 === 0) await createPlan(w, id, denture, first!.id);
-      if (i % 3 === 0) await setPlanStatus(w, first!.id, first!.version, 'accepted');
+      if (i % 3 !== 0) continue;
+      await setPlanStatus(w, first!.id, first!.version, 'accepted');
+      const { id: planItemId, procedureId, tooth, surfaces, feeMillimes } = first!.items[0]!;
+      const performedOn = clinicDateKey(w.now);
+      const done = { planItemId, procedureId, tooth, surfaces, feeMillimes, performedOn };
+      await recordTreatment(w, id, TreatmentInputSchema.parse({ ...done, performedBy: w.userId }));
     }
   });
 }

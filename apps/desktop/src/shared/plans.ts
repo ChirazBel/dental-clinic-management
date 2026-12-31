@@ -3,9 +3,9 @@
  * each procedure. The other options of a plan are plans of the same `optionGroup`. The schema
  * validates the form in the renderer and every call again in the main process.
  */
-import { add, isValidFdi, type FdiCode, type Millimes, ZERO } from '@dcm/shared';
+import { add, type FdiCode, type Millimes, ZERO } from '@dcm/shared';
 import { z } from 'zod';
-import { SURFACES, surfacesOf, type Surface } from './chart';
+import { checkSurfaces, SurfacesInput, ToothInput, type Surface } from './chart';
 import { field } from './patients';
 import { FeeInput, type ProcedureData } from './procedures';
 
@@ -37,22 +37,13 @@ export const PlanItemInputSchema = z
     id: z.uuid().nullable(),
     procedureId: z.uuid(),
     phase: z.number().int().min(1).max(MAX_PHASES),
-    tooth: z
-      .number()
-      .refine(isValidFdi, { message: 'invalid_tooth' })
-      .transform((v): FdiCode => v as FdiCode)
-      .nullable(),
-    surfaces: z.array(z.enum(SURFACES)).max(5),
+    tooth: ToothInput,
+    surfaces: SurfacesInput,
     /** Null while the fee is not decided: such a plan cannot be accepted. */
     feeMillimes: FeeInput,
   })
   .strict()
-  .superRefine(({ tooth, surfaces }, ctx) => {
-    const possible = tooth === null || !isValidFdi(tooth) ? [] : surfacesOf(tooth);
-    if (surfaces.some((s) => !possible.includes(s)) || new Set(surfaces).size !== surfaces.length) {
-      ctx.addIssue({ code: 'custom', path: ['surfaces'], message: 'invalid_surface' });
-    }
-  });
+  .superRefine(checkSurfaces);
 export type PlanItemInput = z.input<typeof PlanItemInputSchema>;
 export type PlanItemData = z.output<typeof PlanItemInputSchema>;
 
@@ -82,6 +73,8 @@ export interface PlanItemView extends Pick<ProcedureData, 'nameFr' | 'nameAr' | 
   tooth: FdiCode | null;
   surfaces: Surface[];
   feeMillimes: Millimes | null;
+  /** The day it was carried out (treatments.ts). */
+  doneOn: string | null;
 }
 
 export interface PlanView {

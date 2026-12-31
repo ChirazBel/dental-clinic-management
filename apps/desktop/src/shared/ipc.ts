@@ -31,6 +31,7 @@ import type {
 import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
 import type { PlanInput, PlanStatus, PlanView } from './plans';
 import type { ProcedureInput, ProcedureView } from './procedures';
+import type { TreatmentInput, TreatmentView } from './treatments';
 import type {
   ClosureInput,
   OpeningHours,
@@ -713,6 +714,15 @@ export interface DcmBridge {
     update(id: string, version: number, input: PlanInput): Promise<IpcResult<PlanView[]>>;
     /** Accepting a plan declines its other options that are still drafts. */
     setStatus(id: string, version: number, status: PlanStatus): Promise<IpcResult<PlanView[]>>;
+  };
+  /** Treatments done: clinical roles only. Each write returns them all, the last done first. */
+  treatments: {
+    /** What can be recorded, with the usual fees. */
+    procedures(): Promise<IpcResult<ProcedureView[]>>;
+    list(patientId: string): Promise<IpcResult<TreatmentView[]>>;
+    record(patientId: string, input: TreatmentInput): Promise<IpcResult<TreatmentView[]>>;
+    /** For a treatment recorded by mistake. Final. */
+    withdraw(id: string, reason: string): Promise<IpcResult<TreatmentView[]>>;
   };
   /** Procedures of the clinic: administrators. Each call returns the whole list. */
   procedures: {

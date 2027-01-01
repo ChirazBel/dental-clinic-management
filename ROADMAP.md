@@ -5,7 +5,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Each phase ends 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Architecture, foundation, development environment | ✅ merged (PR #1) |
-| 2 | Authentication, RBAC, per-user preferences, backups, settings | ✅ merged (PRs #2 to #5); T2.31 (Intel macOS package) still blocks any release |
+| 2 | Authentication, RBAC, per-user preferences, backups, settings | ✅ merged (PRs #2 to #5) |
 | 3 | Patients, documents, appointments | 🟡 patient register, medical history and allergies, appointments and calendar, documents (T3.1 to T3.6) |
 | 4 | Dental records and odontogram | 🟡 dental chart with findings and history (T4.1, T4.3), clinical notes (T4.4) |
 | 5 | Invoices, payments, finance | ⬜ |

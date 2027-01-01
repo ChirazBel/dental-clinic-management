@@ -13,6 +13,10 @@ files:
 # arm64) that load in both Node.js and Electron, so no per-Electron rebuild is needed.
 # Rebuilding from source would require a full C++ toolchain on every build machine.
 npmRebuild: false
+# @node-rs/argon2 ships one package per platform and processor, and npm installs only the one of
+# the build machine. This check stops the build if a native module is missing or is for another
+# processor (T2.31), so each package is built on a machine of its own kind.
+afterPack: ./scripts/check-native-modules.mjs
 # Electron fuses (flipped in the binary at package time). They remove debugging and
 # scripting entry points that a local attacker could use against the installed app.
 electronFuses:
@@ -38,9 +42,12 @@ nsis:
 mac:
   category: public.app-category.medical
   target:
+    # No processor here: a build makes the package of its own machine, or of `--x64`/`--arm64`.
     - target: dmg
-      arch: [x64, arm64]
   hardenedRuntime: true
+dmg:
+  # The file name says which Mac it is for (x64: Intel, arm64: Apple silicon).
+  artifactName: ${productName}-${version}-${arch}.${ext}
 linux:
   executableName: dental-clinic-manager
   # Linux builds are used only for CI smoke tests; Linux is not a supported clinic platform.

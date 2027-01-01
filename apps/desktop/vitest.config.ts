@@ -12,7 +12,7 @@ export default defineProject({
   plugins: [react()],
   test: {
     name: 'desktop',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     exclude: [...configDefaults.exclude, ...LARGE_TESTS],
     environment: 'node',
     // Renderer tests opt into jsdom with a `// @vitest-environment jsdom` docblock.

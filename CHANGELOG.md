@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed — Intel Macs
+- The package for Intel Macs lacked the password hashing module and could not have started. Each package is now built on a machine of its own kind, and the build stops if a native module is missing or is for another processor. No installer had been released.
+- CI launches the packaged app on an Intel Mac too. The release workflow also runs the end-to-end tests and launches each package before keeping its installer.
+- The macOS installer files are named `…-x64.dmg` (Intel) and `…-arm64.dmg` (Apple silicon).
+
 ### Added — Phase 4: drafts
 - **Drafts** of clinical notes and examinations, and of their corrections. What is typed is no longer lost when the session locks, when another page is opened or when the computer stops: the form is filled in again when its author opens the patient file.
 - A draft is encrypted with the rest of the database, is visible only to its author, and is erased when the record is saved or the form is cancelled. The form says so if a text could not be kept.

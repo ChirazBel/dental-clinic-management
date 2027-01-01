@@ -103,11 +103,14 @@ jobs:
 
   package:
     name: Package and launch (${{ matrix.os }})
+    # macOS twice: macos-latest is Apple silicon, macos-26-intel is Intel (T2.31). Building each
+    # package on its own processor is what installs the right Argon2 binary. GitHub retires Intel
+    # images over time: if the label disappears, see docs/MACOS_INTEL.md, do not drop the job.
     needs: [quality, unit]
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, macos-26-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

@@ -20,7 +20,7 @@ Status: `[x]` done (merged or in open PR) · `[ ]` open · `[~]` in progress · 
 - [x] T1.12 P1 CI on Linux/Windows/macOS; package smoke test; release workflow (unsigned)
 - [x] T1.13 P1 CI green on Windows and macOS runners (verified on the Phase 1 PR)
 - [x] T1.14 P1 macOS E2E job (Apple Silicon runner). Correction (2026-12-21, found while implementing T2.32): Playwright's Electron loader adds Chromium's `--use-mock-keychain`, so the macOS E2E has always run with a mock keychain, not the real Keychain. The real Keychain is exercised by the packaged-app test on macOS (first start, key check from a new process, clean and unclean restarts). Since T2.33 the app refuses the mock keychain, so the macOS E2E uses the explicit development keystore, and one E2E test checks that refusal
-- [ ] T1.21 P2 Launch test of the Intel (x64) macOS build (no Intel runner in CI; manual or self-hosted)
+- [x] T1.21 P2 Launch test of the Intel (x64) macOS build: done with T2.31 on GitHub's Intel runner
 - [x] T1.15 P0 Review: development builds isolated from the production data directory
 - [x] T1.16 P0 Review: refuse to mint a new key when the database exists without its key file
 - [x] T1.17 P0 Review: deny window.open hand-off, block outgoing web requests, no DevTools/menu in packaged builds, Electron fuses
@@ -54,7 +54,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 - [x] T2.21 P0 Dashboard data-protection card (recovery indicator; backup indicator red until PR 2b); visible to all users, actions for administrators; test S21
 - [x] T2.22 P0 Complete fr / ar (RTL) / en translations for all Phase 2 screens and errors (audit action labels move to the audit viewer, T2.10)
 - [x] T2.23 P1 No secret in responses, logs, diagnostics or audit (S9); ADR for `@node-rs/argon2`; docs (SECURITY_REVIEW, DATABASE_SCHEMA, ARCHITECTURE)
-- [ ] T2.31 P0 (blocks any release) macOS x64 builds made on arm64 runners lack the `@node-rs/argon2-darwin-x64` binary (npm installs only the host's); install it for the x64 build and add a release check that every target architecture's native modules are present in the packaged app; launch-test on Intel macOS (with T1.21). Proposed solution and test strategy: docs/MACOS_INTEL.md
+- [x] T2.31 P0 Intel macOS package: it lacked the `@node-rs/argon2-darwin-x64` binary because it was built on an Apple silicon runner. One release job per processor; packaging stops if a native module of the target is missing or is for another processor (`apps/desktop/scripts/check-native-modules.mjs`); the packaged app is launched on an Intel runner in CI. Installing the signed DMG on real Macs is part of T9.3. Details: docs/MACOS_INTEL.md
 
 ### PR 2b — Encrypted backup, restore and recovery (branch `claude/phase2b-backup-restore`)
 - [x] T2.7 P0 Backup format v1 (chunked AES-256-GCM, key hierarchy, manifest), writer with read-back verification, manual "Back up now", daily schedule, destinations, retention 7 daily / 4 weekly / 12 monthly; tests S10–S12, S18 (`format.test.ts`, `backup-service.test.ts`, `backup-crash.test.ts`, E2E)
@@ -152,7 +152,7 @@ Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) (approved 2026-12-21). Syntheti
 ## Phase 9 — Release
 - [ ] T9.1 P0 Full security review and IPC/sync penetration test
 - [ ] T9.2 P0 Code signing (Windows) and notarisation (macOS) — certificates owned by the clinic (R6). Evidence from PR 2b CI: an unsigned macOS build (signature broken by the fuse step) cannot reread its own Keychain item at the next launch (`errSecAuthFailed`) and opens the recovery screen; release builds must be signed after the fuses are set, and the packaged-app test must run on the signed build
-- [ ] T9.3 P0 Installers for Windows and macOS from CI; upgrade test from previous version with data
+- [ ] T9.3 P0 Installers for Windows and macOS from CI; upgrade test from previous version with data. Before the first release, install the signed DMG on one real Intel Mac and one Apple silicon Mac: setup, login, lock, restart (docs/MACOS_INTEL.md §3)
 - [ ] T9.4 P1 Update strategy (offline-friendly, manual or LAN-distributed)
 - [ ] T9.5 P1 Performance and accessibility audits
 - [ ] T9.6 P1 User guide in fr/ar/en

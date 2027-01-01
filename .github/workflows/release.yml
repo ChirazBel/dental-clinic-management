@@ -3,6 +3,9 @@ name: Release installers
 # Builds unsigned installers for Windows (NSIS) and macOS (DMG) when a version tag is
 # pushed, or on demand. Code signing and notarisation are added in Phase 9; until then the
 # artifacts are for internal testing only and must not be installed with real patient data.
+#
+# One job per platform and processor, on a machine of that kind: npm installs only the native
+# modules of the machine it runs on (T2.31, docs/MACOS_INTEL.md). Packaging stops if one is missing.
 on:
   push:
     tags: ['v*']
@@ -13,15 +16,23 @@ permissions:
 
 jobs:
   installers:
-    name: Installer (${{ matrix.os }})
+    name: Installer (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - target: windows-x64
+            os: windows-latest
             script: package:win
-          - os: macos-latest
+            arch: x64
+          - target: macos-arm64
+            os: macos-latest
             script: package:mac
+            arch: arm64
+          - target: macos-x64
+            os: macos-26-intel
+            script: package:mac
+            arch: x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -31,12 +42,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run ${{ matrix.script }} -w @dcm/desktop
+      - run: npm run test:e2e
+      - run: npm run ${{ matrix.script }} -w @dcm/desktop -- --${{ matrix.arch }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # The installer is made from this unpacked application. Signed here as in CI, after the
+      # installer was written, only so that macOS lets the test reopen its own Keychain item.
+      - name: Ad-hoc sign the unpacked macOS application (for the launch test only)
+        if: runner.os == 'macOS'
+        run: |
+          for app in apps/desktop/release/*/mac*/*.app; do
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
+      - name: Launch the packaged application
+        run: node apps/desktop/scripts/smoke-packaged.mjs
       - uses: actions/upload-artifact@v7
         with:
-          name: installer-${{ matrix.os }}
+          name: installer-${{ matrix.target }}
           path: |
             apps/desktop/release/*/*.exe
             apps/desktop/release/*/*.dmg

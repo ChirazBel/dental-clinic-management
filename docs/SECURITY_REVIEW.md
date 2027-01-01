@@ -354,7 +354,7 @@ A wrong merge shows one person the allergies and treatments of another, so it mu
 | Control characters and bidirectional overrides are removed, and the text is shown as text, never as HTML | `shared/notes.test.ts`, `Notes.tsx` |
 | The text is encrypted at rest and never written to the audit log | `services/notes.test.ts`; E2E scans `clinic.db` and its WAL |
 
-Known limits: text that was typed but not saved is lost when the session locks, because nothing stays behind the lock screen. The form says so; keeping a draft safely is T4.9. Whether an attributed note is legally sufficient without a signature is for counsel (Q-L7).
+Unsaved text is kept as a draft since T4.9 (§4v). Known limit: whether an attributed note is legally sufficient without a signature is for counsel (Q-L7).
 
 ## 4r. Controls implemented in Phase 4: procedures of the clinic (verifiable)
 
@@ -379,7 +379,7 @@ The list holds no patient data.
 | Plans of merged files are read together and go back with their own file | `services/plans.test.ts` |
 | No title, name or fee is written to the audit log | `services/plans.test.ts` |
 
-Known limits: the acceptance is what the dentist records, not a signature of the patient (Q-L11). A plan that was typed but not saved is lost when the session locks, as in every form (T4.9 covers notes).
+Known limits: the acceptance is what the dentist records, not a signature of the patient (Q-L11). A plan that was typed but not saved is lost when the session locks, as in every form except notes and examinations (§4v).
 
 ## 4t. Controls implemented in Phase 4: treatments done (verifiable)
 
@@ -415,7 +415,20 @@ owner on 2026-12-21; legal confirmation (Q-L6) is still required before real dat
 | Examinations of merged files are read together and go back with their own file, corrections included | `services/exams.test.ts` |
 | No text is written to the audit log, and none is on the disk in clear | `services/exams.test.ts`, E2E "writes clinical notes and examinations" |
 
-Known limits: text that was typed but not saved is lost when the session locks (T4.9), and the form says so. An assistant can record an examination under the name of a dentist who does not confirm it (Q-L7).
+Known limit: an assistant can record an examination under the name of a dentist who does not confirm it (Q-L7).
+
+## 4v. Controls implemented in Phase 4: drafts of notes and examinations (verifiable)
+
+| Control | Evidence |
+|---|---|
+| Nothing of a draft stays behind the lock screen: the page is removed, and the main process refuses to list, save or erase drafts while the session is locked | `ipc-routes.test.ts` "keeps a draft through a lock", E2E "keeps a note through a lock" |
+| A draft belongs to its author. The user comes from the session, never from the renderer, and no function reads or erases the draft of someone else | `services/drafts.test.ts` |
+| Same permission as writing notes (`clinical.notes.write`): reception, administrators and assistants without the option are refused | `ipc-authorization.test.ts` (generated matrix), E2E "a receptionist cannot reach administration" |
+| Stored only in the encrypted database, never in a file, in browser storage or in a log. Not synchronised | `services/drafts.test.ts`, E2E (no clear text in the database files) |
+| Erased in the same transaction that saves the record, so a saved note leaves no draft and a refused one loses no text | `ipc-routes.test.ts` |
+| Input is bounded and checked with zod | `services/drafts.test.ts` |
+
+Known limits: a draft is clinical text outside the record. It is not audited, and it is in the encrypted backups made while it existed. It stays until its author saves or cancels it; a limit in time and the drafts of closed accounts belong to the retention rules (T7.2, Q-L2). Up to a second of typing can be lost when the operating system locks.
 
 ## 5. Known gaps (tracked in TASKS.md)
 

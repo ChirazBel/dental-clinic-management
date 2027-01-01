@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.21 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, examens et notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.22 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, examens et notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -267,7 +267,7 @@ Dans le dossier du patient, sous **Notes cliniques**, la plus récente en premie
 - **Nouvelle note** : écrivez le texte (5000 caractères au maximum). La visite du jour est proposée ; vous pouvez en choisir une autre, ou aucune. La note porte votre nom, la date et l'heure.
 - **Une note enregistrée ne peut plus être modifiée.** Avec **Compléter ou corriger**, ajoutez un **complément** ou une **correction** : l'ajout s'affiche sous la note, avec le nom de son auteur.
 - **Retrait de la note** : pour une note écrite dans le mauvais dossier ou en double. Indiquez le motif. Le texte est masqué, mais reste consultable ; le retrait est définitif.
-- **Enregistrez avant de vous absenter** : un texte non enregistré est perdu si la session se verrouille ou si vous quittez la page.
+- **Brouillon** : tant que le texte n'est pas enregistré, il est gardé et revient quand vous rouvrez le dossier, même après un verrouillage ou un redémarrage. Vous seul pouvez le voir. **Annuler** l'efface.
 - L'assistant(e) ne peut écrire que si l'administrateur a activé cette option (§5.2).
 
 ### 12.11 Plans de traitement (dentiste ; consultation seule pour l'assistant(e))
@@ -293,7 +293,7 @@ Dans le dossier du patient, sous **Examens cliniques**, le plus récent en premi
 - Les constats sur les dents s'enregistrent dans le schéma dentaire (§12.9).
 - **Corriger** rouvre tout le texte. La nouvelle version s'affiche ; les précédentes restent consultables avec leur date et leur auteur.
 - **Annuler cet examen** : pour un examen enregistré dans le mauvais dossier ou en double, avec un motif. Il est masqué mais reste consultable, et l'annulation est définitive.
-- **Un texte non enregistré est perdu** si vous quittez la page ou si la session se verrouille.
+- **Brouillon** : tant que le texte n'est pas enregistré, il est gardé et revient quand vous rouvrez le dossier, même après un verrouillage ou un redémarrage. Vous seul pouvez le voir. **Annuler** l'efface.
 - L'assistant(e) ne peut écrire que si l'administrateur a activé l'option des examens et notes cliniques (§5.2).
 
 ## 13. Rendez-vous

@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: drafts
+- **Drafts** of clinical notes and examinations, and of their corrections. What is typed is no longer lost when the session locks, when another page is opened or when the computer stops: the form is filled in again when its author opens the patient file.
+- A draft is encrypted with the rest of the database, is visible only to its author, and is erased when the record is saved or the form is cancelled. The form says so if a text could not be kept.
+- Database migration `0021_form_draft`. Older backups are migrated when restored.
+
 ### Added — Phase 4: tooth numbering
 - **Tooth numbering** in the settings: FDI, Universal (American) or Palmer, for each user. The dental chart, the plans and the treatments done follow it, and the chart says which one is used. FDI stays the default.
 - Only the display changes. Numbers typed in notes and examinations are left as they were written.

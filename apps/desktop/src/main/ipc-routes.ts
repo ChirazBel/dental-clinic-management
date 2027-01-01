@@ -53,6 +53,7 @@ import { CallOutcomeInput, ReminderDayInput } from '../shared/reminders';
 import { FreeSlotSchema, WaitingInputSchema, WaitingUpdateSchema } from '../shared/waiting';
 import { FindingEndReason, FindingInputSchema } from '../shared/chart';
 import { AmendmentInputSchema, NoteInputSchema } from '../shared/notes';
+import { DraftInputSchema, DraftTargetSchema, type DraftTarget } from '../shared/drafts';
 import { ExamInputSchema } from '../shared/exams';
 import { PlanInputSchema, PlanStatusInput } from '../shared/plans';
 import { ProcedureInputSchema } from '../shared/procedures';
@@ -143,6 +144,7 @@ import {
   saveMedicalProfile,
 } from './services/medical';
 import { addNote, amendNote, listNotes } from './services/notes';
+import { discardDraft, listDrafts, saveDraft } from './services/drafts';
 import { correctExam, listExams, recordExam, withdrawExam } from './services/exams';
 import { createPlan, listPlans, setPlanStatus, updatePlan } from './services/plans';
 import { listTreatments, recordTreatment, withdrawTreatment } from './services/treatments';
@@ -246,6 +248,18 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       .execute((trx: Transaction<Database>) =>
         fn({ trx, device, userId: call.user?.userId ?? null, now: clock() }),
       );
+
+  /** A write that turns a draft of the calling user into a record: both happen, or neither. */
+  const writeFromDraft = <T>(
+    call: CallContext,
+    draft: DraftTarget,
+    fn: (w: WriteContext) => Promise<T>,
+  ): Promise<T> =>
+    write(call, async (w) => {
+      const result = await fn(w);
+      await discardDraft(w.trx, call.user!.userId, draft);
+      return result;
+    });
 
   async function sessionView(ownerId: number): Promise<SessionView> {
     const setup = await getSetupStatus(db);
@@ -841,12 +855,18 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     [IPC_CHANNELS.notesAdd]: route(
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, NoteInputSchema]),
-      (call, patientId, input) => write(call, (w) => addNote(w, patientId, input)),
+      (call, patientId, input) =>
+        writeFromDraft(call, { form: 'note', targetId: patientId }, (w) =>
+          addNote(w, patientId, input),
+        ),
     ),
     [IPC_CHANNELS.notesAmend]: route(
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, AmendmentInputSchema]),
-      (call, noteId, input) => write(call, (w) => amendNote(w, noteId, input)),
+      (call, noteId, input) =>
+        writeFromDraft(call, { form: 'amendment', targetId: noteId }, (w) =>
+          amendNote(w, noteId, input),
+        ),
     ),
 
     // --- Treatment plans (clinical roles only; written by dentists) ------------------------------
@@ -877,6 +897,29 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       (call, id, version, status) => write(call, (w) => setPlanStatus(w, id, version, status)),
     ),
 
+    // --- Drafts of these forms: each user reaches only their own ---------------------------------
+    [IPC_CHANNELS.draftsList]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([IdInput]),
+      (call, patientId) => listDrafts(db, call.user!.userId, patientId),
+    ),
+    [IPC_CHANNELS.draftsSave]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([DraftInputSchema]),
+      async (call, draft) => {
+        await write(call, (w) => saveDraft(w.trx, call.user!.userId, draft, w.now));
+        return null;
+      },
+    ),
+    [IPC_CHANNELS.draftsDiscard]: route(
+      { kind: 'permission', permission: 'clinical.notes.write' },
+      z.tuple([DraftTargetSchema]),
+      async (call, target) => {
+        await write(call, (w) => discardDraft(w.trx, call.user!.userId, target));
+        return null;
+      },
+    ),
+
     // --- Clinical examinations (clinical roles only) --------------------------------------------
     [IPC_CHANNELS.examsList]: route(
       { kind: 'permission', permission: 'clinical.notes.read' },
@@ -886,17 +929,27 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     [IPC_CHANNELS.examsRecord]: route(
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, ExamInputSchema]),
-      (call, patientId, input) => write(call, (w) => recordExam(w, patientId, input)),
+      (call, patientId, input) =>
+        writeFromDraft(call, { form: 'exam', targetId: patientId }, (w) =>
+          recordExam(w, patientId, input),
+        ),
     ),
     [IPC_CHANNELS.examsCorrect]: route(
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, IdInput, ExamInputSchema]),
-      (call, id, baseId, input) => write(call, (w) => correctExam(w, id, baseId, input)),
+      (call, id, baseId, input) =>
+        writeFromDraft(call, { form: 'correction', targetId: id }, (w) =>
+          correctExam(w, id, baseId, input),
+        ),
     ),
     [IPC_CHANNELS.examsWithdraw]: route(
       { kind: 'permission', permission: 'clinical.notes.write' },
       z.tuple([IdInput, WithdrawalReasonInput]),
-      (call, id, reason) => write(call, (w) => withdrawExam(w, id, reason)),
+      (call, id, reason) =>
+        // A correction that was begun has no use any more.
+        writeFromDraft(call, { form: 'correction', targetId: id }, (w) =>
+          withdrawExam(w, id, reason),
+        ),
     ),
 
     // --- Treatments done (clinical roles only) --------------------------------------------------

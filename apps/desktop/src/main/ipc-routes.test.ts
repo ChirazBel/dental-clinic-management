@@ -408,6 +408,36 @@ describe('IPC routes with sessions and permissions', () => {
     expect(ends.map((e) => e.end_reason).sort()).toEqual(['expired', 'switch_user']);
   });
 
+  it('keeps a draft through a lock, for its author, until the note is saved (T4.9)', async () => {
+    const h = await harness(openDb, tempDir);
+    await completeSetup(h);
+    const created = await h.value<{ patient: { id: string } }>(
+      1,
+      C.patientsCreate,
+      patientData({ lastName: 'Exemple' }),
+      { confirmedNew: true },
+    );
+    const { id } = created.patient;
+    const draft = { form: 'note', targetId: id, body: 'À moitié', appointmentId: null };
+    await h.value(1, C.draftsSave, draft);
+    await h.value(1, C.sessionLock);
+    for (const [channel, arg] of [
+      [C.draftsList, id],
+      [C.draftsSave, draft],
+      [C.draftsDiscard, { form: 'note', targetId: id }],
+    ] as const) {
+      expect(await h.call(1, channel, arg)).toEqual(denied('session_locked'));
+    }
+    await h.value(1, C.sessionUnlock, ADMIN_PW);
+    expect(await h.value(1, C.draftsList, id)).toMatchObject([{ body: 'À moitié' }]);
+    // A note that is refused leaves the draft; a saved one takes its place.
+    const input = { body: 'Complète', appointmentId: id };
+    expect(await h.call(1, C.notesAdd, id, input)).toEqual(denied('visit_unavailable'));
+    expect(await h.value(1, C.draftsList, id)).toHaveLength(1);
+    await h.value(1, C.notesAdd, id, { ...input, appointmentId: null });
+    expect(await h.value(1, C.draftsList, id)).toEqual([]);
+  });
+
   it('lets the owner reset an administrator password with the recovery code (S13)', async () => {
     const h = await harness(openDb, tempDir);
     const issued = await completeSetup(h);

@@ -1155,12 +1155,17 @@
       "palmer": "numérotation de Palmer"
     }
   },
+  "drafts": {
+    "restored": "Brouillon du {{date}} repris. Il n'est visible que par vous et n'est pas encore dans le dossier.",
+    "notKept": "Votre texte n'a pas pu être gardé en brouillon. Enregistrez-le avant de quitter la page.",
+    "unavailable": "Vos brouillons n'ont pas pu être chargés."
+  },
   "notes": {
     "title": "Notes cliniques",
     "empty": "Aucune note.",
     "add": "Nouvelle note",
     "text": "Texte",
-    "hint": "Une fois enregistrée, une note ne peut plus être modifiée, seulement complétée ou corrigée à la suite. Un texte non enregistré est perdu si vous quittez la page ou si la session se verrouille.",
+    "hint": "Une fois enregistrée, une note ne peut plus être modifiée, seulement complétée ou corrigée à la suite. Tant qu'il n'est pas enregistré, votre texte est gardé en brouillon, visible par vous seulement. « Annuler » l'efface.",
     "visit": "Visite concernée",
     "noVisit": "Aucune",
     "aboutVisit": "Visite du {{date}}",
@@ -1614,7 +1619,7 @@
     "empty": "Aucun examen enregistré.",
     "add": "Nouvel examen",
     "named": "Examen du {{date}}",
-    "hint": "Les constats sur les dents s'enregistrent dans le schéma dentaire. Un texte non enregistré est perdu si vous quittez la page ou si la session se verrouille.",
+    "hint": "Les constats sur les dents s'enregistrent dans le schéma dentaire. Tant qu'il n'est pas enregistré, votre texte est gardé en brouillon, visible par vous seulement. « Annuler » l'efface.",
     "saved": "Examen enregistré.",
     "correct": "Corriger",
     "correctNamed": "Corriger l'examen du {{date}}",

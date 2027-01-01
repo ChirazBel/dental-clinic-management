@@ -31,6 +31,7 @@ import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/me
 import { addNote, amendNote, listNotes } from '../services/notes';
 import { createPlan, listPlans, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
+import { listDrafts, saveDraft } from '../services/drafts';
 import { correctExam, listExams, recordExam } from '../services/exams';
 import { listTreatments, recordTreatment, withdrawTreatment } from '../services/treatments';
 import { searchPatients } from '../services/patient-search';
@@ -322,6 +323,13 @@ describe('restore', () => {
         return correctExam(w, first!.id, first!.id, { ...input, hygiene: 'poor' });
       });
 
+      const drafts = await a.local.db.transaction().execute(async (trx) => {
+        const [dentist] = await listPractitioners(trx);
+        const draft = { targetId: id, body: 'À moitié', appointmentId: null };
+        await saveDraft(trx, dentist!.id, { form: 'note', ...draft }, T0);
+        return { of: dentist!.id, list: await listDrafts(trx, dentist!.id, id) };
+      });
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -346,6 +354,8 @@ describe('restore', () => {
       expect(await listProcedures(local.db)).toEqual(procedures);
       expect(await listTreatments(local.db, id)).toEqual(treatments);
       expect(await listExams(local.db, id)).toEqual(exams);
+      expect(drafts.list).toHaveLength(1);
+      expect(await listDrafts(local.db, drafts.of, id)).toEqual(drafts.list);
       expect((await listPlans(local.db, id))[0]).toMatchObject({
         title: 'Plan inventé',
         accepted: plans[0]!.accepted,

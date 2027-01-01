@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: tooth numbering
+- **Tooth numbering** in the settings: FDI, Universal (American) or Palmer, for each user. The dental chart, the plans and the treatments done follow it, and the chart says which one is used. FDI stays the default.
+- Only the display changes. Numbers typed in notes and examinations are left as they were written.
+- Database migration `0020_tooth_notation`. Older backups are migrated when restored.
+
 ### Added — Phase 4: clinical examinations
 - **Clinical examinations** on the patient file: the reason for the visit, what the dentist observes outside and inside the mouth, gums, occlusion, oral hygiene and a conclusion. Only what was filled in is shown. The visit of that day is linked automatically.
 - A correction opens the whole text again and keeps the earlier versions readable. An examination recorded in the wrong file is cancelled with a reason and stays readable.

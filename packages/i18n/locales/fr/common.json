@@ -52,7 +52,15 @@
     "themeLight": "Clair",
     "themeDark": "Sombre",
     "themeSystem": "Système",
-    "saved": "Préférences enregistrées"
+    "saved": "Préférences enregistrées",
+    "toothNotation": "Numérotation des dents",
+    "toothNotationHint": "Pour votre compte : schéma dentaire, plans et soins. Les numéros écrits dans les notes et les examens ne changent pas.",
+    "toothExample": "Exemple : dent {{tooth}}, {{name}}.",
+    "toothNotations": {
+      "fdi": "FDI",
+      "universal": "Universelle (américaine)",
+      "palmer": "Palmer"
+    }
   },
   "status": {
     "offlineReady": "Mode hors ligne : toutes les fonctions locales restent disponibles",
@@ -1030,7 +1038,7 @@
     "title": "Schéma dentaire",
     "open": "Ouvrir le schéma",
     "backToFile": "Retour au dossier",
-    "description": "Vue du praticien, numérotation FDI. Choisissez une dent pour voir ou enregistrer ses constats.",
+    "description": "Vue du praticien, {{numbering}}. Choisissez une dent pour voir ou enregistrer ses constats.",
     "empty": "Aucun constat enregistré.",
     "keys": "Au clavier : flèches pour changer de dent, Entrée pour la choisir.",
     "patientRight": "Droite du patient",
@@ -1140,7 +1148,12 @@
     "hidden_other": "{{count}} constats concernent des dents qui ne sont pas affichées.",
     "showOlder_one": "Afficher {{count}} constat plus ancien",
     "showOlder_many": "Afficher {{count}} constats plus anciens",
-    "showOlder_other": "Afficher {{count}} constats plus anciens"
+    "showOlder_other": "Afficher {{count}} constats plus anciens",
+    "numbering": {
+      "fdi": "numérotation FDI",
+      "universal": "numérotation universelle (américaine)",
+      "palmer": "numérotation de Palmer"
+    }
   },
   "notes": {
     "title": "Notes cliniques",

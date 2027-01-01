@@ -170,12 +170,15 @@ export function Odontogram({
   findings,
   selected,
   onSelect,
+  number,
   describe,
 }: {
   shown: ShownDentition;
   findings: ReadonlyMap<FdiCode, readonly Finding[]>;
   selected: FdiCode | null;
   onSelect(tooth: FdiCode): void;
+  /** The tooth as the user numbers it. */
+  number(tooth: FdiCode): string;
   /** The tooth and its findings in words. */
   describe(tooth: FdiCode): string;
 }) {
@@ -246,7 +249,7 @@ export function Odontogram({
                   >
                     <ToothDrawing tooth={tooth} findings={found} />
                     <span className="text-xs font-medium tabular-nums">
-                      {tooth}
+                      {number(tooth)}
                       {mobilityMark(found) && (
                         <span className="text-destructive"> {mobilityMark(found)}</span>
                       )}

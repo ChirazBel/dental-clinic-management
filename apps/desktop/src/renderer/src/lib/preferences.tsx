@@ -10,14 +10,25 @@ import {
   type ReactNode,
 } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import type { AppModeView, SessionView, ThemePreference, UiPreferences } from '../../../shared/ipc';
+import type { ToothNotation } from '@dcm/shared';
+import {
+  DEFAULT_TOOTH_NOTATION,
+  type AppModeView,
+  type SessionView,
+  type ThemePreference,
+  type UiPreferences,
+  type UserPreferences,
+  type UserPreferencesPatch,
+} from '../../../shared/ipc';
 import { call } from './bridge';
 import { useSession } from './session';
 
 interface PreferencesContextValue {
-  preferences: UiPreferences;
+  preferences: UserPreferences;
   setLanguage(language: Language): Promise<void>;
   setTheme(theme: ThemePreference): Promise<void>;
+  /** Only for a logged-in user: the workstation has no such preference. */
+  setToothNotation(toothNotation: ToothNotation): Promise<void>;
   /** Whether the dark theme is currently displayed (explicit choice or system setting). */
   isDark: boolean;
   /** Code of the last failed save, if any. */
@@ -49,7 +60,7 @@ function systemPrefersDark(): boolean {
 }
 
 /**
- * Language and theme. Before login (setup, login and lock screens) these are the workstation
+ * Language, theme and tooth notation. Before login (setup, login and lock screens) these are the workstation
  * defaults; once a user is logged in, that user's own preferences, which follow them to other
  * workstations. Must be inside <SessionProvider>.
  */
@@ -62,14 +73,17 @@ export function PreferencesProvider({
 }) {
   const { view, refresh } = useSession();
   const loggedIn = view.status === 'active' && view.user !== null;
-  const effective = view.user?.preferences ?? view.workstation;
-  const [preferences, setPreferences] = useState(effective);
+  const effective = view.user?.preferences ?? {
+    ...view.workstation,
+    toothNotation: DEFAULT_TOOTH_NOTATION,
+  };
+  const [preferences, setPreferences] = useState<UserPreferences>(effective);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
 
   // Follow the session: logging in applies the user's preferences, logging out the defaults.
   // (State adjusted during render when the session's preferences change, not in an effect.)
-  const effectiveKey = `${view.user?.id ?? '-'}|${effective.language}|${effective.theme}`;
+  const effectiveKey = `${view.user?.id ?? '-'}|${effective.language}|${effective.theme}|${effective.toothNotation}`;
   const [appliedKey, setAppliedKey] = useState(effectiveKey);
   if (appliedKey !== effectiveKey) {
     setAppliedKey(effectiveKey);
@@ -95,17 +109,14 @@ export function PreferencesProvider({
   const isDark = preferences.theme === 'dark' || (preferences.theme === 'system' && systemDark);
 
   const save = useCallback(
-    async (patch: Partial<UiPreferences>) => {
+    async (patch: UserPreferencesPatch) => {
       try {
-        const saved = await call(
-          loggedIn ? window.dcm.session.setPreferences(patch) : window.dcm.preferences.set(patch),
-        );
+        if (loggedIn) await call(window.dcm.session.setPreferences(patch));
+        else await call(window.dcm.preferences.set(patch));
         setSaveError(null);
         if (loggedIn) void refresh();
-        return saved;
       } catch (error) {
         setSaveError(error instanceof Error && 'code' in error ? String(error.code) : 'internal');
-        return null;
       }
     },
     [loggedIn, refresh],
@@ -129,9 +140,17 @@ export function PreferencesProvider({
     [save],
   );
 
+  const setToothNotation = useCallback(
+    async (toothNotation: ToothNotation) => {
+      setPreferences((p) => ({ ...p, toothNotation }));
+      await save({ toothNotation });
+    },
+    [save],
+  );
+
   const value = useMemo(
-    () => ({ preferences, setLanguage, setTheme, isDark, saveError }),
-    [preferences, setLanguage, setTheme, isDark, saveError],
+    () => ({ preferences, setLanguage, setTheme, setToothNotation, isDark, saveError }),
+    [preferences, setLanguage, setTheme, setToothNotation, isDark, saveError],
   );
 
   return (

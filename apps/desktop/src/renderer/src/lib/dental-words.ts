@@ -1,10 +1,13 @@
-import { describeTooth, type FdiCode } from '@dcm/shared';
+import { describeTooth, formatTooth, type FdiCode } from '@dcm/shared';
 import { useTranslation } from 'react-i18next';
 import type { Finding, Surface } from '../../../shared/chart';
+import { usePreferences } from './preferences';
 
-/** Words for teeth, faces and findings in the language of the user. */
+/** Words for teeth, faces and findings in the language of the user, and tooth numbers as they want. */
 export function useDentalWords() {
   const { t } = useTranslation();
+  const { toothNotation } = usePreferences().preferences;
+  const toothNumber = (tooth: FdiCode) => formatTooth(tooth, toothNotation);
   const separator = t('chart.separator');
   const toothName = (tooth: FdiCode) => {
     const { position, dentition, arch, side } = describeTooth(tooth);
@@ -26,10 +29,10 @@ export function useDentalWords() {
   };
   const describe = (tooth: FdiCode, findings: readonly Finding[]) =>
     t('chart.toothState', {
-      tooth,
+      tooth: toothNumber(tooth),
       name: toothName(tooth),
       state:
         findings.map((f) => findingName(tooth, f)).join(separator) || t('chart.nothingRecorded'),
     });
-  return { toothName, surfaceName, findingName, describe };
+  return { toothNumber, toothName, surfaceName, findingName, describe };
 }

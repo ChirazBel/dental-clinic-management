@@ -19,6 +19,7 @@ import {
   PasswordInput,
   RecoveryResetSchema,
   UiPreferencesPatchSchema,
+  UserPreferencesPatchSchema,
   UserStatusInput,
   UsernameInput,
   type AuditFilterOptions,
@@ -347,7 +348,7 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
     ),
     [IPC_CHANNELS.sessionSetPreferences]: route(
       { kind: 'session', whenPasswordChangeRequired: true },
-      z.tuple([UiPreferencesPatchSchema]),
+      z.tuple([UserPreferencesPatchSchema]),
       async (call, patch) => {
         const next = await write(call, (w) => setUserPreferences(w, call.user!.userId, patch));
         return next;

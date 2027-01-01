@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-> Version 0.20 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, examens et notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
+> Version 0.21 — phases 3 et 4 en cours : dossiers des patients avec antécédents médicaux, allergies, schéma dentaire, plans de traitement, soins réalisés, examens et notes cliniques et documents (§12) et rendez-vous avec liste d'attente et rappels (§13), en plus des comptes et rôles, sauvegardes chiffrées, administration et journal d'audit. Ce guide décrit uniquement ce qui fonctionne aujourd'hui. Il sera complété à chaque phase et traduit en arabe et en anglais avant la mise en service (phase 9). Les procédures de secours de l'administrateur (code de récupération, perte d'accès, ordinateur volé) sont détaillées dans le **guide de récupération de l'administrateur** : [`ADMIN_RECOVERY_GUIDE.fr.md`](ADMIN_RECOVERY_GUIDE.fr.md) (également en [arabe](ADMIN_RECOVERY_GUIDE.ar.md) et en [anglais](ADMIN_RECOVERY_GUIDE.en.md)).
 >
 > **Avertissement :** cette version ne doit pas être utilisée avec de vraies données de patients. La revue juridique et la revue de sécurité ne sont pas encore terminées.
 
@@ -66,10 +66,10 @@ Menu **Paramètres** :
 
 - **Langue de l'interface** : Français, العربية ou English. Le changement est immédiat, sans redémarrage. En arabe, toute l'interface passe de droite à gauche.
 - **Thème** : Clair, Sombre ou Système (suit le réglage de Windows/macOS).
-
+- **Numérotation des dents** (dentiste et assistant(e)) : FDI, universelle (américaine) ou Palmer, avec un exemple. Le schéma dentaire, les plans et les soins réalisés la suivent. **Les numéros écrits dans les notes et les examens ne sont pas convertis** : si vous changez de numérotation, précisez-la dans vos textes ou nommez la dent en toutes lettres.
 - **Changer le mot de passe** (§2.3).
 
-La langue et le thème sont **propres à chaque utilisateur** : ils reviennent à chaque connexion. L'écran de connexion garde la langue choisie pour le poste lors de la configuration.
+La langue, le thème et la numérotation des dents sont **propres à chaque utilisateur** : ils reviennent à chaque connexion. L'écran de connexion garde la langue choisie pour le poste lors de la configuration.
 
 ## 5. Administration
 
@@ -254,7 +254,7 @@ Si un patient a été enregistré deux fois, ouvrez l'un de ses dossiers, puis *
 - **Séparer** annule une fusion faite par erreur : chaque dossier retrouve ce qui y avait été enregistré. Ce qui a été ajouté depuis la fusion reste dans le dossier gardé ; vérifiez-le, surtout les allergies et les antécédents.
 
 ### 12.9 Schéma dentaire (dentiste et assistant(e))
-Dans le dossier du patient, **Ouvrir le schéma**. Le schéma montre les dents comme le praticien les voit : la droite du patient est à gauche de l'écran, en arabe aussi. Les numéros sont ceux de la notation FDI. L'accueil n'y a pas accès.
+Dans le dossier du patient, **Ouvrir le schéma**. Le schéma montre les dents comme le praticien les voit : la droite du patient est à gauche de l'écran, en arabe aussi. Les numéros sont ceux de la notation FDI, sauf si vous en choisissez une autre (§4). L'accueil n'y a pas accès.
 - **Dents affichées** : permanentes, temporaires ou denture mixte. Le choix proposé suit l'âge du patient. Si un constat concerne une dent qui n'est pas affichée, un message le signale.
 - **Enregistrer un constat** : cliquez sur une dent (au clavier : flèches, puis Entrée), choisissez le constat, puis les faces concernées s'il y a lieu. La **légende** explique les dessins.
 - **Remplacer** : après un soin, enregistrez par exemple l'obturation et cochez la carie qu'elle remplace. Un constat incompatible avec le nouveau, comme une couronne sur une dent devenue absente, est clos en même temps ; le formulaire l'indique avant l'enregistrement.

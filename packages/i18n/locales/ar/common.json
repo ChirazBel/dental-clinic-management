@@ -52,7 +52,15 @@
     "themeLight": "فاتح",
     "themeDark": "داكن",
     "themeSystem": "حسب النظام",
-    "saved": "تم حفظ التفضيلات"
+    "saved": "تم حفظ التفضيلات",
+    "toothNotation": "ترقيم الأسنان",
+    "toothNotationHint": "لحسابك: مخطط الأسنان والخطط والعلاجات. لا تتغير الأرقام المكتوبة في الملاحظات والفحوص.",
+    "toothExample": "مثال: السن {{tooth}}، {{name}}.",
+    "toothNotations": {
+      "fdi": "الدولي FDI",
+      "universal": "الأمريكي Universal",
+      "palmer": "بالمر Palmer"
+    }
   },
   "status": {
     "offlineReady": "وضع عدم الاتصال: جميع الوظائف المحلية تبقى متاحة",
@@ -1033,7 +1041,7 @@
     "title": "مخطط الأسنان",
     "open": "فتح المخطط",
     "backToFile": "العودة إلى الملف",
-    "description": "كما يراه الطبيب، بترقيم FDI. اختر سنًا لعرض ملاحظاتها أو تسجيل ملاحظة جديدة.",
+    "description": "كما يراه الطبيب، {{numbering}}. اختر سنًا لعرض ملاحظاتها أو تسجيل ملاحظة جديدة.",
     "empty": "لا توجد أي ملاحظة مسجلة.",
     "keys": "بلوحة المفاتيح: الأسهم للتنقل بين الأسنان، وزر الإدخال للاختيار.",
     "patientRight": "يمين المريض",
@@ -1152,7 +1160,12 @@
     "showOlder_two": "عرض ملاحظتين أقدم",
     "showOlder_few": "عرض {{count}} ملاحظات أقدم",
     "showOlder_many": "عرض {{count}} ملاحظة أقدم",
-    "showOlder_other": "عرض {{count}} ملاحظة أقدم"
+    "showOlder_other": "عرض {{count}} ملاحظة أقدم",
+    "numbering": {
+      "fdi": "بترقيم FDI",
+      "universal": "بالترقيم الأمريكي Universal",
+      "palmer": "بترقيم بالمر Palmer"
+    }
   },
   "notes": {
     "title": "الملاحظات السريرية",

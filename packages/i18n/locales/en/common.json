@@ -52,7 +52,15 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
-    "saved": "Preferences saved"
+    "saved": "Preferences saved",
+    "toothNotation": "Tooth numbering",
+    "toothNotationHint": "For your account: dental chart, plans and treatments. Numbers typed in notes and examinations do not change.",
+    "toothExample": "Example: tooth {{tooth}}, {{name}}.",
+    "toothNotations": {
+      "fdi": "FDI",
+      "universal": "Universal (American)",
+      "palmer": "Palmer"
+    }
   },
   "status": {
     "offlineReady": "Offline mode: all local features remain available",
@@ -1029,7 +1037,7 @@
     "title": "Dental chart",
     "open": "Open the chart",
     "backToFile": "Back to the file",
-    "description": "As the dentist sees it, FDI numbering. Choose a tooth to see or record its findings.",
+    "description": "As the dentist sees it, {{numbering}}. Choose a tooth to see or record its findings.",
     "empty": "No finding recorded.",
     "keys": "Keyboard: arrows move between teeth, Enter chooses one.",
     "patientRight": "Patient's right",
@@ -1136,7 +1144,12 @@
     "hidden_one": "{{count}} finding is on a tooth that is not shown.",
     "hidden_other": "{{count}} findings are on teeth that are not shown.",
     "showOlder_one": "Show {{count}} older finding",
-    "showOlder_other": "Show {{count}} older findings"
+    "showOlder_other": "Show {{count}} older findings",
+    "numbering": {
+      "fdi": "FDI numbering",
+      "universal": "Universal (American) numbering",
+      "palmer": "Palmer numbering"
+    }
   },
   "notes": {
     "title": "Clinical notes",

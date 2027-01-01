@@ -8,11 +8,12 @@ import type {
   SessionView,
   SystemStatus,
   UiPreferences,
+  UserPreferences,
 } from '../../shared/ipc';
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0019_clinical_exam', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0020_tooth_notation', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -21,10 +22,7 @@ export const ok = <T>(value: T): Promise<IpcResult<T>> => Promise.resolve({ ok: 
 export const fail = (code: string, issues?: string[]): Promise<IpcResult<never>> =>
   Promise.resolve({ ok: false, error: issues ? { code, issues } : { code } });
 
-export function activeView(
-  roles: Role[],
-  preferences: UiPreferences = { language: 'fr', theme: 'system' },
-): SessionView {
+export function activeView(roles: Role[], preferences: Partial<UserPreferences> = {}): SessionView {
   return {
     status: 'active',
     setupStep: 'complete',
@@ -36,7 +34,7 @@ export function activeView(
       roles,
       permissions: [...new Set(roles.flatMap((r) => ROLE_PERMISSIONS[r]))],
       mustChangePassword: false,
-      preferences,
+      preferences: { language: 'fr', theme: 'system', toothNotation: 'fdi', ...preferences },
     },
   };
 }
@@ -78,8 +76,8 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       unlock: vi.fn(unexpected),
       reauth: vi.fn(unexpected),
       changePassword: vi.fn(unexpected),
-      setPreferences: vi.fn((patch: Partial<UiPreferences>) =>
-        ok({ ...(view.user?.preferences ?? view.workstation), ...patch }),
+      setPreferences: vi.fn((patch: Partial<UserPreferences>) =>
+        ok({ ...view.user!.preferences, ...patch }),
       ),
       onChanged: vi.fn((l: () => void) => {
         listener = l;

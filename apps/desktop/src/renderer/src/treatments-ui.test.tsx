@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Treatments done, on the patient file (T4.7). Synthetic data only. */
 import { clinicDateKey, createI18n } from '@dcm/i18n';
-import { fdi, millimes, type Role } from '@dcm/shared';
+import { fdi, millimes, type Role, type ToothNotation } from '@dcm/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,10 +53,14 @@ const DENTISTS = [
 
 async function open(
   treatments: TreatmentView[] | 'error',
-  { role = 'dentist', dentists = DENTISTS }: { role?: Role; dentists?: typeof DENTISTS } = {},
+  {
+    role = 'dentist',
+    dentists = DENTISTS,
+    toothNotation = 'fdi',
+  }: { role?: Role; dentists?: typeof DENTISTS; toothNotation?: ToothNotation } = {},
 ) {
   window.location.hash = `#/patients/${PATIENT.id}`;
-  const view = activeView([role], { language: 'en', theme: 'light' });
+  const view = activeView([role], { language: 'en', theme: 'light', toothNotation });
   const bridge = installBridge(view);
   bridge.patients.get = vi.fn(() => ok(PATIENT));
   bridge.treatments.list = vi.fn(() =>
@@ -119,6 +123,19 @@ describe('treatments done', () => {
     });
     // The list comes from the write.
     expect(bridge.treatments.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('number the teeth as the user wants, in the order of the notation', async () => {
+    const { user } = await open([treatment(1)], { toothNotation: 'universal' });
+    expect(await screen.findByTestId('treatment')).toHaveTextContent('Tooth 3, upper right first');
+    const form = await openForm(user);
+    const group = within(form.getByLabelText('Tooth')).getByRole('group', { name: /permanent/i });
+    const teeth = within(group).getAllByRole<HTMLOptionElement>('option');
+    expect(teeth.map((o) => o.text.split(' ')[0])).toEqual(
+      Array.from({ length: 32 }, (_, i) => String(i + 1)),
+    );
+    // The value stays an FDI code.
+    expect(teeth[2]!.value).toBe('16');
   });
 
   it('take the usual fee of a procedure outside the plan, and the only dentist', async () => {

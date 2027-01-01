@@ -38,6 +38,7 @@ import { memoryThrottle, RestoreService } from '../src/main/backup/restore-servi
 import { currentSchemaVersion, openDatabase, openEncryptedRaw } from '../src/main/db/connection';
 import { loadOrCreateDatabaseKey } from '../src/main/security/keystore';
 import { PlanInputSchema } from '../src/shared/plans';
+import { ExamInputSchema } from '../src/shared/exams';
 import { TreatmentInputSchema } from '../src/shared/treatments';
 import { ProcedureInputSchema } from '../src/shared/procedures';
 import { authenticate, createUser } from '../src/main/services/accounts';
@@ -54,6 +55,7 @@ import { addAllergy, getMedicalRecord } from '../src/main/services/medical';
 import { addNote, listNotes } from '../src/main/services/notes';
 import { createPlan, listPlans, setPlanStatus } from '../src/main/services/plans';
 import { addProcedure, listProcedures } from '../src/main/services/procedures';
+import { listExams, recordExam } from '../src/main/services/exams';
 import { listTreatments, recordTreatment } from '../src/main/services/treatments';
 import { searchPatients } from '../src/main/services/patient-search';
 import { createPatient } from '../src/main/services/patients';
@@ -190,6 +192,15 @@ async function create(outDir: string): Promise<void> {
           feeMillimes: item.feeMillimes,
           performedOn: TREATMENT_DAY,
           performedBy: practitionerId,
+        }),
+      );
+      await recordExam(
+        w,
+        created.patient.id,
+        ExamInputSchema.parse({
+          ...{ complaint: CLINICAL_NOTE, extraoral: '', softTissues: '', periodontal: '' },
+          ...{ occlusion: '', conclusion: '', hygiene: 'fair' },
+          ...{ examinedOn: TREATMENT_DAY, examinedBy: practitionerId },
         }),
       );
       await addAppointmentType(w, TYPE);
@@ -372,6 +383,14 @@ async function restoreFile(file: string, expected: Expected): Promise<string> {
           treatment.planTitle !== PLAN_TITLE
         )
           fail(`${label}: the treatments done differ`);
+        const [exam, ...moreExams] = await listExams(local.db, found[0]!.id);
+        if (
+          moreExams.length > 0 ||
+          exam?.current.complaint !== CLINICAL_NOTE ||
+          exam.current.hygiene !== 'fair' ||
+          exam.current.examinedOn !== TREATMENT_DAY
+        )
+          fail(`${label}: the examinations differ`);
       }
       const [procedure, ...rest] = await listProcedures(local.db);
       if (

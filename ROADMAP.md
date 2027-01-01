@@ -62,6 +62,7 @@ Delivered:
 - **Procedures of the clinic** (T4.2): names, category, code, usual fee and CNAM code, entered by the clinic.
 - **Treatment plans** (T4.5): phases, options side by side, an estimate and the patient's acceptance, after which a plan is fixed.
 - **Treatments done** (T4.7): append-only, linked to the visit and to the item of the accepted plan.
+- **Clinical examinations** (T4.6): append-only, corrected by a new version that keeps the earlier ones.
 
 Full scope:
 Odontogram (permanent/primary/mixed, surfaces), notation preference, condition and procedure catalogues, examinations, append-only clinical notes with amendments, treatment plans with phases/alternatives/estimates, procedure records, historical odontogram view.

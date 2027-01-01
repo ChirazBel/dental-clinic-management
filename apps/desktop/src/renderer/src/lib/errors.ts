@@ -94,6 +94,8 @@ const KNOWN = new Set([
   'performer_unavailable',
   'treatment_not_found',
   'treatment_withdrawn',
+  'exam_not_found',
+  'exam_withdrawn',
   'procedure_unavailable',
   'procedure_not_found',
   'procedure_exists',

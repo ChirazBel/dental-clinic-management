@@ -162,6 +162,28 @@ export async function listPatientVisits(
   return visits;
 }
 
+/**
+ * The visit of a patient on a day, if any, for what is recorded about that day: with the given
+ * dentist rather than with another.
+ */
+export async function visitOfDay(
+  db: Db,
+  patientId: string,
+  day: string,
+  practitionerId: string,
+): Promise<string | null> {
+  const visits = await db
+    .selectFrom('appointment')
+    .select(['id', 'starts_at', 'practitioner_id'])
+    .where('patient_id', 'in', await patientFileIds(db, patientId))
+    .where('deleted_at', 'is', null)
+    .where('status', 'not in', ['cancelled', 'no_show'])
+    .orderBy('starts_at')
+    .execute();
+  const ofDay = visits.filter((v) => clinicDateKey(Date.parse(v.starts_at)) === day);
+  return (ofDay.find((v) => v.practitioner_id === practitionerId) ?? ofDay[0])?.id ?? null;
+}
+
 /** Active accounts with the dentist role: only a name and an id leave the accounts tables. */
 export async function listPractitioners(db: Db): Promise<PractitionerView[]> {
   const rows = await db

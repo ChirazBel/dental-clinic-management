@@ -188,7 +188,9 @@
       "plan_item_unavailable": "هذا العمل من الخطة منجز من قبل، أو لم تعد الخطة سارية.",
       "performer_unavailable": "لم يعد لهذا الطبيب حساب نشط. اختر غيره.",
       "treatment_not_found": "العمل غير موجود.",
-      "treatment_withdrawn": "سبق إلغاء هذا العمل."
+      "treatment_withdrawn": "سبق إلغاء هذا العمل.",
+      "exam_not_found": "الفحص غير موجود.",
+      "exam_withdrawn": "هذا الفحص ملغى."
     }
   },
   "admin": {
@@ -366,7 +368,7 @@
   "permissions": {
     "clinical_history_write": "تحديث السوابق الطبية والحساسية",
     "clinical_chart_write": "تحديث المخطط السنّي وتسجيل الأعمال المنجزة",
-    "clinical_notes_write": "كتابة ملاحظات سريرية"
+    "clinical_notes_write": "كتابة الفحوص والملاحظات السريرية"
   },
   "backups": {
     "title": "النسخ الاحتياطية المشفّرة",
@@ -520,7 +522,8 @@
     "waitingWindow": "لا يتسع الوقت بين هاتين الساعتين للموعد.",
     "procedureName": "أدخل اسمًا بالفرنسية أو بالعربية.",
     "amount": "مبلغ بالدينار، مثل 60 أو 62,500.",
-    "amountMax": "المبلغ كبير جدًا: 100 000 دينار كحد أقصى."
+    "amountMax": "المبلغ كبير جدًا: 100 000 دينار كحد أقصى.",
+    "examEmpty": "املأ خانة واحدة على الأقل."
   },
   "audit": {
     "title": "سجل التدقيق",
@@ -633,7 +636,8 @@
       "waiting_list_entry": "طلب موعد (قائمة الانتظار)",
       "reminder_call": "مكالمة تذكير",
       "appointment_type": "نوع موعد",
-      "procedure_catalogue": "عمل علاجي للعيادة"
+      "procedure_catalogue": "عمل علاجي للعيادة",
+      "clinical_exam": "فحص سريري"
     },
     "operations": {
       "create": "إنشاء",
@@ -1645,6 +1649,52 @@
     "undecided_many": "{{count}} عملا لم تُحدد أتعابه بعد: المجموع غير كامل ولا يمكن قبول الخطة.",
     "undecided_other": "{{count}} عمل لم تُحدد أتعابه بعد: المجموع غير كامل ولا يمكن قبول الخطة.",
     "doneOn": "أُنجز في {{date}}"
+  },
+  "exams": {
+    "title": "الفحوص السريرية",
+    "empty": "لا يوجد فحص مسجل.",
+    "add": "فحص جديد",
+    "named": "فحص {{date}}",
+    "hint": "تُسجَّل ملاحظات الأسنان في مخطط الأسنان. يضيع النص غير المحفوظ إذا غادرت الصفحة أو قُفلت الجلسة.",
+    "saved": "تم تسجيل الفحص.",
+    "correct": "تصحيح",
+    "correctNamed": "تصحيح فحص {{date}}",
+    "corrected": "تم تسجيل التصحيح مع الاحتفاظ بالنص الأصلي.",
+    "correctedOn": "صُحح في {{date}}",
+    "version": "نسخة {{date}}",
+    "withdraw": "إلغاء هذا الفحص",
+    "withdrawNamed": "إلغاء فحص {{date}}",
+    "withdrawHint": "لفحص سُجّل في ملف خاطئ أو مرتين. سيُخفى مع بقاء الاطلاع عليه ممكنا، والإلغاء نهائي.",
+    "withdrawnSaved": "تم إلغاء الفحص.",
+    "showWithdrawn": "عرض الفحص الملغى",
+    "noHygiene": "غير مسجلة",
+    "hygiene": {
+      "good": "جيدة",
+      "fair": "متوسطة",
+      "poor": "غير كافية"
+    },
+    "fields": {
+      "examinedOn": "تاريخ الفحص",
+      "complaint": "سبب الزيارة",
+      "extraoral": "الفحص خارج الفم",
+      "softTissues": "الأغشية المخاطية والأنسجة الرخوة",
+      "periodontal": "اللثة وأنسجة دعم السن",
+      "occlusion": "الإطباق ومفصل الفك",
+      "conclusion": "الخلاصة",
+      "hygiene": "نظافة الفم والأسنان"
+    },
+    "earlier_zero": "لا توجد نسخ سابقة",
+    "earlier_one": "عرض النسخة السابقة",
+    "earlier_two": "عرض النسختين السابقتين",
+    "earlier_few": "عرض {{count}} نسخ سابقة",
+    "earlier_many": "عرض {{count}} نسخة سابقة",
+    "earlier_other": "عرض {{count}} نسخة سابقة",
+    "showOlder_zero": "لا توجد فحوص أقدم",
+    "showOlder_one": "عرض فحص واحد أقدم",
+    "showOlder_two": "عرض فحصين أقدم",
+    "showOlder_few": "عرض {{count}} فحوص أقدم",
+    "showOlder_many": "عرض {{count}} فحصا أقدم",
+    "showOlder_other": "عرض {{count}} فحص أقدم"
   },
   "treatments": {
     "title": "الأعمال المنجزة",

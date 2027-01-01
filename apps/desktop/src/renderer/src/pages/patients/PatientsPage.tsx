@@ -22,6 +22,7 @@ import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { ChartCard, ChartPage } from './Chart';
 import { DocumentsCard, DocumentViewer } from './Documents';
+import { ExamsCard } from './Exams';
 import { BirthDate, DETAILS, useDetail } from './fields';
 import {
   AllergyBanner,
@@ -369,6 +370,7 @@ function ClinicalPatientFile({
       {view === 'file' && record.kind === 'ready' && (
         <MedicalRecord patient={patient} record={record.data} onChanged={reloadRecord} />
       )}
+      {view === 'file' && can('clinical.notes.read') && <ExamsCard patientId={patient.id} />}
       {view === 'file' && can('clinical.chart.read') && <ChartCard patientId={patient.id} />}
       {view === 'file' && can('clinical.plan.read') && <PlansCard patientId={patient.id} />}
       {view === 'file' && can('clinical.chart.read') && <TreatmentsCard patientId={patient.id} />}

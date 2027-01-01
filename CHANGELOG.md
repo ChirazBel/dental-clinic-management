@@ -4,6 +4,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Phase 4: clinical examinations
+- **Clinical examinations** on the patient file: the reason for the visit, what the dentist observes outside and inside the mouth, gums, occlusion, oral hygiene and a conclusion. Only what was filled in is shown. The visit of that day is linked automatically.
+- A correction opens the whole text again and keeps the earlier versions readable. An examination recorded in the wrong file is cancelled with a reason and stays readable.
+- Dentists and assistants only; reception sees none of it. Assistants can write if the clinic allows clinical notes, and the option now says so.
+- Database migration `0019_clinical_exam`. Older backups are migrated when restored.
+
 ### Added — Phase 4: treatments done
 - **Treatments done** on the patient file: the procedure, the tooth and its surfaces, the day, the dentist, the fee, and who recorded it. The visit of that day is linked automatically.
 - An item of an accepted plan can be chosen, which fills in the rest. The plan then shows the day it was done, and it cannot be done twice.

@@ -404,6 +404,19 @@ clinical documents; administrators have no access to patient or clinical data; f
 user administration and backups are never granted to the dental assistant. Approved by the clinic
 owner on 2026-12-21; legal confirmation (Q-L6) is still required before real data.
 
+## 4u. Controls implemented in Phase 4: clinical examinations (verifiable)
+
+| Control | Evidence |
+|---|---|
+| `clinical.notes.read` to see them and `clinical.notes.write` to record, correct or cancel, as in the approved matrix. Reception and administrators get nothing, an assistant writes only if the clinic allows it | `ipc-authorization.test.ts` (generated matrix), `exams-ui.test.tsx`, E2E "a receptionist cannot reach administration" |
+| Append-only, enforced by the database. Corrections and withdrawals are new records with their own author and date | `services/exams.test.ts` |
+| A correction names the version it was made from, so nobody corrects a text they have not seen. Two corrections made on two offline computers are both kept | `services/exams.test.ts` |
+| Who recorded it comes from the session, never from the renderer, and is shown beside the dentist who examined | `services/exams.test.ts` |
+| Examinations of merged files are read together and go back with their own file, corrections included | `services/exams.test.ts` |
+| No text is written to the audit log, and none is on the disk in clear | `services/exams.test.ts`, E2E "writes clinical notes and examinations" |
+
+Known limits: text that was typed but not saved is lost when the session locks (T4.9), and the form says so. An assistant can record an examination under the name of a dentist who does not confirm it (Q-L7).
+
 ## 5. Known gaps (tracked in TASKS.md)
 
 Authentication and permissions exist since PR 2a and encrypted backups since PR 2b, but real patient data stays disabled until the security and Tunisian legal reviews (Q-L6). A backup protects the clinic only if a destination is configured and kept outside the computer; the dashboard shows every user when backups are missing or old. Installers unsigned. Sync not implemented. Advisories in electron-builder 26's packaging chain (`tar`, `minimatch`, `semver`; 36 advisories, of which eleven in `tar`, low and moderate, were published and reviewed on 2026-12-30: ten need a crafted archive, not reachable because packaging only unpacks tools whose checksum it has verified; one concerns creating archives, which this project's targets do not do): build machines only. They are not shipped, which the gate checks against `package-lock.json` and the declared shipped packages, not against npm's development flag (§4f H3), and each is reached only through `apps/desktop:electron-builder` (checked, §4f M2). No non-breaking upgrade exists: 26.18.1 is the newest 26.x and 27 is alpha; the `tar` and `minimatch` fixes are new majors (tar 8, minimatch 11) outside the ranges electron-builder 26 accepts, and the `semver` fix (7.8.6) is a minor release excluded by app-builder-lib's `~7.7.3` pin. Each advisory is accepted with its mitigation until 2027-03-31 in `.github/audit-allowlist.json`, enforced by CI (T2.13), and re-reviewed before release (T9.1).

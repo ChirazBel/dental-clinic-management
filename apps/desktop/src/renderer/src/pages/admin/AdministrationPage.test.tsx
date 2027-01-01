@@ -104,7 +104,7 @@ describe('administration', () => {
     expect(
       await screen.findByLabelText('Update the dental chart and record treatments done'),
     ).toBeChecked();
-    expect(screen.getByLabelText('Write clinical notes')).not.toBeChecked();
+    expect(screen.getByLabelText('Write examinations and clinical notes')).not.toBeChecked();
     expect(screen.getByText(/never has access to financial reports/)).toBeInTheDocument();
   });
 });

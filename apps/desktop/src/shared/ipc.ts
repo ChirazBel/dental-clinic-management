@@ -29,6 +29,7 @@ import type {
   PractitionerView,
 } from './appointments';
 import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
+import type { ExamInput, ExamView } from './exams';
 import type { PlanInput, PlanStatus, PlanView } from './plans';
 import type { ProcedureInput, ProcedureView } from './procedures';
 import type { TreatmentInput, TreatmentView } from './treatments';
@@ -714,6 +715,15 @@ export interface DcmBridge {
     update(id: string, version: number, input: PlanInput): Promise<IpcResult<PlanView[]>>;
     /** Accepting a plan declines its other options that are still drafts. */
     setStatus(id: string, version: number, status: PlanStatus): Promise<IpcResult<PlanView[]>>;
+  };
+  /** Clinical examinations: clinical roles only. Each write returns them all, the latest first. */
+  exams: {
+    list(patientId: string): Promise<IpcResult<ExamView[]>>;
+    record(patientId: string, input: ExamInput): Promise<IpcResult<ExamView[]>>;
+    /** `baseId`: the version being corrected, which stays readable. */
+    correct(id: string, baseId: string, input: ExamInput): Promise<IpcResult<ExamView[]>>;
+    /** For an examination recorded by mistake. Final. */
+    withdraw(id: string, reason: string): Promise<IpcResult<ExamView[]>>;
   };
   /** Treatments done: clinical roles only. Each write returns them all, the last done first. */
   treatments: {

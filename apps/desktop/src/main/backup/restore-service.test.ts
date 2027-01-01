@@ -22,6 +22,7 @@ import { patientData } from '../test-fixtures/synthetic-patients';
 import { FindingInputSchema } from '../../shared/chart';
 import { MedicalProfileInputSchema } from '../../shared/medical';
 import { PlanInputSchema } from '../../shared/plans';
+import { ExamInputSchema } from '../../shared/exams';
 import { TreatmentInputSchema } from '../../shared/treatments';
 import { ProcedureInputSchema } from '../../shared/procedures';
 import { createAppointment, listAppointments, listPractitioners } from '../services/appointments';
@@ -30,6 +31,7 @@ import { addAllergy, getMedicalRecord, saveMedicalProfile } from '../services/me
 import { addNote, amendNote, listNotes } from '../services/notes';
 import { createPlan, listPlans, setPlanStatus } from '../services/plans';
 import { addProcedure, listProcedures } from '../services/procedures';
+import { correctExam, listExams, recordExam } from '../services/exams';
 import { listTreatments, recordTreatment, withdrawTreatment } from '../services/treatments';
 import { searchPatients } from '../services/patient-search';
 import { createPatient } from '../services/patients';
@@ -308,6 +310,18 @@ describe('restore', () => {
         return recordTreatment(w, id, input);
       });
 
+      const exams = await a.local.db.transaction().execute(async (trx) => {
+        const w = { trx, device: a.device, userId: null, now: T0 };
+        const [dentist] = await listPractitioners(trx);
+        const input = ExamInputSchema.parse({
+          ...{ complaint: 'Douleur inventée', extraoral: '', softTissues: '', periodontal: '' },
+          ...{ occlusion: '', conclusion: 'Ligne 1\nملاحظة', hygiene: 'fair' },
+          ...{ examinedOn: '2026-01-05', examinedBy: dentist!.id },
+        });
+        const [first] = await recordExam(w, id, input);
+        return correctExam(w, first!.id, first!.id, { ...input, hygiene: 'poor' });
+      });
+
       const file = await backupOf(a);
       const target = newComputer();
       await service(target, null).stage({
@@ -331,6 +345,7 @@ describe('restore', () => {
       expect(await listNotes(local.db, id)).toEqual(notes);
       expect(await listProcedures(local.db)).toEqual(procedures);
       expect(await listTreatments(local.db, id)).toEqual(treatments);
+      expect(await listExams(local.db, id)).toEqual(exams);
       expect((await listPlans(local.db, id))[0]).toMatchObject({
         title: 'Plan inventé',
         accepted: plans[0]!.accepted,

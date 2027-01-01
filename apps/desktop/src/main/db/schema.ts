@@ -16,6 +16,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
+import type { Hygiene } from '../../shared/exams';
 import type { PlanStatus } from '../../shared/plans';
 import type { ProcedureCategory } from '../../shared/procedures';
 import type { ToothCondition } from '../../shared/chart';
@@ -382,6 +383,27 @@ export interface TreatmentPlanItemTable extends SyncColumns {
   fee_millimes: number | null;
 }
 
+/** An examination, a correction of it or its withdrawal: append-only. See migration 0019. */
+export interface ClinicalExamTable extends SyncColumns {
+  id: string;
+  patient_id: string;
+  appointment_id: string | null;
+  /** Day in Tunis. */
+  examined_on: string | null;
+  examined_by: string | null;
+  complaint: string | null;
+  extraoral: string | null;
+  soft_tissues: string | null;
+  periodontal: string | null;
+  occlusion: string | null;
+  conclusion: string | null;
+  hygiene: Hygiene | null;
+  /** The first version, never another amendment. */
+  amends_exam_id: string | null;
+  amendment_kind: 'correction' | 'withdrawal' | null;
+  reason: string | null;
+}
+
 /** A treatment done, or its withdrawal: append-only. See migration 0018 for the two shapes. */
 export interface ProcedureRecordTable extends SyncColumns {
   id: string;
@@ -530,6 +552,7 @@ export interface Database {
   clinical_note: ClinicalNoteTable;
   treatment_plan: TreatmentPlanTable;
   treatment_plan_item: TreatmentPlanItemTable;
+  clinical_exam: ClinicalExamTable;
   procedure_record: ProcedureRecordTable;
   procedure_catalogue: ProcedureCatalogueTable;
   appointment_type: AppointmentTypeTable;

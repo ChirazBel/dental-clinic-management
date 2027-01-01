@@ -274,6 +274,16 @@ Two computers working offline may add the same patient twice, or book the same r
 - `plan_item_id` and `procedure_id` have no foreign key: a treatment may be received before them. An item counts as done while it has a treatment that is not withdrawn. The service refuses a second one; two computers working offline may both add one, and one is then withdrawn.
 - A treatment for a plan item is stored in the file of the plan, so that separating merged files keeps them together.
 
+## 2r. Implemented tables (migration `0019_clinical_exam`, Phase 4)
+
+| Table | Sync | Columns (besides sync columns) | Notes |
+|---|---|---|---|
+| `clinical_exam` | ⇄ append-only | `id`, `patient_id`, `appointment_id`, `examined_on`, `examined_by`, `complaint`, `extraoral`, `soft_tissues`, `periodontal`, `occlusion`, `conclusion`, `hygiene`, `amends_exam_id`, `amendment_kind`, `reason` | A row is an examination, a `correction` with its complete text, or a `withdrawal` with only a reason (CHECK). At least one section is filled. Triggers: no update, no delete |
+
+- `amends_exam_id` is always the first version. The latest correction is shown and the earlier versions stay readable, so corrections made on two offline computers are both kept.
+- `examined_on` is a calendar day in Tunis. `appointment_id` is the visit of the patient on that day, found by the service as for `procedure_record`.
+- The sections are columns rather than JSON, so that the database can check them. They are provisional (Q-B22): another section is a new nullable column.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.
@@ -288,7 +298,7 @@ Patient register: implemented in migration `0004_patients` (§2c). Medical histo
 ### Phase 4 — dental records
 - `tooth_condition`: implemented, see §2m.
 - `procedure_catalogue`: implemented, see §2o. There is no `condition_catalogue`: the findings are a fixed list (Q-B21).
-- `clinical_exam` ⇄ (append-only): `id, patient_id, appointment_id, chief_complaint, findings JSON, recorded_by, recorded_at`.
+- `clinical_exam`: implemented, see §2r.
 - `clinical_note`: implemented, see §2n.
 - `treatment_plan` and `treatment_plan_item`: implemented, see §2p. A signed quote will be a document (Q-L11).
 - `procedure_record`: implemented, see §2q.

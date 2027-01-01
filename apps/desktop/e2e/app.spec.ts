@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0018_procedure_record');
+  await expect(status).toContainText('0019_clinical_exam');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -434,6 +434,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'clinic',
       'dataProtection',
       'documents',
+      'exams',
       'medical',
       'notes',
       'opening',
@@ -801,6 +802,10 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             'procedures' | 'list' | 'create' | 'update' | 'setStatus',
             (...a: unknown[]) => Promise<unknown>
           >;
+          exams: Record<
+            'list' | 'record' | 'correct' | 'withdraw',
+            (...a: unknown[]) => Promise<unknown>
+          >;
           treatments: Record<
             'procedures' | 'list' | 'record' | 'withdraw',
             (...a: unknown[]) => Promise<unknown>
@@ -839,6 +844,14 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.plans.update('01900000-0000-7000-8000-000000000001', 1, {}),
       await dcm.plans.setStatus('01900000-0000-7000-8000-000000000001', 1, 'accepted'),
       // Treatments done: clinical roles only (T4.7).
+      await dcm.exams.list('01900000-0000-7000-8000-000000000001'),
+      await dcm.exams.record('01900000-0000-7000-8000-000000000001', {}),
+      await dcm.exams.correct(
+        '01900000-0000-7000-8000-000000000001',
+        '01900000-0000-7000-8000-000000000001',
+        {},
+      ),
+      await dcm.exams.withdraw('01900000-0000-7000-8000-000000000001', 'x'),
       await dcm.treatments.procedures(),
       await dcm.treatments.list('01900000-0000-7000-8000-000000000001'),
       await dcm.treatments.record('01900000-0000-7000-8000-000000000001', {}),
@@ -850,7 +863,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.procedures.remove('01900000-0000-7000-8000-000000000001', 1),
     ];
   });
-  expect(refused).toEqual(Array(29).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(33).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1931,7 +1944,7 @@ test('proposes a treatment plan, records the choice and what is done, across a r
   await app.close();
 });
 
-test('writes clinical notes and corrects them without erasing, across a restart', async () => {
+test('writes clinical notes and examinations and corrects them without erasing, across a restart', async () => {
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
   await completeSetup(window);
@@ -1967,6 +1980,25 @@ test('writes clinical notes and corrects them without erasing, across a restart'
   await amend('Retrait de la note', 'Motif du retrait', 'Mauvais dossier');
   await expect(first).toContainText('Note retirée');
   await expect(first.getByText('Écrite dans le mauvais dossier')).toBeHidden();
+
+  // An examination, then its correction.
+  const exams = window.getByTestId('exams');
+  await exams.getByRole('button', { name: 'Nouvel examen' }).click();
+  let form = exams.getByRole('form', { name: 'Nouvel examen' });
+  await form.getByLabel('Motif de consultation').fill('Douleur confidentielle à gauche');
+  await form.getByLabel('Gencives et parodonte').fill('Saignement au sondage\nTartre');
+  await form.getByLabel('Hygiène bucco-dentaire').selectOption({ label: 'Moyenne' });
+  await exams.scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/exam-form-fr-${process.platform}.png` });
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await exams.getByRole('button', { name: /^Corriger l'examen/ }).click();
+  form = exams.getByRole('form', { name: /^Corriger l'examen/ });
+  await form.getByLabel('Motif de consultation').fill('Douleur à droite');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(exams.getByText('Douleur à droite')).toBeVisible();
+  await expect(exams.getByText('Douleur confidentielle à gauche')).toBeHidden();
+  await exams.scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/exams-fr-${process.platform}.png` });
   await app.close();
 
   // Clinical text is nowhere on the disk in clear.
@@ -1987,6 +2019,11 @@ test('writes clinical notes and corrects them without erasing, across a restart'
   await expect(window.getByText('Écrite dans le mauvais dossier')).toBeVisible();
   await window.getByTestId('notes').scrollIntoViewIfNeeded();
   await window.screenshot({ path: `test-results/notes-ar-${process.platform}.png` });
+  await expect(window.getByTestId('exam')).toHaveCount(1);
+  await window.getByTestId('exam').getByText('عرض النسخة السابقة').click();
+  await expect(window.getByText('Douleur confidentielle à gauche')).toBeVisible();
+  await window.getByTestId('exams').scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/exams-ar-${process.platform}.png` });
   await app.close();
 });
 

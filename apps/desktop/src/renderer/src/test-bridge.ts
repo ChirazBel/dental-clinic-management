@@ -12,7 +12,7 @@ import type {
 
 export const STATUS: SystemStatus = {
   appVersion: '0.1.0',
-  database: { ok: true, schemaVersion: '0018_procedure_record', keyProtection: 'os' },
+  database: { ok: true, schemaVersion: '0019_clinical_exam', keyProtection: 'os' },
   deviceId: '01900000-0000-7000-8000-000000000001',
   sync: { configured: false, pendingOutbox: 0 },
 };
@@ -106,6 +106,12 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       create: vi.fn(unexpected),
       update: vi.fn(unexpected),
       setStatus: vi.fn(unexpected),
+    },
+    exams: {
+      list: vi.fn(() => ok([])),
+      record: vi.fn(unexpected),
+      correct: vi.fn(unexpected),
+      withdraw: vi.fn(unexpected),
     },
     treatments: {
       procedures: vi.fn(() => ok([])),

@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '@dcm/i18n';
-import { Role, type Permission } from '@dcm/shared';
+import { Role, TOOTH_NOTATIONS, type Permission, type ToothNotation } from '@dcm/shared';
 import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
 import type {
   ChosenDocument,
@@ -76,6 +76,17 @@ export type UiPreferences = z.infer<typeof UiPreferencesSchema>;
 
 export const UiPreferencesPatchSchema = UiPreferencesSchema.partial().strict();
 export type UiPreferencesPatch = z.infer<typeof UiPreferencesPatchSchema>;
+
+/** What a user chooses for themselves, beyond what the login screen needs. */
+export const UserPreferencesSchema = UiPreferencesSchema.extend({
+  /** How teeth are numbered on screen. They are stored and sent as FDI codes. */
+  toothNotation: z.enum(TOOTH_NOTATIONS),
+});
+export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
+export const DEFAULT_TOOTH_NOTATION: ToothNotation = 'fdi';
+
+export const UserPreferencesPatchSchema = UserPreferencesSchema.partial().strict();
+export type UserPreferencesPatch = z.infer<typeof UserPreferencesPatchSchema>;
 
 export interface SystemStatus {
   appVersion: string;
@@ -189,7 +200,7 @@ export interface SessionUserView {
   roles: Role[];
   permissions: Permission[];
   mustChangePassword: boolean;
-  preferences: UiPreferences;
+  preferences: UserPreferences;
 }
 
 /**
@@ -556,7 +567,7 @@ export interface DcmBridge {
     reauth(password: string): Promise<IpcResult<PasswordCheckOutcome>>;
     changePassword(current: string, next: string): Promise<IpcResult<null>>;
     /** Preferences of the logged-in user. */
-    setPreferences(patch: UiPreferencesPatch): Promise<IpcResult<UiPreferences>>;
+    setPreferences(patch: UserPreferencesPatch): Promise<IpcResult<UserPreferences>>;
     /** Called whenever this window's session changes (login, lock, expiry…). */
     onChanged(listener: () => void): () => void;
   };

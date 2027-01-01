@@ -10,7 +10,8 @@
 export type Dentition = 'permanent' | 'primary';
 export type Arch = 'upper' | 'lower';
 export type Side = 'right' | 'left';
-export type ToothNotation = 'fdi' | 'universal' | 'palmer';
+export const TOOTH_NOTATIONS = ['fdi', 'universal', 'palmer'] as const;
+export type ToothNotation = (typeof TOOTH_NOTATIONS)[number];
 
 declare const fdiBrand: unique symbol;
 /** A validated FDI tooth code. */

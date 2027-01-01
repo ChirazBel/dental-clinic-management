@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0019_clinical_exam');
+  await expect(status).toContainText('0020_tooth_notation');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -1687,7 +1687,7 @@ test('merges two files of a patient, and separates them after a restart', async 
   await app.close();
 });
 
-test('charts the teeth of a patient, and keeps the history across a restart', async () => {
+test('charts the teeth of a patient, and keeps the history and the notation across a restart', async () => {
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
   await completeSetup(window);
@@ -1738,11 +1738,20 @@ test('charts the teeth of a patient, and keeps the history across a restart', as
     path: `test-results/chart-fr-${process.platform}.png`,
     fullPage: true,
   });
+
+  // The same teeth, numbered as this user wants.
+  await window.locator('a[href="#/settings"]').first().click();
+  await window.getByRole('radio', { name: 'Palmer' }).click();
+  await expect(window.getByText('Exemple : dent UR6,')).toBeVisible();
+  await expect(window.getByRole('radio', { name: 'Palmer' })).toBeChecked();
+  await window.screenshot({ path: `test-results/notation-fr-${process.platform}.png` });
   await app.close();
 
   app = await launch(dataDir);
   window = await visibleWindow(app);
   await login(window, ADMIN.username, ADMIN.password);
+  // The login screen has a language switch too, but there the user's own language wins.
+  await expect(window.locator('a[href="#/patients"]').first()).toBeVisible();
   await window.getByRole('radio', { name: 'العربية' }).click();
   await expect(window.locator('html')).toHaveAttribute('dir', 'rtl');
   await window.locator('a[href="#/patients"]').first().click();
@@ -1750,6 +1759,7 @@ test('charts the teeth of a patient, and keeps the history across a restart', as
   await window.getByRole('link', { name: 'فتح المخطط' }).click();
   const arabic = window.getByTestId('odontogram');
   await expect(arabic.locator('[data-tooth="16"]')).toHaveAccessibleName(/حشوة/);
+  await expect(arabic.locator('[data-tooth="16"]')).toHaveAccessibleName(/^السن UR6،/);
   // The patient's right stays on the left of the screen.
   const right = await arabic.locator('[data-tooth="16"]').boundingBox();
   const left = await arabic.locator('[data-tooth="26"]').boundingBox();

@@ -118,7 +118,7 @@ function Chart({
   const { t } = useTranslation();
   const { can } = useSession();
   const { preferences } = usePreferences();
-  const { describe } = useDentalWords();
+  const { toothNumber, describe } = useDentalWords();
   const today = clinicDateKey(new Date());
   const [chosen, setChosen] = useState<ShownDentition | null>(null);
   const [typedDay, setTypedDay] = useState('');
@@ -145,7 +145,11 @@ function Chart({
       <Card data-testid="chart">
         <CardHeader>
           <CardTitle>{t('chart.title')}</CardTitle>
-          <CardDescription>{t('chart.description')}</CardDescription>
+          <CardDescription>
+            {t('chart.description', {
+              numbering: t(`chart.numbering.${preferences.toothNotation}`),
+            })}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
@@ -209,6 +213,7 @@ function Chart({
             findings={byTooth}
             selected={tooth}
             onSelect={setSelected}
+            number={toothNumber}
             describe={(code) => describe(code, byTooth.get(code) ?? [])}
           />
           <Legend />
@@ -274,12 +279,12 @@ function ToothCard({
   onChanged(): void;
 }) {
   const { t } = useTranslation();
-  const { toothName } = useDentalWords();
+  const { toothNumber, toothName } = useDentalWords();
   const list = useRef<HTMLDivElement>(null);
   return (
     <Card data-testid="tooth">
       <CardHeader>
-        <CardTitle>{t('chart.tooth', { tooth })}</CardTitle>
+        <CardTitle>{t('chart.tooth', { tooth: toothNumber(tooth) })}</CardTitle>
         <CardDescription>{toothName(tooth)}</CardDescription>
       </CardHeader>
       <CardContent ref={list} tabIndex={-1} className="flex flex-col gap-4 outline-none">
@@ -554,7 +559,7 @@ const RECENT = 20;
 /** Everything recorded, the latest first: also the chart in words, for all teeth at once. */
 function HistoryCard({ findings }: { findings: FindingView[] }) {
   const { t } = useTranslation();
-  const { findingName } = useDentalWords();
+  const { toothNumber, findingName } = useDentalWords();
   const [all, setAll] = useState(false);
   const latest = findings.toReversed();
   const rows = all ? latest : latest.slice(0, RECENT);
@@ -581,7 +586,7 @@ function HistoryCard({ findings }: { findings: FindingView[] }) {
                 {rows.map((f) => (
                   <tr key={f.id}>
                     <th scope="row" className="px-4 py-2 text-start font-medium">
-                      {f.tooth}
+                      {toothNumber(f.tooth)}
                     </th>
                     <td className="px-4 py-2">{findingName(f.tooth, f)}</td>
                     <td className="px-4 py-2">

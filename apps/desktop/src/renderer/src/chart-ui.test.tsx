@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Dental chart of a patient (T4.1, T4.3). Synthetic data only. */
 import { createI18n } from '@dcm/i18n';
-import { fdi, type Role } from '@dcm/shared';
+import { fdi, type Role, type ToothNotation } from '@dcm/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,10 +55,16 @@ async function open(
     path = '/chart',
     role = 'dentist',
     language = 'en',
-  }: { path?: string; role?: Role; language?: 'en' | 'ar' } = {},
+    toothNotation = 'fdi',
+  }: {
+    path?: string;
+    role?: Role;
+    language?: 'en' | 'ar';
+    toothNotation?: ToothNotation;
+  } = {},
 ) {
   window.location.hash = `#/patients/${ID}${path}`;
-  const view = activeView([role], { language, theme: 'light' });
+  const view = activeView([role], { language, theme: 'light', toothNotation });
   const bridge = installBridge(view);
   bridge.patients.get = vi.fn(() => ok(PATIENT));
   bridge.chart.get = vi.fn(() => (findings === 'error' ? fail('internal') : ok(findings)));
@@ -236,6 +242,31 @@ describe('access', () => {
     expect(within(card).getByRole('link', { name: 'Open the chart' })).toHaveAttribute(
       'href',
       `#/patients/${ID}/chart`,
+    );
+  });
+
+  it.each([
+    ['universal', 'Universal (American) numbering', '3', '1'],
+    ['palmer', 'Palmer numbering', 'UR6', 'UR8'],
+  ] as const)('numbers teeth in the %s notation', async (toothNotation, name, number, first) => {
+    const { bridge, user } = await open([CARIES], { toothNotation });
+    bridge.chart.record = vi.fn(() => ok([CARIES]));
+    expect((await teeth())[0]).toHaveTextContent(new RegExp(`^${first}$`));
+    expect(screen.getByText(new RegExp(name.replace(/[()]/g, '\\$&')))).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: `Tooth ${number}, upper right first molar: Caries (mesial, occlusal)`,
+      }),
+    );
+    expect(within(screen.getByTestId('tooth')).getByText(`Tooth ${number}`)).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('chart-history')).getByRole('rowheader', { name: number }),
+    ).toBeInTheDocument();
+    // What is sent stays an FDI code.
+    await user.selectOptions(screen.getByLabelText('Finding'), 'Crown');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(bridge.chart.record).toHaveBeenCalledWith(ID, expect.objectContaining({ tooth: 16 })),
     );
   });
 });

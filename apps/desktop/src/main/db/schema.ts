@@ -9,6 +9,7 @@
  * - Money columns are INTEGER millimes, suffixed `_millimes`.
  * - JSON columns are TEXT and validated with zod at the repository boundary.
  */
+import type { ToothNotation } from '@dcm/shared';
 import type { Generated, Insertable, Selectable } from 'kysely';
 import type {
   DocumentCategory,
@@ -178,6 +179,8 @@ export interface UserPreferenceTable extends SyncColumns {
   user_id: string;
   language: 'fr' | 'ar' | 'en';
   theme: 'light' | 'dark' | 'system';
+  /** Of what is shown. Teeth are stored as FDI codes. */
+  tooth_notation: ToothNotation;
 }
 
 export interface RoleOptionTable extends SyncColumns {

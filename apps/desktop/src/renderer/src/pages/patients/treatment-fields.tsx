@@ -46,11 +46,11 @@ export function useMoney() {
 /** The tooth and its faces in words, under the name of a procedure. */
 export function ToothWords({ item: { tooth, surfaces } }: { item: Place }) {
   const { t } = useTranslation();
-  const { toothName, surfaceName } = useDentalWords();
+  const { toothNumber, toothName, surfaceName } = useDentalWords();
   if (tooth === null) return null;
   return (
     <span className="block text-xs text-muted-foreground">
-      {t('plans.onTooth', { tooth, name: toothName(tooth) })}
+      {t('plans.onTooth', { tooth: toothNumber(tooth), name: toothName(tooth) })}
       {surfaces.length > 0 &&
         ` (${surfaces.map((s) => surfaceName(tooth, s)).join(t('chart.separator'))})`}
     </span>
@@ -77,11 +77,19 @@ export function ProcedureOptions({ procedures }: { procedures: readonly Procedur
 
 export function ToothField({ value: { tooth, surfaces }, onChange }: PlaceFieldProps) {
   const { t } = useTranslation();
-  const { toothName } = useDentalWords();
+  const { toothNumber, toothName } = useDentalWords();
+  const { toothNotation } = usePreferences().preferences;
+  // Universal numbers run through the whole mouth; the others start again in each quadrant.
+  const ordered = (codes: readonly FdiCode[]) =>
+    toothNotation === 'universal'
+      ? codes.toSorted((a, b) =>
+          toothNumber(a).localeCompare(toothNumber(b), 'en', { numeric: true }),
+        )
+      : codes;
   const teeth = (codes: readonly FdiCode[]) =>
-    codes.map((code) => (
+    ordered(codes).map((code) => (
       <option key={code} value={code}>
-        {code} · {toothName(code)}
+        {toothNumber(code)} · {toothName(code)}
       </option>
     ));
   return (

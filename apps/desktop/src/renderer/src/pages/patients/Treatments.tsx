@@ -18,6 +18,7 @@ import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
 import { errorMessage } from '../../lib/errors';
 import { feeText, readFee } from '../../lib/fees';
+import { useDentalWords } from '../../lib/dental-words';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
@@ -212,6 +213,7 @@ function NewTreatment({
   const { t } = useTranslation();
   const toast = useToast();
   const { view } = useSession();
+  const { toothNumber } = useDentalWords();
   const { preferences } = usePreferences();
   const [loaded] = useLoader(useCallback(() => fetchChoices(patientId), [patientId]));
   /** The id of a plan item or of a procedure. */
@@ -316,7 +318,7 @@ function NewTreatment({
                   {plan.items.map((item) => (
                     <option key={item.id} value={item.id}>
                       {procedureName(item, preferences.language)}
-                      {item.tooth !== null && ` (${item.tooth})`}
+                      {item.tooth !== null && ` (${toothNumber(item.tooth)})`}
                     </option>
                   ))}
                 </optgroup>

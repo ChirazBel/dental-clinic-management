@@ -81,7 +81,7 @@ Priority: **M** = must (version 1), **S** = should, **C** = could.
 | ID | Requirement | Pri. |
 |---|---|---|
 | FR-DEN-1 | Interactive odontogram: permanent (32), primary (20) and mixed dentition (**implemented, T4.1**) | M |
-| FR-DEN-2 | Tooth numbering display configurable: FDI (default), Universal, Palmer; FDI stored internally (**primitives implemented in Phase 1**) | M |
+| FR-DEN-2 | Tooth numbering display configurable: FDI (default), Universal, Palmer; FDI stored internally (**implemented, T4.8**) | M |
 | FR-DEN-3 | Tooth and surface conditions (caries, restoration, crown, missing, implant, root canal, fracture, mobility…) from a catalogue (**implemented, T4.1 to T4.3; fixed list confirmed by the clinic, Q-B21**) | M |
 | FR-DEN-4 | Procedure catalogue with codes, default fees and CNAM nomenclature mapping (**implemented, T4.2; CNAM code as typed until Q-B6**) | M |
 | FR-DEN-5 | Clinical examination records (chief complaint, findings, periodontal notes) (**implemented, T4.6; sections to confirm: Q-B22**) | M |

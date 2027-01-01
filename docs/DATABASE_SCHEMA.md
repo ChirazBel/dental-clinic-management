@@ -284,6 +284,15 @@ Two computers working offline may add the same patient twice, or book the same r
 - `examined_on` is a calendar day in Tunis. `appointment_id` is the visit of the patient on that day, found by the service as for `procedure_record`.
 - The sections are columns rather than JSON, so that the database can check them. They are provisional (Q-B22): another section is a new nullable column.
 
+## 2s. Implemented tables (migration `0021_form_draft`, Phase 4)
+
+| Table | Sync | Columns | Notes |
+|---|---|---|---|
+| `form_draft` | local | `id`, `user_id`, `patient_id`, `form` (`note`, `amendment`, `exam`, `correction`), `target_id`, `content` JSON, `saved_at` | What a user is typing. UNIQUE (`user_id`, `form`, `target_id`). Replaced while typing, deleted when the record is saved or the form is cancelled |
+
+- `target_id`: the patient for a new record, otherwise the note or examination being amended. `patient_id` is the file it belongs to, read through `patient-files.ts` like every table with a patient.
+- Not a record: no sync columns, no audit. Only `services/drafts.ts` reads it, always for one user.
+
 ## 3. Planned schema (by phase)
 
 Columns listed are the essential ones; the sync columns of §1 are implied for synchronised tables (marked ⇄). Policy = conflict policy from `ENTITY_REGISTRY` in `@dcm/shared`.

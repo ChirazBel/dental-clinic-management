@@ -1151,12 +1151,17 @@
       "palmer": "Palmer numbering"
     }
   },
+  "drafts": {
+    "restored": "Draft of {{date}} restored. Only you can see it, and it is not in the file yet.",
+    "notKept": "Your text could not be kept as a draft. Save it before you leave the page.",
+    "unavailable": "Your drafts could not be loaded."
+  },
   "notes": {
     "title": "Clinical notes",
     "empty": "No note.",
     "add": "New note",
     "text": "Text",
-    "hint": "Once saved, a note can no longer be changed, only added to or corrected below it. Unsaved text is lost if you leave the page or the session locks.",
+    "hint": "Once saved, a note can no longer be changed, only added to or corrected below it. Until you save, your text is kept as a draft that only you can see. Cancel erases it.",
     "visit": "Visit",
     "noVisit": "None",
     "aboutVisit": "Visit of {{date}}",
@@ -1596,7 +1601,7 @@
     "empty": "No examination recorded.",
     "add": "New examination",
     "named": "Examination of {{date}}",
-    "hint": "What is found on the teeth is recorded in the dental chart. Text that is not saved is lost if you leave the page or if the session locks.",
+    "hint": "What is found on the teeth is recorded in the dental chart. Until you save, your text is kept as a draft that only you can see. Cancel erases it.",
     "saved": "Examination recorded.",
     "correct": "Correct",
     "correctNamed": "Correct the examination of {{date}}",

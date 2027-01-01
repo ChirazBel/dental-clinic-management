@@ -29,6 +29,7 @@ import type {
   PractitionerView,
 } from './appointments';
 import type { AppointmentTypeInput, AppointmentTypeView } from './appointment-types';
+import type { DraftInput, DraftTarget, DraftView } from './drafts';
 import type { ExamInput, ExamView } from './exams';
 import type { PlanInput, PlanStatus, PlanView } from './plans';
 import type { ProcedureInput, ProcedureView } from './procedures';
@@ -726,6 +727,12 @@ export interface DcmBridge {
     update(id: string, version: number, input: PlanInput): Promise<IpcResult<PlanView[]>>;
     /** Accepting a plan declines its other options that are still drafts. */
     setStatus(id: string, version: number, status: PlanStatus): Promise<IpcResult<PlanView[]>>;
+  };
+  /** What the logged-in user is typing about a patient; never that of someone else. */
+  drafts: {
+    list(patientId: string): Promise<IpcResult<DraftView[]>>;
+    save(draft: DraftInput): Promise<IpcResult<null>>;
+    discard(target: DraftTarget): Promise<IpcResult<null>>;
   };
   /** Clinical examinations: clinical roles only. Each write returns them all, the latest first. */
   exams: {

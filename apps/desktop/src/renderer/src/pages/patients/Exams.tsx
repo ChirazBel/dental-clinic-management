@@ -11,6 +11,7 @@ import {
   type ExamView,
   type Hygiene,
 } from '../../../../shared/exams';
+import type { DraftOf } from '../../../../shared/drafts';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -22,12 +23,14 @@ import {
 import { Field, FormAlert } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
+import { findDraft, useDraftKeeper, useDrafts } from '../../lib/drafts';
 import { errorMessage } from '../../lib/errors';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
 import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
 import { fieldMessage, validateWith, type FieldErrors } from '../../lib/validation';
+import { DraftNotice } from './DraftNotice';
 import { controlClass } from './PatientForm';
 import { defaultDentist, DentistField, PastDayField, Withdrawal } from './treatment-fields';
 
@@ -46,11 +49,17 @@ export function ExamsCard({ patientId }: { patientId: string }) {
   const [loaded, , show] = useLoader(
     useCallback(() => call(window.dcm.exams.list(patientId)), [patientId]),
   );
-  const [adding, setAdding] = useState(false);
+  const drafts = useDrafts(patientId);
+  // Until the user opens or closes the form, a draft opens it.
+  const [chosen, setAdding] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
   const write = can('clinical.notes.write');
-  const exams = loaded.kind === 'ready' ? loaded.data : null;
-  const shown = exams && (all ? exams : exams.slice(0, RECENT));
+  const exams = loaded.kind === 'ready' && drafts.kind !== 'loading' ? loaded.data : null;
+  const kept = drafts.kind === 'ready' ? drafts.data : [];
+  const draft = chosen === null ? findDraft(kept, 'exam', patientId) : undefined;
+  const adding = exams !== null && (chosen ?? draft !== undefined);
+  const correctionOf = (exam: ExamView) => findDraft(kept, 'correction', exam.id);
+  const shown = exams?.filter((exam, i) => all || i < RECENT || correctionOf(exam));
   return (
     <Card data-testid="exams">
       <CardHeader className="flex-row items-start justify-between gap-4">
@@ -64,9 +73,9 @@ export function ExamsCard({ patientId }: { patientId: string }) {
           </Button>
         )}
       </CardHeader>
-      {(loaded.kind !== 'ready' || adding || loaded.data.length > 0) && (
+      {(!exams || adding || exams.length > 0 || drafts.kind === 'error') && (
         <CardContent className="flex flex-col gap-4">
-          {loaded.kind === 'loading' && (
+          {!exams && loaded.kind !== 'error' && (
             <p role="status" className="text-sm text-muted-foreground">
               {t('status.loading')}
             </p>
@@ -77,6 +86,7 @@ export function ExamsCard({ patientId }: { patientId: string }) {
               patientId={patientId}
               label={t('exams.add')}
               exam={null}
+              draft={draft}
               onClose={() => setAdding(false)}
               onSaved={(saved) => {
                 setAdding(false);
@@ -91,6 +101,7 @@ export function ExamsCard({ patientId }: { patientId: string }) {
                   key={exam.id}
                   patientId={patientId}
                   exam={exam}
+                  draft={correctionOf(exam)}
                   write={write}
                   onChanged={show}
                 />
@@ -159,18 +170,22 @@ function People({ version }: { version: ExamVersion }) {
 function ExamItem({
   patientId,
   exam,
+  draft,
   write,
   onChanged,
 }: {
   patientId: string;
   exam: ExamView;
+  /** A correction that was being written. */
+  draft: DraftOf<'correction'> | undefined;
   write: boolean;
   onChanged(exams: ExamView[]): void;
 }) {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
   const showDay = useDay();
-  const [open, setOpen] = useState<'correct' | 'withdraw' | null>(null);
+  const [chosen, setOpen] = useState<'correct' | 'withdraw' | null | undefined>();
+  const open = chosen === undefined ? (draft ? 'correct' : null) : chosen;
   const { current, earlier, withdrawn } = exam;
   const date = showDay(current.examinedOn);
   const at = (instant: string) => formatDateTime(new Date(instant), preferences.language);
@@ -185,6 +200,7 @@ function ExamItem({
           patientId={patientId}
           label={t('exams.correctNamed', { date })}
           exam={exam}
+          draft={chosen === undefined ? draft : undefined}
           onClose={() => setOpen(null)}
           onSaved={saved}
         />
@@ -279,6 +295,7 @@ function ExamForm({
   patientId,
   label,
   exam,
+  draft,
   onClose,
   onSaved,
 }: {
@@ -286,6 +303,7 @@ function ExamForm({
   label: string;
   /** The examination being corrected; null for a new one. */
   exam: ExamView | null;
+  draft: DraftOf<'exam' | 'correction'> | undefined;
   onClose(): void;
   onSaved(exams: ExamView[]): void;
 }) {
@@ -294,16 +312,21 @@ function ExamForm({
   const { view } = useSession();
   const [loaded] = useLoader(fetchDentists);
   const before = exam?.current;
+  // A correction that was begun stays that of the version it was begun from.
+  const baseId = (draft?.form === 'correction' ? draft.baseId : null) ?? before?.id;
   const [texts, setTexts] = useState(
     () =>
-      Object.fromEntries(EXAM_TEXTS.map((name) => [name, before?.[name] ?? ''])) as Record<
-        ExamText,
-        string
-      >,
+      Object.fromEntries(
+        EXAM_TEXTS.map((name) => [name, (draft ?? before)?.[name] ?? '']),
+      ) as Record<ExamText, string>,
   );
-  const [hygiene, setHygiene] = useState<Hygiene | ''>(before?.hygiene ?? '');
-  const [examinedOn, setExaminedOn] = useState(before?.examinedOn ?? clinicDateKey(new Date()));
-  const [chosen, setChosen] = useState<string | null>(before?.examinedBy.id ?? null);
+  const [hygiene, setHygiene] = useState<Hygiene | ''>((draft ?? before)?.hygiene ?? '');
+  const [examinedOn, setExaminedOn] = useState(
+    (draft ?? before)?.examinedOn ?? clinicDateKey(new Date()),
+  );
+  const [chosen, setChosen] = useState<string | null>(
+    draft ? draft.examinedBy || null : (before?.examinedBy.id ?? null),
+  );
   const [errors, setErrors] = useState<
     FieldErrors<ExamText | 'hygiene' | 'examinedOn' | 'examinedBy' | '_form'>
   >({});
@@ -320,6 +343,25 @@ function ExamForm({
   }
   const examinedBy = chosen ?? defaultDentist(dentists, view.user?.id);
 
+  const typed = { ...texts, hygiene, examinedOn, examinedBy: chosen ?? '' };
+  const unchanged = before
+    ? EXAM_TEXTS.every((name) => texts[name] === (before[name] ?? '')) &&
+      hygiene === (before.hygiene ?? '') &&
+      examinedOn === before.examinedOn &&
+      chosen === before.examinedBy.id
+    : EXAM_TEXTS.every((name) => !texts[name].trim()) && !hygiene;
+  const target = exam
+    ? ({ form: 'correction', targetId: exam.id } as const)
+    : ({ form: 'exam', targetId: patientId } as const);
+  const { keeper, failed } = useDraftKeeper(
+    target,
+    unchanged
+      ? null
+      : target.form === 'correction'
+        ? { ...target, baseId: baseId!, ...typed }
+        : { ...target, ...typed },
+  );
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -333,9 +375,10 @@ function ExamForm({
     if (!checked.ok) return;
     setBusy(true);
     try {
+      await keeper.stop();
       const saved = await call(
         exam
-          ? window.dcm.exams.correct(exam.id, exam.current.id, input)
+          ? window.dcm.exams.correct(exam.id, baseId!, input)
           : window.dcm.exams.record(patientId, input),
       );
       toast.success(t(exam ? 'exams.corrected' : 'exams.saved'));
@@ -343,6 +386,7 @@ function ExamForm({
     } catch (e) {
       setError(errorMessage(t, e));
       setBusy(false);
+      keeper.resume();
     }
   };
 
@@ -352,8 +396,10 @@ function ExamForm({
       noValidate
       aria-label={label}
       onSubmit={(e) => void submit(e)}
+      onBlur={() => void keeper.flush()}
     >
       <p className="text-sm font-semibold">{label}</p>
+      <DraftNotice savedAt={draft?.savedAt} failed={failed} />
       {loaded.kind === 'error' && <FormAlert>{errorMessage(t, loaded.error)}</FormAlert>}
       {loaded.kind === 'ready' && dentists.length === 0 && (
         <FormAlert>{t('treatments.noDentist')}</FormAlert>
@@ -396,7 +442,7 @@ function ExamForm({
               <textarea
                 {...props}
                 dir="auto"
-                autoFocus={name === 'complaint'}
+                autoFocus={name === 'complaint' && !draft}
                 className={cn(controlClass, 'min-h-20 py-2')}
                 value={texts[name]}
                 onChange={(e) => setTexts((all) => ({ ...all, [name]: e.target.value }))}
@@ -409,7 +455,14 @@ function ExamForm({
       {errors._form && <FormAlert>{fieldMessage(t, errors._form)}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void keeper.discard();
+            onClose();
+          }}
+        >
           {t('actions.cancel')}
         </Button>
         <Button type="submit" disabled={busy || loaded.kind !== 'ready'}>

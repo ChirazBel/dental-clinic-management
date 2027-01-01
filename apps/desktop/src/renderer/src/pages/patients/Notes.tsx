@@ -11,6 +11,7 @@ import {
   type NoteEntry,
   type NoteView,
 } from '../../../../shared/notes';
+import type { DraftInput, DraftOf } from '../../../../shared/drafts';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -22,6 +23,7 @@ import {
 import { Field, FormAlert } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { call } from '../../lib/bridge';
+import { findDraft, useDraftKeeper, useDrafts } from '../../lib/drafts';
 import { errorMessage } from '../../lib/errors';
 import { usePreferences } from '../../lib/preferences';
 import { useSession } from '../../lib/session';
@@ -29,6 +31,7 @@ import { useLoader } from '../../lib/use-loader';
 import { cn } from '../../lib/utils';
 import { fieldMessage, validateWith } from '../../lib/validation';
 import { timeRange } from '../appointments/display';
+import { DraftNotice } from './DraftNotice';
 import { controlClass } from './PatientForm';
 
 /** Shown before the user asks for the older ones. */
@@ -44,11 +47,17 @@ export function NotesCard({ patientId }: { patientId: string }) {
   const [loaded, , show] = useLoader(
     useCallback(() => call(window.dcm.notes.list(patientId)), [patientId]),
   );
-  const [adding, setAdding] = useState(false);
+  const drafts = useDrafts(patientId);
+  // Until the user opens or closes the form, a draft opens it.
+  const [chosen, setAdding] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
   const write = can('clinical.notes.write');
-  const notes = loaded.kind === 'ready' ? loaded.data : null;
-  const shown = notes && (all ? notes : notes.slice(0, RECENT));
+  const notes = loaded.kind === 'ready' && drafts.kind !== 'loading' ? loaded.data : null;
+  const kept = drafts.kind === 'ready' ? drafts.data : [];
+  const draft = chosen === null ? findDraft(kept, 'note', patientId) : undefined;
+  const adding = notes !== null && (chosen ?? draft !== undefined);
+  const amendmentOf = (note: NoteView) => findDraft(kept, 'amendment', note.id);
+  const shown = notes?.filter((note, i) => all || i < RECENT || amendmentOf(note));
   return (
     <Card data-testid="notes">
       <CardHeader className="flex-row items-start justify-between gap-4">
@@ -62,17 +71,19 @@ export function NotesCard({ patientId }: { patientId: string }) {
           </Button>
         )}
       </CardHeader>
-      {(loaded.kind !== 'ready' || adding || loaded.data.length > 0) && (
+      {(!notes || adding || notes.length > 0 || drafts.kind === 'error') && (
         <CardContent className="flex flex-col gap-4">
-          {loaded.kind === 'loading' && (
+          {!notes && loaded.kind !== 'error' && (
             <p role="status" className="text-sm text-muted-foreground">
               {t('status.loading')}
             </p>
           )}
           {loaded.kind === 'error' && <FormAlert>{errorMessage(t, loaded.error)}</FormAlert>}
+          {drafts.kind === 'error' && <FormAlert>{t('drafts.unavailable')}</FormAlert>}
           {adding && (
             <NewNote
               patientId={patientId}
+              draft={draft}
               onClose={() => setAdding(false)}
               onSaved={(saved) => {
                 setAdding(false);
@@ -83,7 +94,13 @@ export function NotesCard({ patientId }: { patientId: string }) {
           {shown && shown.length > 0 && (
             <ul className="flex flex-col gap-3">
               {shown.map((note) => (
-                <NoteItem key={note.id} note={note} write={write} onChanged={show} />
+                <NoteItem
+                  key={note.id}
+                  note={note}
+                  draft={amendmentOf(note)}
+                  write={write}
+                  onChanged={show}
+                />
               ))}
             </ul>
           )}
@@ -124,16 +141,20 @@ const Body = ({ children }: { children: string }) => (
 
 function NoteItem({
   note,
+  draft,
   write,
   onChanged,
 }: {
   note: NoteView;
+  /** An amendment that was being written. */
+  draft: DraftOf<'amendment'> | undefined;
   write: boolean;
   onChanged(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
-  const [amending, setAmending] = useState(false);
+  const [chosen, setAmending] = useState<boolean | null>(null);
+  const amending = chosen ?? draft !== undefined;
   const date = formatDateTime(new Date(note.writtenAt), preferences.language);
   return (
     <li className="flex flex-col gap-3 rounded-lg border p-4" data-testid="note">
@@ -187,6 +208,7 @@ function NoteItem({
       {amending && (
         <Amendment
           noteId={note.id}
+          draft={chosen === null ? draft : undefined}
           label={t('notes.amendNamed', { date })}
           onClose={() => setAmending(false)}
           onSaved={(saved) => {
@@ -204,42 +226,53 @@ function TextForm({
   label,
   text,
   saved,
+  draft,
+  toDraft,
   children,
-  save,
+  check,
   onClose,
   onSaved,
 }: {
   label: string;
   text: string;
   saved: string;
+  draft: DraftOf<'note' | 'amendment'> | undefined;
+  toDraft(body: string): DraftInput;
   children: ReactNode;
-  /** Returns the message to show at the text, or sends it. */
-  save(body: string): string | Promise<NoteView[]>;
+  /** Returns the message to show at the text, or what sends it. */
+  check(body: string): string | (() => Promise<NoteView[]>);
   onClose(): void;
   onSaved(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(draft?.body ?? '');
   const [invalid, setInvalid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const typed = toDraft(body);
+  const { keeper, failed } = useDraftKeeper(
+    { form: typed.form, targetId: typed.targetId },
+    body.trim() ? typed : null,
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setError(null);
     setInvalid(null);
-    const result = save(body);
-    if (typeof result === 'string') return setInvalid(result);
+    const ready = check(body);
+    if (typeof ready === 'string') return setInvalid(ready);
     setBusy(true);
     try {
-      const notes = await result;
+      await keeper.stop();
+      const notes = await ready();
       toast.success(saved);
       onSaved(notes);
     } catch (e) {
       setError(errorMessage(t, e));
       setBusy(false);
+      keeper.resume();
     }
   };
 
@@ -249,14 +282,16 @@ function TextForm({
       noValidate
       aria-label={label}
       onSubmit={(e) => void submit(e)}
+      onBlur={() => void keeper.flush()}
     >
+      <DraftNotice savedAt={draft?.savedAt} failed={failed} />
       {children}
       <Field label={text} hint={t('notes.hint')} error={invalid}>
         {(props) => (
           <textarea
             {...props}
             dir="auto"
-            autoFocus
+            autoFocus={!draft}
             className={cn(controlClass, 'min-h-32 py-2')}
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -265,7 +300,14 @@ function TextForm({
       </Field>
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void keeper.discard();
+            onClose();
+          }}
+        >
           {t('actions.cancel')}
         </Button>
         <Button type="submit" disabled={busy}>
@@ -278,10 +320,12 @@ function TextForm({
 
 function NewNote({
   patientId,
+  draft,
   onClose,
   onSaved,
 }: {
   patientId: string;
+  draft: DraftOf<'note'> | undefined;
   onClose(): void;
   onSaved(notes: NoteView[]): void;
 }) {
@@ -301,20 +345,22 @@ function NewNote({
   );
   const offered = visits.kind === 'ready' ? visits.data : [];
   // Until the user chooses: the visit of today, if there is one.
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(draft?.appointmentId ?? null);
   const visit = chosen ?? offered.find((a) => dayOf(a) === clinicDateKey(new Date()))?.id ?? '';
   return (
     <TextForm
       label={t('notes.add')}
       text={t('notes.text')}
       saved={t('notes.saved')}
+      draft={draft}
+      toDraft={(body) => ({ form: 'note', targetId: patientId, body, appointmentId: chosen })}
       onClose={onClose}
       onSaved={onSaved}
-      save={(body) => {
+      check={(body) => {
         const input = { body, appointmentId: visit || null };
         const checked = validateWith(NoteInputSchema, input);
         if (!checked.ok) return fieldMessage(t, checked.errors.body) ?? t('validation.invalid');
-        return call(window.dcm.notes.add(patientId, input));
+        return () => call(window.dcm.notes.add(patientId, input));
       }}
     >
       {visits.kind === 'error' && <FormAlert>{errorMessage(t, visits.error)}</FormAlert>}
@@ -353,28 +399,32 @@ function VisitOption({ visit }: { visit: AppointmentView }) {
 
 function Amendment({
   noteId,
+  draft,
   label,
   onClose,
   onSaved,
 }: {
   noteId: string;
+  draft: DraftOf<'amendment'> | undefined;
   label: string;
   onClose(): void;
   onSaved(notes: NoteView[]): void;
 }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<AmendmentKind>('addition');
+  const [kind, setKind] = useState<AmendmentKind>(draft?.kind ?? 'addition');
   return (
     <TextForm
       label={label}
       text={t(kind === 'withdrawal' ? 'notes.withdrawalReason' : 'notes.text')}
       saved={t('notes.amended')}
+      draft={draft}
+      toDraft={(body) => ({ form: 'amendment', targetId: noteId, body, kind })}
       onClose={onClose}
       onSaved={onSaved}
-      save={(body) => {
+      check={(body) => {
         const checked = validateWith(AmendmentInputSchema, { kind, body });
         if (!checked.ok) return fieldMessage(t, checked.errors.body) ?? t('validation.invalid');
-        return call(window.dcm.notes.amend(noteId, { kind, body }));
+        return () => call(window.dcm.notes.amend(noteId, { kind, body }));
       }}
     >
       <fieldset>

@@ -64,6 +64,7 @@ Delivered:
 - **Treatments done** (T4.7): append-only, linked to the visit and to the item of the accepted plan.
 - **Clinical examinations** (T4.6): append-only, corrected by a new version that keeps the earlier ones.
 - **Tooth numbering** (T4.8): FDI, Universal or Palmer on screen, for each user.
+- **Drafts** (T4.9): unfinished notes and examinations survive a lock, for their author only.
 
 Full scope:
 Odontogram (permanent/primary/mixed, surfaces), notation preference, condition and procedure catalogues, examinations, append-only clinical notes with amendments, treatment plans with phases/alternatives/estimates, procedure records, historical odontogram view.

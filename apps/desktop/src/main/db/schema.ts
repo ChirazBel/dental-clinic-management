@@ -17,6 +17,7 @@ import type {
   DocumentWithdrawReason,
 } from '../../shared/documents';
 import type { TypeColour } from '../../shared/appointment-types';
+import type { DraftForm } from '../../shared/drafts';
 import type { Hygiene } from '../../shared/exams';
 import type { PlanStatus } from '../../shared/plans';
 import type { ProcedureCategory } from '../../shared/procedures';
@@ -386,6 +387,19 @@ export interface TreatmentPlanItemTable extends SyncColumns {
   fee_millimes: number | null;
 }
 
+/** What a user is typing. Local, never synchronised. See migration 0021. */
+export interface FormDraftTable {
+  id: string;
+  user_id: string;
+  /** The file of the target. */
+  patient_id: string;
+  form: DraftForm;
+  target_id: string;
+  /** JSON: `DraftInputSchema`. */
+  content: string;
+  saved_at: string;
+}
+
 /** An examination, a correction of it or its withdrawal: append-only. See migration 0019. */
 export interface ClinicalExamTable extends SyncColumns {
   id: string;
@@ -556,6 +570,7 @@ export interface Database {
   treatment_plan: TreatmentPlanTable;
   treatment_plan_item: TreatmentPlanItemTable;
   clinical_exam: ClinicalExamTable;
+  form_draft: FormDraftTable;
   procedure_record: ProcedureRecordTable;
   procedure_catalogue: ProcedureCatalogueTable;
   appointment_type: AppointmentTypeTable;

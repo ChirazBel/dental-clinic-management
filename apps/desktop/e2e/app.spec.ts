@@ -383,7 +383,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
   await expect(window.getByTestId('backup-indicator')).toHaveAttribute('data-state', 'critical');
   const status = window.getByTestId('system-status');
   await expect(status).toContainText('Opérationnelle');
-  await expect(status).toContainText('0020_tooth_notation');
+  await expect(status).toContainText('0021_form_draft');
   const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
     version: string;
   };
@@ -434,6 +434,7 @@ test('first run: setup wizard in French, then an encrypted, offline clinic', asy
       'clinic',
       'dataProtection',
       'documents',
+      'drafts',
       'exams',
       'medical',
       'notes',
@@ -802,6 +803,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             'procedures' | 'list' | 'create' | 'update' | 'setStatus',
             (...a: unknown[]) => Promise<unknown>
           >;
+          drafts: Record<'list' | 'save' | 'discard', (...a: unknown[]) => Promise<unknown>>;
           exams: Record<
             'list' | 'record' | 'correct' | 'withdraw',
             (...a: unknown[]) => Promise<unknown>
@@ -844,6 +846,9 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.plans.update('01900000-0000-7000-8000-000000000001', 1, {}),
       await dcm.plans.setStatus('01900000-0000-7000-8000-000000000001', 1, 'accepted'),
       // Treatments done: clinical roles only (T4.7).
+      await dcm.drafts.list('01900000-0000-7000-8000-000000000001'),
+      await dcm.drafts.save({}),
+      await dcm.drafts.discard({}),
       await dcm.exams.list('01900000-0000-7000-8000-000000000001'),
       await dcm.exams.record('01900000-0000-7000-8000-000000000001', {}),
       await dcm.exams.correct(
@@ -863,7 +868,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.procedures.remove('01900000-0000-7000-8000-000000000001', 1),
     ];
   });
-  expect(refused).toEqual(Array(33).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(36).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1954,7 +1959,7 @@ test('proposes a treatment plan, records the choice and what is done, across a r
   await app.close();
 });
 
-test('writes clinical notes and examinations and corrects them without erasing, across a restart', async () => {
+test('keeps a note through a lock, writes notes and examinations, and corrects them without erasing', async () => {
   let app = await launch(dataDir);
   let window = await visibleWindow(app);
   await completeSetup(window);
@@ -1979,6 +1984,45 @@ test('writes clinical notes and examinations and corrects them without erasing, 
     await form.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(form).toHaveCount(0);
   };
+
+  // Locked in the middle of a note: nothing of it is left on screen, and it is there afterwards.
+  const unlock = async () => {
+    await expect(window.getByRole('heading', { level: 1 })).toHaveText('Session verrouillée');
+    await expect(window.getByText('Note confidentielle')).toHaveCount(0);
+    await expect(window.locator('textarea')).toHaveCount(0);
+    await window.locator('input[type="password"]').fill(ADMIN.password);
+    await window.locator('main form button[type="submit"]').click();
+  };
+  const draft = window.getByRole('form', { name: 'Nouvelle note' });
+  await window.getByRole('button', { name: 'Nouvelle note' }).click();
+  await draft.getByLabel('Texte').fill('Note confidentielle à moitié');
+  await expect
+    .poll(() =>
+      window.evaluate(async () => {
+        const { dcm, location } = globalThis as unknown as {
+          location: { hash: string };
+          dcm: { drafts: { list(id: string): Promise<{ value: unknown[] }> } };
+        };
+        return (await dcm.drafts.list(location.hash.split('/')[2]!)).value.length;
+      }),
+    )
+    .toBe(1);
+  await app.evaluate(({ powerMonitor }) => {
+    powerMonitor.emit('lock-screen');
+  });
+  await unlock();
+  await expect(draft.getByLabel('Texte')).toHaveValue('Note confidentielle à moitié');
+  await expect(draft.getByTestId('draft-notice')).toBeVisible();
+  await window.getByTestId('notes').scrollIntoViewIfNeeded();
+  await window.screenshot({ path: `test-results/draft-fr-${process.platform}.png` });
+  // With the button, what was typed last is kept too.
+  await draft.getByLabel('Texte').fill('Note confidentielle presque finie');
+  await window.getByRole('button', { name: 'Verrouiller la session' }).click();
+  await unlock();
+  await expect(draft.getByLabel('Texte')).toHaveValue('Note confidentielle presque finie');
+  await draft.getByRole('button', { name: 'Annuler' }).click();
+  await expect(draft).toHaveCount(0);
+
   const first = window.getByTestId('note').first();
   await add('Note confidentielle inventée\nDent 16');
   await amend('Correction', 'Texte', 'Il s’agit de la dent 26');

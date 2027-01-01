@@ -41,6 +41,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # As in ci.yml: the tests stall past their time limit on the slow system disk of the Windows
+      # runners, where TEMP is by default.
+      - name: Put temporary files on the work disk (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tests"
+          echo "TEMP=$RUNNER_TEMP\\tests" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP\\tests" >> "$GITHUB_ENV"
+          echo "System temp: $TEMP; tests use: $RUNNER_TEMP\\tests"
       - run: npm test
       - run: npm run test:e2e
       - run: npm run ${{ matrix.script }} -w @dcm/desktop -- --${{ matrix.arch }}

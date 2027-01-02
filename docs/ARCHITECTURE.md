@@ -118,7 +118,7 @@ Tests use synthetic data only.
 
 ## 10. Build and release
 
-`electron-vite` builds main/preload/renderer; `electron-builder` produces NSIS (Windows) and DMG (macOS) installers on native CI runners (`release.yml`). Electron is pinned to an exact version. Code signing and notarisation: Phase 9.
+`electron-vite` builds main/preload/renderer; `electron-builder` produces NSIS (Windows) and DMG (macOS) installers on native CI runners (`release.yml`), one per platform and processor: npm installs only the native modules of the machine it runs on. Every packaging run checks that the native modules for its target are in the application (`scripts/check-native-modules.mjs`, [MACOS_INTEL.md](MACOS_INTEL.md)). Electron is pinned to an exact version. Code signing and notarisation: Phase 9.
 
 ## 11. Architecture decision records
 

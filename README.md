@@ -31,11 +31,11 @@ Offline-first desktop application for managing a dental practice in Tunisia — 
 
 Verified by GitHub Actions on every pull request (no retries):
 
-| Platform | Unit & integration tests (real encrypted DB) | App E2E, real OS key protection | Packaged app launch |
+| Platform | Unit & integration tests (real encrypted DB) | App E2E, key protection | Packaged app launch |
 |---|---|---|---|
 | Windows (x64) | ✅ | ✅ DPAPI | ✅ |
-| macOS (Apple Silicon) | ✅ | ✅ Keychain | ✅ |
-| macOS (Intel) | — | — | built, not launched (no Intel CI runner) |
+| macOS (Apple Silicon) | ✅ | ✅ development key store (Playwright forces a mock Keychain) | ✅ Keychain |
+| macOS (Intel) | on release builds | on release builds | ✅ Keychain |
 | Linux (CI only, not supported for clinics) | ✅ | ✅ development key store | ✅ refuses to start without an OS keyring, as designed |
 
 ## Key properties

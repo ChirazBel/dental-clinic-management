@@ -117,7 +117,7 @@ let log: DiagnosticLog = NULL_DIAGNOSTIC_LOG;
 let sessions: SessionManager | null = null;
 let backups: BackupService | null = null;
 let mode: AppModeState | null = null;
-/** Snapshots are made and checked in worker threads, so windows stay usable (T3.12). */
+/** The long database work of backups and restores runs in worker threads (T3.12, T3.14). */
 const databaseTasks = new WorkerDatabaseTasks(join(import.meta.dirname, 'backup-worker.js'));
 
 /** How often idle time and session age are checked. */

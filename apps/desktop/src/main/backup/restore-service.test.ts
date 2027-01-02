@@ -810,6 +810,27 @@ describe('restore', () => {
     });
   });
 
+  it('prepares one restore at a time, and another after a failed one', async () => {
+    const a = await installation();
+    const file = await backupOf(a);
+    const target = newComputer();
+    const restore = service(target, null);
+    const input = {
+      file,
+      recoveryCode: a.recoveryCode,
+      entryPoint: 'setup',
+      userId: null,
+    } as const;
+    await expect(
+      restore.stage({ ...input, recoveryCode: 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA' }),
+    ).rejects.toMatchObject({ code: 'invalid_code' });
+    const first = restore.stage(input);
+    await expect(restore.stage(input)).rejects.toMatchObject({ code: 'restore_in_progress' });
+    const { restoreId } = await first;
+    expect(readJournal(target)).toMatchObject({ state: 'staged', id: restoreId });
+    expect(readdirSync(join(target, 'restore')).sort()).toEqual([restoreId, 'journal.json'].sort());
+  }, 30_000);
+
   it('restores from the recovery screen over a corrupt journal, keeping its evidence', async () => {
     const a = await installation();
     const file = await backupOf(a);

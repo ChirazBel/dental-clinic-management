@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed — Restore
+- The window stays usable while a backup is being restored. Before, it froze while the restored database was prepared (1.5 s with 50 000 patients).
+- Fixed: a second restore could be started while the first was still being prepared, and could take its place. It is now refused with a message.
+- Fixed: on Windows, a restore stopped by quitting the application could go unrecorded in the audit log.
+
 ### Fixed — Intel Macs
 - The package for Intel Macs lacked the password hashing module and could not have started. Each package is now built on a machine of its own kind, and the build stops if a native module is missing or is for another processor. No installer had been released.
 - CI launches the packaged app on an Intel Mac too. The release workflow also runs the end-to-end tests and launches each package before keeping its installer.

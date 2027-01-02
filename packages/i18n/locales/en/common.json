@@ -117,7 +117,7 @@
       "destination_duplicate": "This folder is already configured.",
       "destination_unavailable": "The folder is unreachable (disk unplugged or network down).",
       "destination_full": "There is not enough space left in the backup folder.",
-      "busy": "A backup is already running.",
+      "busy": "A backup, or a search in the backups, is already running. Try again in a moment.",
       "not_found": "Item not found.",
       "snapshot_failed": "Copying the database failed.",
       "integrity_failed": "The integrity check failed.",
@@ -128,6 +128,7 @@
       "damaged": "The backup file is damaged or was modified.",
       "missing": "The backup file cannot be found.",
       "not_a_backup": "This file is not a backup of the application.",
+      "backup_not_ours": "This backup comes from another clinic, or from a recovery code this computer does not know.",
       "unsupported_format": "This backup format is not supported by this version.",
       "corrupt_header": "The backup file header is damaged.",
       "invalid_content": "The backup content is inconsistent; it cannot be restored.",
@@ -444,6 +445,18 @@
       "skip": "Quit without backing up"
     },
     "missingDocuments": "Documents missing or damaged on this computer, so not in this backup: {{n}}. Keep the older backups.",
+    "recovery": {
+      "title": "Lost documents",
+      "description": "Checks the file of every patient document on this computer, and brings back those that are missing or damaged from the backups. Nothing else is changed.",
+      "start": "Check and bring back",
+      "chooseFile": "Search another backup file",
+      "working": "Searching. This can take several minutes…",
+      "allIntact": "No document is lost. Documents checked: {{n}}.",
+      "result": "Documents missing or damaged: {{missing}}. Brought back: {{recovered}}.",
+      "notFound": "Documents not found in the backups: {{n}}. Keep the older backups.",
+      "unavailable": "Backup folders that cannot be reached: {{n}}. Connect the disk, then try again.",
+      "unreadable": "Damaged backup files, passed over: {{n}}."
+    },
     "runNowHint": "Makes a complete backup in a single file, documents included, that you can take away on its own. It is never deleted automatically."
   },
   "restore": {
@@ -590,7 +603,8 @@
         "pruned": "Old backup deleted (rotation)",
         "schedule_changed": "Backup schedule changed",
         "destination_added": "Backup destination added",
-        "destination_removed": "Backup destination removed"
+        "destination_removed": "Backup destination removed",
+        "documents_recovered": "Documents searched for in the backups"
       },
       "restore": {
         "staged": "Restore prepared",
@@ -690,7 +704,9 @@
       "files_missing": "Backups missing from a connected folder",
       "folders_unreachable": "Backup folders out of reach",
       "missing_documents": "Documents not in the backup",
-      "separate_documents": "Documents kept next to the backup"
+      "separate_documents": "Documents kept next to the backup",
+      "lost_documents": "Documents missing or damaged on the computer",
+      "recovered_documents": "Documents brought back"
     },
     "values": {
       "intact": "No alteration found",
@@ -1345,6 +1361,12 @@
       "page": "Page {{page}} of {{total}}",
       "password": "This PDF is protected by a password: it cannot be shown.",
       "unreadable": "This document cannot be shown: its content may be incomplete."
+    },
+    "recovery": {
+      "search": "Search the backups",
+      "searching": "Searching the backups. This can take several minutes…",
+      "notFound": "This document is in none of the backups that can be reached. An administrator can choose another file on the Backups page.",
+      "recovered": "Document brought back."
     }
   },
   "opening": {

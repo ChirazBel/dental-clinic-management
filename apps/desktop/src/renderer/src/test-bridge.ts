@@ -163,6 +163,7 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       correct: vi.fn(unexpected),
       withdraw: vi.fn(unexpected),
       content: vi.fn(unexpected),
+      recover: vi.fn(unexpected),
     },
     chart: { get: vi.fn(() => ok([])), record: vi.fn(unexpected), end: vi.fn(unexpected) },
     drafts: {
@@ -221,6 +222,8 @@ export function installBridge(view: SessionView): DcmBridge & { emitChanged(): v
       verify: vi.fn(() => ok('verified')),
       schedule: vi.fn(() => ok({ enabled: true, time: '13:00' })),
       setSchedule: vi.fn((s: unknown) => ok(s)),
+      recoverDocuments: vi.fn(unexpected),
+      recoverDocumentsFromFile: vi.fn(() => ok(null)),
     },
     restore: {
       chooseFile: vi.fn(() => ok(null)),

@@ -13,6 +13,7 @@ import { AUDIT_ACTION_GROUPS, type AuditDetailValue } from './audit-actions';
 import type {
   ChosenDocument,
   DocumentContent,
+  DocumentRecovery,
   DocumentInput,
   DocumentView,
   DocumentWithdrawReason,
@@ -604,6 +605,10 @@ export interface DcmBridge {
     verify(id: string): Promise<IpcResult<BackupVerifyResult>>;
     schedule(): Promise<IpcResult<BackupScheduleView>>;
     setSchedule(schedule: BackupScheduleView): Promise<IpcResult<BackupScheduleView>>;
+    /** Brings missing or damaged documents back from the backup folders. */
+    recoverDocuments(): Promise<IpcResult<DocumentRecovery>>;
+    /** The same from one backup, chosen in the native dialog; null when cancelled. */
+    recoverDocumentsFromFile(): Promise<IpcResult<DocumentRecovery | null>>;
   };
   restore: {
     /** Opens the native file dialog; null when cancelled. */
@@ -680,6 +685,8 @@ export interface DcmBridge {
       reason: DocumentWithdrawReason,
     ): Promise<IpcResult<DocumentView>>;
     content(id: string): Promise<IpcResult<DocumentContent>>;
+    /** Brings this document back from the backup folders. */
+    recover(id: string): Promise<IpcResult<DocumentRecovery>>;
   };
   /** Medical history and allergies: clinical roles only. */
   medical: {

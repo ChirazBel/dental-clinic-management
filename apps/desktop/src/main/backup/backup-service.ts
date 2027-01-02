@@ -28,13 +28,21 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { uuidv7 } from '@dcm/shared';
 import type Sqlite from 'better-sqlite3-multiple-ciphers';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import type { DocumentRecovery } from '../../shared/documents';
 import type { BackupVerifyResult } from '../../shared/ipc';
 import type { BackupKind, BackupStatus, Database } from '../db/schema';
-import { documentFileName, DOCUMENTS_DIR, intactFiles, type StoredFile } from '../documents/store';
+import {
+  documentFileName,
+  DocumentError,
+  DOCUMENTS_DIR,
+  intactFiles,
+  type StoredFile,
+} from '../documents/store';
 import { KdfParamsSchema, WrappedKeySchema } from '../security/recovery-code';
 import { appendAudit, type AuditInput } from '../services/audit';
 import type { DeviceContext } from '../services/device';
 import { DatabaseTaskError, inlineDatabaseTasks, type DatabaseTasks } from './database-tasks';
+import { recoverDocuments } from './document-recovery';
 import { documentPart, extractBackup } from './extract';
 import { anchorsDigest } from './audit-integrity';
 import {
@@ -85,7 +93,12 @@ export type BackupErrorCode =
   | 'documents_missing'
   | 'backup_failed'
   | 'interrupted'
-  | 'blocked';
+  | 'blocked'
+  | 'file_not_found'
+  | 'not_a_backup'
+  | 'unsupported_format'
+  | 'corrupt_header'
+  | 'backup_not_ours';
 
 export class BackupError extends Error {
   constructor(readonly code: BackupErrorCode) {
@@ -193,6 +206,23 @@ function errorCodeOf(error: unknown): BackupErrorCode {
     return 'destination_unavailable';
   }
   return 'backup_failed';
+}
+
+/** Errors of a search for lost documents, about the chosen file or this computer. */
+function recoveryError(error: unknown): Error {
+  if (error instanceof DocumentError) return error;
+  if (error instanceof BackupFormatError) {
+    switch (error.code) {
+      case 'wrong_key':
+        return new BackupError('backup_not_ours');
+      case 'not_a_backup':
+      case 'unsupported_format':
+      case 'corrupt_header':
+        return new BackupError(error.code);
+    }
+  }
+  const code = (error as { code?: unknown } | null)?.code;
+  return new BackupError(code === 'ENOENT' ? 'file_not_found' : 'backup_failed');
 }
 
 export class BackupService {
@@ -801,6 +831,80 @@ export class BackupService {
       });
     });
     return outcome;
+  }
+
+  /**
+   * Brings missing or damaged documents of this computer back (T3.16), from the backup folders or
+   * from a chosen backup; one document, or all of them. Never while a backup runs.
+   */
+  recoverDocuments(
+    userId: string | null,
+    options: { documentId?: string; file?: string } = {},
+  ): Promise<DocumentRecovery> {
+    this.assertNotBlocked();
+    return this.whileNoBackupRuns(async () => {
+      const { documentId, file } = options;
+      let query = this.db
+        .selectFrom('document_file')
+        .select(['document_id as id', 'stored_size as size', 'stored_sha256 as sha256']);
+      if (documentId) query = query.where('document_id', '=', documentId);
+      const expected = await query.execute();
+      if (documentId && expected.length === 0) throw new DocumentError('document_not_found');
+      const clinic = await this.db.selectFrom('clinic').select('clinic_id').executeTakeFirst();
+      if (!clinic) throw new BackupError('clinic_not_configured');
+      // Retired keys too: an older backup was made with the recovery code of its time.
+      const keys = new Map(
+        (await this.db.selectFrom('recovery_key').select(['key_id', 'bmk']).execute()).map((k) => [
+          k.key_id,
+          k.bmk,
+        ]),
+      );
+      const folders = await this.db
+        .selectFrom('backup_destination')
+        .select('path')
+        .where('removed_at', 'is', null)
+        .execute();
+      const result: DocumentRecovery = {
+        checked: 0,
+        missing: 0,
+        recovered: 0,
+        unavailableFolders: 0,
+        unreadableBackups: 0,
+      };
+      try {
+        await recoverDocuments(
+          {
+            documentsDir: join(this.deps.dataDir, DOCUMENTS_DIR),
+            expected,
+            source: file ? { file } : { folders: folders.map((f) => f.path) },
+            clinicId: clinic.clinic_id,
+            keyOf: (id) => {
+              const key = keys.get(id);
+              return key ? Buffer.from(key, 'hex') : null;
+            },
+          },
+          result,
+        );
+      } catch (error) {
+        throw recoveryError(error);
+      } finally {
+        // Also what was done before a failure.
+        if (result.missing > 0) {
+          await this.db.transaction().execute((trx) =>
+            this.audit(trx, {
+              action: 'backup.documents_recovered',
+              userId,
+              ...(documentId ? { entityType: 'document', entityId: documentId } : {}),
+              details: {
+                lost_documents: result.missing,
+                recovered_documents: result.recovered,
+              },
+            }),
+          );
+        }
+      }
+      return result;
+    });
   }
 
   /** Deletes scheduled backups beyond the retention policy. Only files this app recorded. */

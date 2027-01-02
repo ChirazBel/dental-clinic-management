@@ -66,6 +66,8 @@ const bridge: DcmBridge = {
     verify: (id) => ipcRenderer.invoke(C.backupVerify, id),
     schedule: () => ipcRenderer.invoke(C.backupGetSchedule),
     setSchedule: (schedule) => ipcRenderer.invoke(C.backupSetSchedule, schedule),
+    recoverDocuments: () => ipcRenderer.invoke(C.backupRecoverDocuments),
+    recoverDocumentsFromFile: () => ipcRenderer.invoke(C.backupRecoverDocumentsFromFile),
   },
   restore: {
     chooseFile: (context) => ipcRenderer.invoke(restoreChannels(context).choose),
@@ -109,6 +111,7 @@ const bridge: DcmBridge = {
     withdraw: (id, amendmentId, reason) =>
       ipcRenderer.invoke(C.documentsWithdraw, id, amendmentId, reason),
     content: (id) => ipcRenderer.invoke(C.documentsContent, id),
+    recover: (id) => ipcRenderer.invoke(C.documentsRecover, id),
   },
   medical: {
     get: (patientId) => ipcRenderer.invoke(C.medicalGet, patientId),

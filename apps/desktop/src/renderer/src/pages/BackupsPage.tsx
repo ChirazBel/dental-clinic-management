@@ -7,7 +7,9 @@ import type {
   BackupRecordView,
   BackupRunResultView,
   BackupScheduleView,
+  IpcResult,
 } from '../../../shared/ipc';
+import type { DocumentRecovery } from '../../../shared/documents';
 import { RestoreWizard } from '../components/RestoreWizard';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -59,6 +61,7 @@ export function BackupsPage() {
         destinations={list}
         onChanged={reloadHistory}
       />
+      <LostDocumentsCard />
       {can('admin.backup.restore') && <RestoreCard />}
     </div>
   );
@@ -423,6 +426,82 @@ function HistoryCard({
             </table>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Documents missing or damaged on this computer: brought back from the backups (T3.16). */
+function LostDocumentsCard() {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<DocumentRecovery | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const left = result ? result.missing - result.recovered : 0;
+
+  const search = async (from: () => Promise<IpcResult<DocumentRecovery | null>>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const found = await call(from());
+      // Cancelled in the file dialog: the last result stays.
+      if (found) setResult(found);
+    } catch (e) {
+      setError(errorMessage(t, e));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Card data-testid="lost-documents">
+      <CardHeader>
+        <CardTitle>{t('backups.recovery.title')}</CardTitle>
+        <CardDescription>{t('backups.recovery.description')}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => void search(window.dcm.backup.recoverDocuments)}
+          >
+            {t('backups.recovery.start')}
+          </Button>
+          {left > 0 && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void search(window.dcm.backup.recoverDocumentsFromFile)}
+            >
+              {t('backups.recovery.chooseFile')}
+            </Button>
+          )}
+        </div>
+        <div role="status" className="flex flex-col gap-1 text-sm">
+          {busy && <p className="text-muted-foreground">{t('backups.recovery.working')}</p>}
+          {!busy && result && (
+            <>
+              <p className={left > 0 ? undefined : 'text-success'}>
+                {result.missing === 0
+                  ? t('backups.recovery.allIntact', { n: result.checked })
+                  : t('backups.recovery.result', {
+                      missing: result.missing,
+                      recovered: result.recovered,
+                    })}
+              </p>
+              {left > 0 && (
+                <p className="text-destructive">{t('backups.recovery.notFound', { n: left })}</p>
+              )}
+              {left > 0 && result.unavailableFolders > 0 && (
+                <p>{t('backups.recovery.unavailable', { n: result.unavailableFolders })}</p>
+              )}
+              {result.unreadableBackups > 0 && (
+                <p>{t('backups.recovery.unreadable', { n: result.unreadableBackups })}</p>
+              )}
+            </>
+          )}
+        </div>
+        {error && <FormAlert>{error}</FormAlert>}
       </CardContent>
     </Card>
   );

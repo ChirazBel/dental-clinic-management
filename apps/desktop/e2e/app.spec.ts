@@ -816,6 +816,7 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
             'list' | 'add' | 'update' | 'remove',
             (...a: unknown[]) => Promise<unknown>
           >;
+          documents: { recover(id: string): Promise<unknown> };
         };
       }
     ).dcm;
@@ -866,9 +867,11 @@ test('a receptionist cannot reach administration, even by calling the bridge', a
       await dcm.procedures.add({}),
       await dcm.procedures.update('01900000-0000-7000-8000-000000000001', 1, {}),
       await dcm.procedures.remove('01900000-0000-7000-8000-000000000001', 1),
+      // Searching the backups for a lost document (T3.16).
+      await dcm.documents.recover('01900000-0000-7000-8000-000000000001'),
     ];
   });
-  expect(refused).toEqual(Array(36).fill({ ok: false, error: { code: 'forbidden' } }));
+  expect(refused).toEqual(Array(37).fill({ ok: false, error: { code: 'forbidden' } }));
   await expect(window.getByRole('link', { name: /Journal d'audit|Sécurité/ })).toHaveCount(0);
 
   // Per-user language (S19): the receptionist chooses English; the login screen keeps the
@@ -1192,6 +1195,42 @@ test('keeps patient documents encrypted, shows them, and restores them on anothe
   const shared = join(backupFolder, 'dcm-documents');
   const copies = readdirSync(shared, { recursive: true }).map(String);
   expect(copies.filter((f) => f.endsWith('.dcmdoc'))).toHaveLength(3);
+
+  // One file lost and one damaged on this computer, with everything else intact: the first is
+  // brought back from the document itself, the other from the backups page.
+  const list = window.getByTestId('documents');
+  const shown = window.getByTestId('document-viewer');
+  const width = () =>
+    shown
+      .getByRole('img', { name: 'Image inventée' })
+      .evaluate((e) => (e as unknown as { naturalWidth: number }).naturalWidth);
+  await login(window, ADMIN.username, ADMIN.password);
+  await window.locator('a[href="#/patients"]').click();
+  await window.getByRole('link', { name: /Ben Exemple/ }).click();
+  await list.getByRole('link', { name: 'Image inventée' }).click();
+  await expect.poll(width).toBe(64);
+  const imageId = /documents\/([0-9a-f-]{36})/.exec(window.url())![1]!;
+  const imageFile = join(dataDir, 'documents', `${imageId}.dcmdoc`);
+  const original = readFileSync(imageFile);
+  rmSync(imageFile);
+  const reopen = async () => {
+    await back();
+    await list.getByRole('link', { name: 'Image inventée' }).click();
+  };
+  await reopen();
+  await expect(shown.getByRole('alert')).toContainText("n'est pas sur cet ordinateur");
+  await window.screenshot({ path: `test-results/document-lost-fr-${process.platform}.png` });
+  await shown.getByRole('button', { name: 'Chercher dans les sauvegardes' }).click();
+  await expect.poll(width).toBe(64);
+  expect(readFileSync(imageFile).equals(original)).toBe(true);
+
+  writeFileSync(imageFile, original.subarray(0, 100));
+  await window.locator('a[href="#/backups"]').first().click();
+  const lost = window.getByTestId('lost-documents');
+  await lost.getByRole('button', { name: 'Vérifier et remettre en place' }).click();
+  await expect(lost.getByRole('status')).toContainText('endommagés : 1. Remis en place : 1.');
+  await lost.screenshot({ path: `test-results/lost-documents-fr-${process.platform}.png` });
+  expect(readFileSync(imageFile).equals(original)).toBe(true);
   await app.close();
 
   const otherData = tempDir('dcm-e2e-restored-');

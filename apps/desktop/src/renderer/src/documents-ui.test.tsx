@@ -2,7 +2,7 @@
 /** Patient documents on the patient file (T3.6). Synthetic data only. */
 import { createI18n, type Language } from '@dcm/i18n';
 import type { Role } from '@dcm/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentView } from '../../shared/documents';
@@ -62,6 +62,7 @@ async function open(
     role = 'dentist',
     language = 'en',
   }: { path?: string; role?: Role; language?: Language } = {},
+  customise: (bridge: ReturnType<typeof installBridge>) => void = () => {},
 ) {
   window.location.hash = `#/patients/${ID}${path}`;
   const view = activeView([role], { language, theme: 'light' });
@@ -71,6 +72,7 @@ async function open(
   bridge.documents.content = vi.fn(() =>
     ok({ type: 'image/png' as const, bytes: new Uint8Array([1]) }),
   );
+  customise(bridge);
   const i18n = await createI18n(language);
   render(
     <SessionProvider initial={view}>
@@ -231,6 +233,38 @@ describe('document viewer', () => {
     await open([LETTER], { path: `/documents/${XRAY.id}` });
     expect(await screen.findByText('Document not found.')).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Contrôle inventé' })).not.toBeInTheDocument();
+  });
+
+  it('searches the backups for a lost file, then shows it', async () => {
+    const { bridge, user } = await open([XRAY], { path: `/documents/${XRAY.id}` });
+    await screen.findByRole('img', { name: 'Contrôle inventé' });
+    expect(screen.queryByRole('button', { name: 'Search the backups' })).toBeNull();
+    cleanup();
+
+    const counts = { checked: 1, missing: 1, recovered: 0, unavailableFolders: 1 };
+    const { bridge: lost } = await open([XRAY], { path: `/documents/${XRAY.id}` }, (b) => {
+      b.documents.content = vi.fn(() => fail('document_missing'));
+      b.documents.recover = vi.fn(() => ok({ ...counts, unreadableBackups: 0 }));
+    });
+    await user.click(await screen.findByRole('button', { name: 'Search the backups' }));
+    expect(await screen.findByText(/in none of the backups/)).toBeTruthy();
+    expect(screen.getByText(/cannot be reached: 1/)).toBeTruthy();
+
+    lost.documents.recover = vi.fn(() =>
+      ok({ ...counts, recovered: 1, unavailableFolders: 0, unreadableBackups: 0 }),
+    );
+    lost.documents.content = bridge.documents.content;
+    await user.click(screen.getByRole('button', { name: 'Search the backups' }));
+    expect(await screen.findByRole('img', { name: 'Contrôle inventé' })).toBeTruthy();
+    expect(lost.documents.recover).toHaveBeenCalledWith(XRAY.id);
+  });
+
+  it('offers no search when the file cannot be read for another reason', async () => {
+    await open([XRAY], { path: `/documents/${XRAY.id}` }, (b) => {
+      b.documents.content = vi.fn(() => fail('document_unreadable'));
+    });
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Search the backups' })).toBeNull();
   });
 
   it('says when the file is damaged, in Arabic too', async () => {

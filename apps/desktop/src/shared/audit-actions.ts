@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = [
   'backup.schedule_changed',
   'backup.destination_added',
   'backup.destination_removed',
+  'backup.documents_recovered',
   'restore.staged',
   'restore.completed',
   'restore.failed',
@@ -101,6 +102,8 @@ export const AUDIT_DETAIL_FIELDS = {
   folders_unreachable: 'count',
   missing_documents: 'count',
   separate_documents: 'count',
+  lost_documents: 'count',
+  recovered_documents: 'count',
   // Flags.
   enabled: 'flag',
   locked: 'flag',

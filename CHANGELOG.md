@@ -4,6 +4,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added — Lost documents
+- A patient document whose file is missing or damaged on the computer can be **brought back from the backups** without restoring anything else: from the document itself, or for all documents at once on the Backups page, where another backup file can also be chosen.
+- Only the exact file that was lost is put back. No recovery code is needed for the clinic's own backups, older recovery codes included. Each search that finds something missing is in the audit log.
+
 ### Changed — Restore
 - The window stays usable while a backup is being restored. Before, it froze while the restored database was prepared (1.5 s with 50 000 patients).
 - Fixed: a second restore could be started while the first was still being prepared, and could take its place. It is now refused with a message.

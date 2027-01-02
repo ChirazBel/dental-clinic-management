@@ -117,7 +117,7 @@
       "destination_duplicate": "Ce dossier est déjà configuré.",
       "destination_unavailable": "Le dossier est inaccessible (disque débranché ou réseau indisponible).",
       "destination_full": "Il n'y a plus assez de place dans le dossier de sauvegarde.",
-      "busy": "Une sauvegarde est déjà en cours.",
+      "busy": "Une sauvegarde, ou une recherche dans les sauvegardes, est déjà en cours. Réessayez dans un instant.",
       "not_found": "Élément introuvable.",
       "snapshot_failed": "La copie de la base de données a échoué.",
       "integrity_failed": "La vérification d'intégrité a échoué.",
@@ -128,6 +128,7 @@
       "damaged": "Le fichier de sauvegarde est endommagé ou a été modifié.",
       "missing": "Le fichier de sauvegarde est introuvable.",
       "not_a_backup": "Ce fichier n'est pas une sauvegarde de l'application.",
+      "backup_not_ours": "Cette sauvegarde vient d'un autre cabinet, ou d'un code de récupération que cet ordinateur ne connaît pas.",
       "unsupported_format": "Ce format de sauvegarde n'est pas pris en charge par cette version.",
       "corrupt_header": "L'en-tête du fichier de sauvegarde est endommagé.",
       "invalid_content": "Le contenu de la sauvegarde est incohérent ; elle ne peut pas être restaurée.",
@@ -444,6 +445,18 @@
       "skip": "Quitter sans sauvegarder"
     },
     "missingDocuments": "Documents absents ou endommagés sur cet ordinateur, donc absents de cette sauvegarde : {{n}}. Gardez les sauvegardes plus anciennes.",
+    "recovery": {
+      "title": "Documents perdus",
+      "description": "Vérifie le fichier de chaque document des patients sur cet ordinateur, et remet ceux qui manquent ou sont endommagés à partir des sauvegardes. Rien d'autre n'est modifié.",
+      "start": "Vérifier et remettre en place",
+      "chooseFile": "Chercher dans un autre fichier de sauvegarde",
+      "working": "Recherche en cours. Cela peut durer plusieurs minutes…",
+      "allIntact": "Aucun document perdu. Documents vérifiés : {{n}}.",
+      "result": "Documents absents ou endommagés : {{missing}}. Remis en place : {{recovered}}.",
+      "notFound": "Documents introuvables dans les sauvegardes : {{n}}. Gardez les sauvegardes plus anciennes.",
+      "unavailable": "Dossiers de sauvegarde inaccessibles : {{n}}. Branchez le disque, puis recommencez.",
+      "unreadable": "Fichiers de sauvegarde endommagés, ignorés : {{n}}."
+    },
     "runNowHint": "Fait une sauvegarde complète en un seul fichier, documents compris, que vous pouvez emporter seule. Elle n'est jamais supprimée automatiquement."
   },
   "restore": {
@@ -590,7 +603,8 @@
         "pruned": "Ancienne sauvegarde supprimée (rotation)",
         "schedule_changed": "Planification des sauvegardes modifiée",
         "destination_added": "Destination de sauvegarde ajoutée",
-        "destination_removed": "Destination de sauvegarde retirée"
+        "destination_removed": "Destination de sauvegarde retirée",
+        "documents_recovered": "Documents recherchés dans les sauvegardes"
       },
       "restore": {
         "staged": "Restauration préparée",
@@ -690,7 +704,9 @@
       "files_missing": "Sauvegardes manquantes dans un dossier branché",
       "folders_unreachable": "Dossiers de sauvegarde inaccessibles",
       "missing_documents": "Documents absents de la sauvegarde",
-      "separate_documents": "Documents rangés à côté de la sauvegarde"
+      "separate_documents": "Documents rangés à côté de la sauvegarde",
+      "lost_documents": "Documents absents ou endommagés sur l'ordinateur",
+      "recovered_documents": "Documents remis en place"
     },
     "values": {
       "intact": "Aucune altération trouvée",
@@ -1355,6 +1371,12 @@
       "page": "Page {{page}} sur {{total}}",
       "password": "Ce PDF est protégé par un mot de passe : il ne peut pas être affiché.",
       "unreadable": "Ce document ne peut pas être affiché : son contenu est peut-être incomplet."
+    },
+    "recovery": {
+      "search": "Chercher dans les sauvegardes",
+      "searching": "Recherche dans les sauvegardes. Cela peut durer plusieurs minutes…",
+      "notFound": "Ce document n'est dans aucune sauvegarde accessible. Un administrateur peut choisir un autre fichier dans la page Sauvegardes.",
+      "recovered": "Document remis en place."
     }
   },
   "opening": {

@@ -84,6 +84,19 @@ export interface DocumentView {
   withdrawn: { at: string; by: string | null; reason: DocumentWithdrawReason } | null;
 }
 
+/** What a search for lost documents in the backups did (T3.16): counts only. */
+export interface DocumentRecovery {
+  /** Documents whose file was checked on this computer. */
+  checked: number;
+  /** Those that were missing or damaged, before anything was brought back. */
+  missing: number;
+  recovered: number;
+  /** Backup folders that could not be read (a disk that is not connected). */
+  unavailableFolders: number;
+  /** Damaged backup files that were passed over. */
+  unreadableBackups: number;
+}
+
 export interface DocumentContent {
   type: DocumentType;
   bytes: Uint8Array;

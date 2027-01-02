@@ -135,7 +135,7 @@
       "recovery_code_required": "The recovery code is needed to open this backup.",
       "audit_anchor_mismatch": "This backup's audit log was altered; it cannot be restored.",
       "migration_failed": "The backup could not be updated to this version.",
-      "restore_in_progress": "A restore is already pending: restart the application.",
+      "restore_in_progress": "A restore is already in progress or waiting for a restart.",
       "os_protection_unavailable": "The system cannot protect the encryption key on this computer.",
       "restore_failed": "The restore failed; the current data is unchanged.",
       "file_not_found": "Choose the file again.",

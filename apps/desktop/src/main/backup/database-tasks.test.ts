@@ -10,8 +10,12 @@ import {
 } from '../test-fixtures/clinic-fixture';
 import { bulkInsertPatients, syntheticPatients } from '../test-fixtures/synthetic-patients';
 import { sourceWorkerTasks } from '../test-fixtures/worker-tasks';
-import { TEST_KEY, useTempDir } from '../test-utils';
+import { fakeOs, TEST_KEY, useTempDir } from '../test-utils';
 import { BackupService } from './backup-service';
+import { applyPendingRestore, readJournal } from './restore-journal';
+import { verifyInstallation } from './installation';
+import { memoryThrottle, RestoreService } from './restore-service';
+import type { RestoredDatabaseRequest } from './restored-database';
 import { inlineDatabaseTasks, WorkerDatabaseTasks, type DatabaseTasks } from './database-tasks';
 
 const WRONG_KEY = 'cd'.repeat(32);
@@ -39,7 +43,9 @@ async function longestFreeze(work: () => Promise<unknown>, ownTime: () => number
   return longest;
 }
 
-describe('database tasks (T3.12)', () => {
+const access = { os: fakeOs(), allowInsecureDevKey: false };
+
+describe('database tasks (T3.12, T3.14)', () => {
   const tempDir = useTempDir();
   const open: ClinicFixture[] = [];
   afterEach(async () => {
@@ -111,6 +117,57 @@ describe('database tasks (T3.12)', () => {
         name: 'SnapshotError',
       });
     });
+
+    it('prepares a restored database, and answers failures with a code only', async () => {
+      const { fixture } = await clinic();
+      const tasks = make();
+      const dir = tempDir();
+      const file = join(dir, 'snapshot.db');
+      const info = await tasks.snapshot(fixture.file, TEST_KEY, file);
+      const newKey = 'ef'.repeat(32);
+      const request: RestoredDatabaseRequest = {
+        snapshotFile: file,
+        snapshotKey: info.snapshotKey,
+        target: join(dir, 'clinic.db'),
+        newKey,
+        audit: info.audit,
+        at: Date.now(),
+        origin: {
+          backupId: 'b',
+          sourceDeviceId: fixture.device.deviceId,
+          schemaVersion: info.schemaVersion,
+          entryPoint: 'setup',
+          missingDocuments: 0,
+        },
+      };
+      const failure = async (change: Partial<RestoredDatabaseRequest>) => {
+        const error = await tasks.prepareRestored({ ...request, ...change }).then(
+          () => null,
+          (e: unknown) => e as Error,
+        );
+        expect(error?.name).toBe('RestoredDatabaseError');
+        for (const secret of [newKey, info.snapshotKey, WRONG_KEY, dir])
+          expect(`${error?.stack} ${JSON.stringify(error)}`).not.toContain(secret);
+        return (error as Error & { code: string }).code;
+      };
+      expect(await failure({ snapshotKey: WRONG_KEY })).toBe('restore_failed');
+      const heads = [{ ...info.audit.heads[0]!, hash: '0'.repeat(64) }];
+      expect(await failure({ audit: { valid: true, heads } })).toBe('audit_anchor_mismatch');
+
+      await tasks.prepareRestored(request);
+      expect(readdirSync(dir)).toEqual(['clinic.db']);
+      expect(() => openEncryptedRaw(request.target, info.snapshotKey)).toThrow();
+      const raw = openEncryptedRaw(request.target, newKey);
+      expect(
+        raw.prepare('select action, device_id from audit_log order by seq desc limit 1').get(),
+      ).toEqual({
+        action: 'restore.completed',
+        device_id: (
+          raw.prepare('select device_id from local_device').get() as { device_id: string }
+        ).device_id,
+      });
+      raw.close();
+    });
   });
 
   it('keeps the calling thread free during a backup of 50 000 patients', async () => {
@@ -149,6 +206,78 @@ describe('database tasks (T3.12)', () => {
     // lock held by the snapshot would exceed.
     expect(slowestWrite).toBeLessThan(2_000);
   }, 120_000);
+
+  it('keeps the calling thread free during a restore of 50 000 patients', async () => {
+    const { fixture, serviceWith } = await clinic();
+    bulkInsertPatients(fixture.local.raw, syntheticPatients(50_000));
+    const service = serviceWith(sourceWorkerTasks());
+    const dest = tempDir();
+    await service.addDestination(null, { path: dest });
+    await service.run({ kind: 'manual', userId: null });
+    const target = tempDir();
+    const restore = new RestoreService({
+      dataDir: target,
+      current: null,
+      throttle: memoryThrottle(),
+      tasks: sourceWorkerTasks(),
+      ...access,
+    });
+    const freeze = await longestFreeze(
+      () =>
+        restore.stage({
+          file: join(dest, readdirSync(dest)[0]!),
+          recoveryCode: fixture.recoveryCode,
+          entryPoint: 'setup',
+          userId: null,
+        }),
+      () => 0,
+    );
+    expect(freeze).toBeLessThan(500);
+    expect(
+      await applyPendingRestore(target, { verify: () => verifyInstallation(target, access) }),
+    ).toMatchObject({ outcome: 'applied' });
+  }, 120_000);
+
+  it('records a restore stopped while its database is prepared, and changes nothing', async () => {
+    const { fixture, serviceWith, dataDir } = await clinic();
+    const service = serviceWith(inlineDatabaseTasks);
+    const dest = tempDir();
+    await service.addDestination(null, { path: dest });
+    await service.run({ kind: 'manual', userId: null });
+    const hanging = hangingTasks();
+    let reached = () => {};
+    const preparing = new Promise<void>((resolve) => (reached = resolve));
+    const restore = new RestoreService({
+      dataDir,
+      current: { db: fixture.local.db, device: fixture.device },
+      throttle: memoryThrottle(),
+      tasks: {
+        ...inlineDatabaseTasks,
+        prepareRestored: (request) => {
+          reached();
+          return hanging.prepareRestored(request);
+        },
+      },
+      ...access,
+    });
+    const run = restore.stage({
+      file: join(dest, readdirSync(dest)[0]!),
+      entryPoint: 'admin',
+      userId: null,
+    });
+    const settled = expect(run).rejects.toMatchObject({ code: 'restore_failed' });
+    await preparing;
+    await hanging.stop();
+    await settled;
+    expect(readJournal(dataDir)).toBeNull();
+    expect(existsSync(join(dataDir, 'restore'))).toBe(false);
+    const last = await fixture.local.db
+      .selectFrom('audit_log')
+      .select('action')
+      .orderBy('seq', 'desc')
+      .executeTakeFirstOrThrow();
+    expect(last.action).toBe('restore.failed');
+  });
 
   it('records an interrupted attempt and leaves no file when stopped during a snapshot', async () => {
     const { serviceWith, dataDir } = await clinic();

@@ -1,13 +1,19 @@
 /**
  * The heavy database work of a backup, kept off the main thread (T3.12): writing the encrypted
- * snapshot, and opening and checking a snapshot that was read back from a backup file. SQLite calls
- * are synchronous, so on the main thread they freeze every window (3.3 s with 50 000 patients).
+ * snapshot, opening and checking a snapshot that was read back from a backup file, and preparing
+ * the restored database (T3.14). SQLite calls are synchronous, so on the main thread they freeze
+ * every window (3.3 s with 50 000 patients).
  *
  * Each task runs in its own worker thread, which ends with the task. A worker is a thread of the
  * main process, not another process: the keys it is given never leave the process, and are not
  * written, logged or put in an error. Workers answer with a result or a code, never a message.
  */
 import { Worker } from 'node:worker_threads';
+import {
+  prepareRestoredDatabase,
+  RestoredDatabaseError,
+  type RestoredDatabaseRequest,
+} from './restored-database';
 import {
   createSnapshot,
   inspectSnapshot,
@@ -19,10 +25,16 @@ import {
 export type DatabaseTaskRequest =
   | { task: 'snapshot'; databaseFile: string; keyHex: string; file: string }
   | { task: 'inspect'; file: string; keyHex: string }
+  | { task: 'prepare_restored'; request: RestoredDatabaseRequest }
   | { task: 'self_test' };
 
+/** Errors do not keep their class between threads: the name and the code are sent. */
+export type TaskFailure =
+  | { name: 'SnapshotError'; code: SnapshotError['code'] }
+  | { name: 'RestoredDatabaseError'; code: RestoredDatabaseError['code'] };
+
 export type DatabaseTaskResponse =
-  { ok: true; result: unknown } | { ok: false; code: SnapshotError['code'] | null };
+  { ok: true; result: unknown } | { ok: false; error: TaskFailure | null };
 
 export class DatabaseTaskError extends Error {
   /** `interrupted`: stopped because the application quits. `worker_failed`: the thread broke. */
@@ -37,13 +49,22 @@ export interface DatabaseTasks {
   snapshot(databaseFile: string, keyHex: string, file: string): Promise<SnapshotInfo>;
   /** Contents of a snapshot file; SnapshotError when it does not open or is not intact. */
   inspect(file: string, keyHex: string): Promise<SnapshotContents>;
+  /** Makes an extracted snapshot the database of this installation; RestoredDatabaseError. */
+  prepareRestored(request: RestoredDatabaseRequest): Promise<void>;
 }
 
 /** Runs the tasks on the calling thread: scripts and tests without a window to keep responsive. */
 export const inlineDatabaseTasks: DatabaseTasks = {
   snapshot: createSnapshot,
   inspect: (file, keyHex) => Promise.resolve().then(() => inspectSnapshot(file, keyHex)),
+  prepareRestored: prepareRestoredDatabase,
 };
+
+function taskError(failure: TaskFailure): Error {
+  return failure.name === 'SnapshotError'
+    ? new SnapshotError(failure.code)
+    : new RestoredDatabaseError(failure.code);
+}
 
 export class WorkerDatabaseTasks implements DatabaseTasks {
   private readonly active = new Set<{ worker: Worker; cancel: () => void }>();
@@ -61,6 +82,10 @@ export class WorkerDatabaseTasks implements DatabaseTasks {
 
   inspect(file: string, keyHex: string): Promise<SnapshotContents> {
     return this.run<SnapshotContents>({ task: 'inspect', file, keyHex });
+  }
+
+  prepareRestored(request: RestoredDatabaseRequest): Promise<void> {
+    return this.run<undefined>({ task: 'prepare_restored', request });
   }
 
   /** True when a worker starts and the encrypted database module works in it. */
@@ -91,7 +116,7 @@ export class WorkerDatabaseTasks implements DatabaseTasks {
       this.active.add(entry);
       worker.once('message', (response: DatabaseTaskResponse) => {
         if (response.ok) resolve(response.result as T);
-        else if (response.code) reject(new SnapshotError(response.code));
+        else if (response.error) reject(taskError(response.error));
         else reject(new DatabaseTaskError('worker_failed'));
       });
       // The error itself is dropped: a driver message could quote SQL or a path.

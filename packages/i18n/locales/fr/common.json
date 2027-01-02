@@ -135,7 +135,7 @@
       "recovery_code_required": "Le code de récupération est nécessaire pour ouvrir cette sauvegarde.",
       "audit_anchor_mismatch": "Le journal d'audit de cette sauvegarde a été altéré ; elle ne peut pas être restaurée.",
       "migration_failed": "La sauvegarde n'a pas pu être mise à jour vers cette version.",
-      "restore_in_progress": "Une restauration est déjà en attente : redémarrez l'application.",
+      "restore_in_progress": "Une restauration est déjà en cours ou attend un redémarrage.",
       "os_protection_unavailable": "Le système ne peut pas protéger la clé de chiffrement sur ce poste.",
       "restore_failed": "La restauration a échoué ; les données actuelles sont inchangées.",
       "file_not_found": "Choisissez de nouveau le fichier.",

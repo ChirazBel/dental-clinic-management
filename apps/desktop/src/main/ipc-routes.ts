@@ -759,6 +759,12 @@ export function ipcRoutes(ctx: IpcContext): IpcRoutes {
       z.tuple([IdInput]),
       (_call, id) => readDocument(db, ctx.documentsDir, id),
     ),
+    // From the clinic's own backup folders only: whoever adds documents may ask for it.
+    [IPC_CHANNELS.documentsRecover]: route(
+      { kind: 'permission', permission: 'clinical.documents.write' },
+      z.tuple([IdInput]),
+      (call, documentId) => ctx.backup.backups.recoverDocuments(call.user!.userId, { documentId }),
+    ),
     [IPC_CHANNELS.documentsChoose]: route(
       { kind: 'permission', permission: 'clinical.documents.write' },
       none,

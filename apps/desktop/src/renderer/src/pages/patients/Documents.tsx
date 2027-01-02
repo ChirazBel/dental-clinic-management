@@ -34,7 +34,7 @@ import {
 } from '../../components/ui/card';
 import { Field, FormAlert, Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
-import { call } from '../../lib/bridge';
+import { BridgeError, call } from '../../lib/bridge';
 import { errorMessage } from '../../lib/errors';
 import { formatCalendarDate } from '../../lib/patient-display';
 import { usePreferences } from '../../lib/preferences';
@@ -484,7 +484,8 @@ export function DocumentViewer({
 }) {
   const { t } = useTranslation();
   const [documents] = useDocuments(patientId);
-  const [content] = useLoader(
+  const { can } = useSession();
+  const [content, reloadContent] = useLoader(
     useCallback(() => call(window.dcm.documents.content(documentId)), [documentId]),
   );
   const [zoom, setZoom] = useState(1);
@@ -539,6 +540,13 @@ export function DocumentViewer({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {failure && <FormAlert>{failure}</FormAlert>}
+        {document &&
+          content.kind === 'error' &&
+          content.error instanceof BridgeError &&
+          LOST_FILE.has(content.error.code) &&
+          can('clinical.documents.write') && (
+            <SearchBackups documentId={documentId} onFound={reloadContent} />
+          )}
         {!failure &&
           (document && content.kind === 'ready' ? (
             content.data.type === 'application/pdf' ? (
@@ -557,6 +565,50 @@ export function DocumentViewer({
           ))}
       </CardContent>
     </Card>
+  );
+}
+
+const LOST_FILE = new Set(['document_missing', 'document_damaged']);
+
+/** Brings the file of this document back from the backup folders (T3.16). */
+function SearchBackups({ documentId, onFound }: { documentId: string; onFound(): void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ error: boolean; lines: string[] } | null>(null);
+
+  const search = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await call(window.dcm.documents.recover(documentId));
+      // Nothing missing any more: someone else has just brought it back.
+      if (result.recovered === result.missing) {
+        toast.success(t('documents.recovery.recovered'));
+        onFound();
+      } else {
+        const lines = [t('documents.recovery.notFound')];
+        if (result.unavailableFolders > 0)
+          lines.push(t('backups.recovery.unavailable', { n: result.unavailableFolders }));
+        setMessage({ error: false, lines });
+      }
+    } catch (e) {
+      setMessage({ error: true, lines: [errorMessage(t, e)] });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="flex flex-col items-start gap-3 text-sm">
+      <Button variant="outline" disabled={busy} onClick={() => void search()}>
+        {t('documents.recovery.search')}
+      </Button>
+      <div role="status">
+        {busy && <p className="text-muted-foreground">{t('documents.recovery.searching')}</p>}
+        {message && !message.error && message.lines.map((line) => <p key={line}>{line}</p>)}
+      </div>
+      {message?.error && <FormAlert>{message.lines[0]}</FormAlert>}
+    </div>
   );
 }
 

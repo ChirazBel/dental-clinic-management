@@ -215,6 +215,13 @@ export function backupRoutes(ctx: BackupIpcContext): IpcRoutes {
     [C.backupSetSchedule]: route(run, z.tuple([BackupScheduleSchema]), (call, schedule) =>
       ctx.backups.setSchedule(call.user!.userId, schedule),
     ),
+    [C.backupRecoverDocuments]: route(run, none, (call) =>
+      ctx.backups.recoverDocuments(call.user!.userId),
+    ),
+    [C.backupRecoverDocumentsFromFile]: route(run, none, async (call) => {
+      const file = await ctx.dialogs.chooseBackupFile(call.ownerId);
+      return file ? ctx.backups.recoverDocuments(call.user!.userId, { file }) : null;
+    }),
 
     ...restoreRoutes(
       ctx,

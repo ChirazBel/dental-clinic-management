@@ -48,6 +48,7 @@ const KNOWN = new Set([
   'damaged',
   'missing',
   'not_a_backup',
+  'backup_not_ours',
   'unsupported_format',
   'corrupt_header',
   'invalid_content',

@@ -14,7 +14,7 @@ import { App } from './App';
 import { PreferencesProvider } from './lib/preferences';
 import { SessionProvider } from './lib/session';
 import { RecoveryScreen } from './pages/RecoveryScreen';
-import { activeView, DATA_PROTECTION, installBridge, ok } from './test-bridge';
+import { activeView, DATA_PROTECTION, fail, installBridge, ok } from './test-bridge';
 
 beforeEach(() => {
   window.location.hash = '#/';
@@ -198,6 +198,39 @@ describe('backups page', () => {
     await user.click(screen.getByTestId('restore-start'));
     expect(bridge.restore.start).toHaveBeenLastCalledWith('admin', HANDLE, 'abcd', true);
     expect(await screen.findByTestId('restore-staged')).toBeInTheDocument();
+  });
+
+  it('brings lost documents back, and offers another file for those not found', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/backups';
+    const result = { checked: 9, missing: 3, recovered: 1 };
+    await renderApp(admin(), (b) => {
+      b.backup.recoverDocuments = vi.fn(() =>
+        ok({ ...result, unavailableFolders: 1, unreadableBackups: 2 }),
+      );
+      b.backup.recoverDocumentsFromFile = vi
+        .fn()
+        .mockImplementationOnce(() => ok(null))
+        .mockImplementationOnce(() => fail('backup_not_ours'))
+        .mockImplementationOnce(() =>
+          ok({ checked: 9, missing: 2, recovered: 2, unavailableFolders: 0, unreadableBackups: 0 }),
+        );
+    });
+    const card = within(await screen.findByTestId('lost-documents'));
+    expect(card.queryByRole('button', { name: /another backup file/ })).toBeNull();
+    await user.click(card.getByRole('button', { name: 'Check and bring back' }));
+    expect(await card.findByText(/damaged: 3\. Brought back: 1\./)).toBeTruthy();
+    for (const text of [/not found in the backups: 2/, /cannot be reached: 1/, /passed over: 2/])
+      expect(card.getByText(text)).toBeTruthy();
+
+    const other = () => card.getByRole('button', { name: /another backup file/ });
+    await user.click(other()); // cancelled: the result stays
+    expect(await card.findByText(/Brought back: 1\./)).toBeTruthy();
+    await user.click(other());
+    expect(await card.findByText(/comes from another clinic/)).toBeTruthy();
+    await user.click(other());
+    expect(await card.findByText(/damaged: 2\. Brought back: 2\./)).toBeTruthy();
+    expect(card.queryByRole('button', { name: /another backup file/ })).toBeNull();
   });
 
   it('says that documents next to a backup are missing, not that its file is', async () => {

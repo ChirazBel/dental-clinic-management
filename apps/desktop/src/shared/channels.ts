@@ -62,6 +62,7 @@ export const IPC_CHANNELS = {
   documentsCorrect: 'documents:correct',
   documentsWithdraw: 'documents:withdraw',
   documentsContent: 'documents:content',
+  documentsRecover: 'documents:recover',
   medicalGet: 'medical:get',
   medicalVersions: 'medical:versions',
   medicalSave: 'medical:save',
@@ -128,6 +129,8 @@ export const IPC_CHANNELS = {
   backupVerify: 'backup:verify',
   backupGetSchedule: 'backup:get-schedule',
   backupSetSchedule: 'backup:set-schedule',
+  backupRecoverDocuments: 'backup:recover-documents',
+  backupRecoverDocumentsFromFile: 'backup:recover-documents-from-file',
 
   restoreChooseFile: 'restore:choose-file',
   restoreInspect: 'restore:inspect',
